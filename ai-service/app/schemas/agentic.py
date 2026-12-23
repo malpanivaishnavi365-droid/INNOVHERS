@@ -8,18 +8,41 @@ class CitizenIntakeRequest(BaseModel):
     state: Optional[str] = "Uttar Pradesh"
     district: Optional[str] = None
     relatedProjectCode: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    originalTranscript: Optional[str] = None
     existingRecords: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class LocationFieldStatus(BaseModel):
+    village: str = "NOT_FOUND"  # VERIFIED | NEEDS_CONFIRMATION | NOT_FOUND | PENDING_VERIFICATION
+    block: str = "NOT_FOUND"
+    tehsil: str = "NOT_FOUND"
+    district: str = "NOT_FOUND"
+    state: str = "NOT_FOUND"
 
 
 class ExtractedCitizenDraft(BaseModel):
     workflowType: str  # JAN_AAVASHYAKTA | GROUND_OBSERVATION | EXISTING_PROJECT_COMPLAINT
     detectedLanguage: str  # mr | hi | en
+    originalTranscript: Optional[str] = None
+    normalizedText: Optional[str] = None
     title: str
     category: str
     subcategory: str
     description: str
     locationText: Optional[str] = None
+    state: Optional[str] = None
     district: Optional[str] = None
+    tehsil: Optional[str] = None
+    block: Optional[str] = None
+    village: Optional[str] = None
+    villageName: Optional[str] = None
+    villageAmbiguous: bool = False
+    villageCandidates: List[str] = Field(default_factory=list)
+    locationEntities: List[str] = Field(default_factory=list)
+    locationVerification: LocationFieldStatus = Field(default_factory=LocationFieldStatus)
+    recommendedDepartmentCode: Optional[str] = None
     relatedProjectCode: Optional[str] = None
     urgency: str  # LOW | MEDIUM | HIGH
     estimatedPeopleAffected: Optional[int] = None
@@ -127,10 +150,40 @@ class SlaPredictionOutput(BaseModel):
     explanation: str
 
 
+class NearbyProjectMatch(BaseModel):
+    referenceId: str
+    title: str
+    category: str
+    district: Optional[str] = None
+    distanceMeters: Optional[float] = None
+    matchReason: str
+
+
+class GisValidationResult(BaseModel):
+    jurisdictionStatus: str  # VERIFIED_HIERARCHY | PARTIAL_LOCATION | UNVERIFIED_UNCERTAIN
+    verifiedDistrict: Optional[str] = None
+    verifiedState: Optional[str] = None
+    verifiedTehsil: Optional[str] = None
+    verifiedBlock: Optional[str] = None
+    verifiedVillage: Optional[str] = None
+    villageAmbiguous: bool = False
+    villageCandidates: List[str] = Field(default_factory=list)
+    matchingDistricts: List[str] = Field(default_factory=list)
+    locationEntities: List[str] = Field(default_factory=list)
+    locationVerification: LocationFieldStatus = Field(default_factory=LocationFieldStatus)
+    recommendedDepartmentCode: str
+    requiresLocationConfirmation: bool = True
+    uncertaintyReason: Optional[str] = None
+    coordinatesProvided: bool = False
+    nearbyProjects: List[NearbyProjectMatch] = Field(default_factory=list)
+
+
 class CitizenIntakeOrchestrationResponse(BaseModel):
     traceId: str
     draft: ExtractedCitizenDraft
     classification: ClassificationOutput
+    gisValidation: Optional[GisValidationResult] = None
+    slaPrediction: Optional[SlaPredictionOutput] = None
     similarCases: List[RagSimilarCase]
     duplicateAnalysis: DuplicateGroupResult
     policyEvaluation: PolicyEvaluationOutput
@@ -139,3 +192,34 @@ class CitizenIntakeOrchestrationResponse(BaseModel):
     ragEmbeddingDim: int = 384
     ragIndexedCount: int = 0
     intakeEngineMode: str = "DETERMINISTIC_MULTILINGUAL"
+    followUpQuestions: List[str] = Field(default_factory=list)
+    officerSummary: Optional[str] = None
+    ragCaseExplanation: Optional[str] = None
+    policyExplanation: Optional[str] = None
+    citizenNotification: Optional[str] = None
+    llmMetadata: Optional[Dict[str, Any]] = None
+    datasetStatus: Optional[Dict[str, Any]] = None
+
+
+class AudioTranscriptionRequest(BaseModel):
+    audioBase64: str = Field(..., min_length=1)
+    mimeType: str = Field(default="audio/webm")
+    preferredLanguage: Optional[str] = Field(default=None, pattern="^(mr|hi|en)$")
+    filename: Optional[str] = None
+    durationSeconds: Optional[float] = None
+
+
+class AudioTranscriptionResponse(BaseModel):
+    traceId: str
+    status: str  # TRANSCRIBED | PROVIDER_UNAVAILABLE | TRANSCRIPTION_FAILED
+    transcript: Optional[str] = None
+    detectedLanguage: Optional[str] = None
+    audioReferenceId: str
+    mimeType: str
+    byteLength: int
+    provider: str
+    model: str
+    latencyMs: float
+    usedFallback: bool = False
+    message: str
+    error: Optional[str] = None

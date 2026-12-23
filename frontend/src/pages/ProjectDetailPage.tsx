@@ -865,7 +865,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                             className="w-full h-full object-cover hover:scale-105 transition duration-300"
                           />
                         )}
-                        <div className="absolute bottom-2 left-2 bg-[#343A35]/85 backdrop-blur px-2 py-0.5 rounded text-[10px] text-[#FAF8F5] font-mono">
+                        <div className="absolute bottom-2 left-2 bg-[#343A35] px-2 py-0.5 rounded text-[10px] text-[#FAF8F5] font-mono">
                           {photo.latitude != null && photo.longitude != null
                             ? `EXIF: ${photo.latitude.toFixed(4)}, ${photo.longitude.toFixed(4)}`
                             : 'GPS metadata unavailable'}

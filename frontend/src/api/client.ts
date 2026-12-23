@@ -114,6 +114,9 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    config.headers.delete('Content-Type');
+  }
   const user = getActiveUser();
   if (user && user.token) {
     config.headers.set('Authorization', `Bearer ${user.token}`);

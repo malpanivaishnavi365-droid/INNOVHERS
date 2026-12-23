@@ -22,7 +22,7 @@ import java.util.UUID;
  * Enforces fail-closed geographical boundary checks on all endpoints.
  */
 @RestController
-@RequestMapping("/api/v1/projects")
+@RequestMapping("/projects")
 @Tag(name = "Project Dossier", description = "MPLADS Project Master Data, Evidence Dossier, Financials & Audit Trails")
 public class ProjectDossierController {
 

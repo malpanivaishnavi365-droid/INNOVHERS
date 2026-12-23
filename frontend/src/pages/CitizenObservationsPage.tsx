@@ -87,7 +87,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-2">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-2">
         <div className="text-xs font-bold uppercase tracking-wider text-[#A65D48]">
           Existing Sanctioned Works Only — Separate from Jan Aavashyakta
         </div>
@@ -100,7 +100,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <form onSubmit={handleSubmit} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4 text-xs">
           <div className="flex items-center gap-2 font-bold text-sm text-[#343A35]">
             <Eye className="h-4 w-4 text-[#A65D48]" />
             <span>Submit Factual Ground Observation</span>
@@ -187,7 +187,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
         </form>
 
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-3 text-xs">
+          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-3 text-xs">
             <div className="flex items-center gap-2 font-bold text-sm text-[#343A35]">
               <Search className="h-4 w-4 text-[#315B48]" />
               <span>Track Observation Status</span>
@@ -217,7 +217,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
             )}
           </div>
 
-          <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-2xl p-4 text-[11px] text-[#5B635D] space-y-1.5">
+          <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-4 text-[11px] text-[#5B635D] space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-[#343A35]">
               <ShieldCheck className="h-4 w-4 text-[#315B48]" />
               <span>Moderation &amp; Privacy Safeguard</span>

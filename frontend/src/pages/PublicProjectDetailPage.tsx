@@ -86,7 +86,7 @@ export const PublicProjectDetailPage: React.FC<PublicProjectDetailPageProps> = (
 
   if (loading) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-16 text-center space-y-3 shadow-sm my-6">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-16 text-center space-y-3 shadow-sm my-6">
         <RefreshCw className="h-8 w-8 text-[#315B48] animate-spin mx-auto" />
         <h3 className="text-base font-bold text-[#343A35]">Loading Project Details...</h3>
         <p className="text-xs text-[#5B635D]">Retrieving verified public development record</p>
@@ -96,7 +96,7 @@ export const PublicProjectDetailPage: React.FC<PublicProjectDetailPageProps> = (
 
   if (!project) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-12 text-center space-y-4 shadow-sm my-6">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-12 text-center space-y-4 shadow-sm my-6">
         <AlertCircle className="h-10 w-10 text-[#A65D48] mx-auto" />
         <h2 className="text-xl font-bold text-[#343A35]">Project Not Found</h2>
         <p className="text-sm text-[#5B635D] max-w-md mx-auto">
@@ -183,7 +183,7 @@ export const PublicProjectDetailPage: React.FC<PublicProjectDetailPageProps> = (
       </nav>
 
       {/* 2. Dossier Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 md:p-8 shadow-sm space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 md:p-8 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="space-y-2 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -453,7 +453,7 @@ export const PublicProjectDetailPage: React.FC<PublicProjectDetailPageProps> = (
                           )}
 
                           {/* Stage Badge Overlay */}
-                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-bold bg-[#343A35]/90 text-white backdrop-blur-sm">
+                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-bold bg-[#343A35] text-white">
                             Stage: {photo.stageName || 'INSPECTION'}
                           </span>
 

@@ -69,7 +69,7 @@ public class ProjectPhoto {
     private Boolean isTimestampContradictory = false;
 
     @Column(name = "metadata_consistency_score", precision = 5, scale = 2)
-    private BigDecimal metadataConsistencyScore = BigDecimal.ZERO;
+    private BigDecimal metadataConsistencyScore;
 
     @Column(name = "cv_predicted_stage", length = 32)
     private String cvPredictedStage;
@@ -81,7 +81,7 @@ public class ProjectPhoto {
     private Boolean isStageMismatch = false;
 
     @Column(name = "stage_classification_score", precision = 5, scale = 2)
-    private BigDecimal stageClassificationScore = BigDecimal.ZERO;
+    private BigDecimal stageClassificationScore;
 
     @Column(name = "created_at")
     private OffsetDateTime createdAt;
@@ -97,8 +97,6 @@ public class ProjectPhoto {
         this.isRecycledHash = false;
         this.isTimestampContradictory = false;
         this.isStageMismatch = false;
-        this.metadataConsistencyScore = BigDecimal.ZERO;
-        this.stageClassificationScore = BigDecimal.ZERO;
         this.createdAt = OffsetDateTime.now();
     }
 
@@ -115,12 +113,6 @@ public class ProjectPhoto {
         }
         if (this.isStageMismatch == null) {
             this.isStageMismatch = false;
-        }
-        if (this.metadataConsistencyScore == null) {
-            this.metadataConsistencyScore = BigDecimal.ZERO;
-        }
-        if (this.stageClassificationScore == null) {
-            this.stageClassificationScore = BigDecimal.ZERO;
         }
         if (this.createdAt == null) {
             this.createdAt = OffsetDateTime.now();

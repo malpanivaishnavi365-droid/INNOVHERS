@@ -1,6 +1,15 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { Navbar, NavigationTab } from './components/Navbar';
+import { Navbar } from './components/Navbar';
+import { CitizenNavbar } from './components/CitizenNavbar';
+import { GovernmentSidebar } from './components/GovernmentSidebar';
 import { useActiveUser, getTabsForRole } from './hooks/useActiveUser';
+import {
+  PortalKind,
+  NavigationTab,
+  resolvePortalFromLocation,
+  enforcePortalRouteGuard,
+  buildPortalUrl,
+} from './portalRouting';
 import { GuestDashboard } from './pages/dashboards/GuestDashboard';
 import { AdminDashboard } from './pages/dashboards/AdminDashboard';
 import { AnalystDashboard } from './pages/dashboards/AnalystDashboard';
@@ -41,6 +50,9 @@ const GovernmentLoginPage = lazy(() =>
 const ObservabilityPage = lazy(() =>
   import('./pages/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage }))
 );
+const DataImportPage = lazy(() =>
+  import('./pages/DataImportPage').then((m) => ({ default: m.DataImportPage }))
+);
 
 const PageLoader: React.FC = () => (
   <div className="flex items-center justify-center py-20 text-xs text-[#5B635D]">
@@ -51,22 +63,13 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-// Safe helper to synchronize URL query parameters without reloading
-const updateUrlParams = (tab: NavigationTab, projId: string | null, cat?: string) => {
+// Safe helper to synchronize clean portal URL paths without reloading
+const syncBrowserUrl = (portal: PortalKind, tab: NavigationTab, projId: string | null, cat?: string) => {
   try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', tab);
-    if (projId) {
-      url.searchParams.set('project', projId);
-    } else {
-      url.searchParams.delete('project');
+    const targetUrl = buildPortalUrl(portal, tab, projId, cat);
+    if (window.location.pathname + window.location.search !== targetUrl) {
+      window.history.replaceState({}, '', targetUrl);
     }
-    if (cat && cat !== 'ALL') {
-      url.searchParams.set('category', cat);
-    } else {
-      url.searchParams.delete('category');
-    }
-    window.history.replaceState({}, '', url.toString());
   } catch {
     // Ignore in non-browser or test environments
   }
@@ -74,21 +77,21 @@ const updateUrlParams = (tab: NavigationTab, projId: string | null, cat?: string
 
 export const App: React.FC = () => {
   const user = useActiveUser();
+  const isGovernmentAuthenticated = user.role !== 'GUEST';
   const allowedTabs = getTabsForRole(user.role);
 
-  // Initialize navigation state from URL query parameters if present
-  const [currentTab, setCurrentTab] = useState<NavigationTab>(() => {
+  const initialRoute = (() => {
     try {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab') as NavigationTab;
-      if (tabParam && ['dashboard', 'projects', 'map', 'analytics', 'detail', 'jan_aavashyakta', 'observations', 'citizen_queue', 'gov_login', 'observability'].includes(tabParam)) {
-        return tabParam;
-      }
+      return resolvePortalFromLocation(window.location.pathname, window.location.search);
     } catch {
-      // ignore
+      return { portal: 'citizen' as PortalKind, tab: 'dashboard' as NavigationTab };
     }
-    return 'dashboard';
-  });
+  })();
+
+  const [portal, setPortal] = useState<PortalKind>(initialRoute.portal);
+  const [currentTab, setCurrentTab] = useState<NavigationTab>(() =>
+    enforcePortalRouteGuard(initialRoute.portal, initialRoute.tab, isGovernmentAuthenticated, allowedTabs)
+  );
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => {
     try {
@@ -109,16 +112,20 @@ export const App: React.FC = () => {
   });
 
   const [publicSearch, setPublicSearch] = useState<string>('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
 
   // Handle browser popstate events (Back / Forward buttons)
   useEffect(() => {
     const handlePopState = () => {
       try {
+        const resolved = resolvePortalFromLocation(window.location.pathname, window.location.search);
         const params = new URLSearchParams(window.location.search);
-        const tabParam = (params.get('tab') as NavigationTab) || 'dashboard';
         const projParam = params.get('project') || null;
         const catParam = (params.get('category') || 'ALL').toUpperCase();
-        setCurrentTab(tabParam);
+        setPortal(resolved.portal);
+        setCurrentTab(
+          enforcePortalRouteGuard(resolved.portal, resolved.tab, isGovernmentAuthenticated, allowedTabs)
+        );
         setSelectedProjectId(projParam);
         setPublicCategory(catParam);
       } catch {
@@ -127,39 +134,42 @@ export const App: React.FC = () => {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [isGovernmentAuthenticated, allowedTabs]);
 
-  // Enforce fail-closed UI navigation: if role switches to one without access to currentTab, redirect to dashboard
+  // Enforce strict portal separation and fail-closed route guard
   useEffect(() => {
-    if (currentTab === 'detail' && !allowedTabs.includes('projects')) {
-      setCurrentTab('dashboard');
-      setSelectedProjectId(null);
-      updateUrlParams('dashboard', null, publicCategory);
-    } else if (currentTab !== 'detail' && !allowedTabs.includes(currentTab)) {
-      setCurrentTab('dashboard');
-      updateUrlParams('dashboard', null, publicCategory);
+    const guardedTab = enforcePortalRouteGuard(portal, currentTab, isGovernmentAuthenticated, allowedTabs);
+    if (guardedTab !== currentTab) {
+      setCurrentTab(guardedTab);
+      if (guardedTab === 'dashboard' || guardedTab === 'gov_login') {
+        setSelectedProjectId(null);
+      }
+      syncBrowserUrl(portal, guardedTab, guardedTab === 'detail' ? selectedProjectId : null, publicCategory);
+    } else {
+      syncBrowserUrl(portal, currentTab, currentTab === 'detail' || currentTab === 'map' ? selectedProjectId : null, publicCategory);
     }
-  }, [user.role, currentTab, allowedTabs, publicCategory]);
+  }, [portal, isGovernmentAuthenticated, currentTab, allowedTabs, selectedProjectId, publicCategory]);
 
   const handleSelectTab = (tab: NavigationTab) => {
-    setCurrentTab(tab);
-    const activeProj = tab === 'map' || tab === 'detail' ? selectedProjectId : null;
-    updateUrlParams(tab, activeProj, publicCategory);
+    const guarded = enforcePortalRouteGuard(portal, tab, isGovernmentAuthenticated, allowedTabs);
+    setCurrentTab(guarded);
+    const activeProj = guarded === 'map' || guarded === 'detail' ? selectedProjectId : null;
+    syncBrowserUrl(portal, guarded, activeProj, publicCategory);
   };
 
   const handleSelectProject = (projectId: string) => {
-    if (!allowedTabs.includes('projects')) {
+    if (portal === 'government' && !allowedTabs.includes('projects')) {
       return;
     }
     setSelectedProjectId(projectId);
     setCurrentTab('detail');
-    updateUrlParams('detail', projectId, publicCategory);
+    syncBrowserUrl(portal, 'detail', projectId, publicCategory);
   };
 
   const handleBackToProjects = () => {
-    const targetTab = allowedTabs.includes('projects') ? 'projects' : 'dashboard';
+    const targetTab = portal === 'citizen' || allowedTabs.includes('projects') ? 'projects' : 'dashboard';
     setCurrentTab(targetTab);
-    updateUrlParams(targetTab, null, publicCategory);
+    syncBrowserUrl(portal, targetTab, null, publicCategory);
   };
 
   const handleNavigateToListing = (category?: string, searchTerm?: string) => {
@@ -167,7 +177,7 @@ export const App: React.FC = () => {
     setPublicCategory(cat);
     if (searchTerm !== undefined) setPublicSearch(searchTerm);
     setCurrentTab('projects');
-    updateUrlParams('projects', null, cat);
+    syncBrowserUrl(portal, 'projects', null, cat);
   };
 
   const handleNavigateToMap = (projectId?: string) => {
@@ -176,19 +186,22 @@ export const App: React.FC = () => {
       setSelectedProjectId(targetProject);
     }
     setCurrentTab('map');
-    updateUrlParams('map', targetProject, publicCategory);
+    syncBrowserUrl(portal, 'map', targetProject, publicCategory);
   };
 
   const renderRoleDashboard = () => {
+    if (portal === 'citizen') {
+      return (
+        <GuestDashboard
+          onNavigateToMap={() => handleNavigateToMap()}
+          onNavigateToListing={handleNavigateToListing}
+          onSelectProject={handleSelectProject}
+          onNavigateToJanAavashyakta={() => handleSelectTab('jan_aavashyakta')}
+          onNavigateToTrack={() => handleSelectTab('observations')}
+        />
+      );
+    }
     switch (user.role) {
-      case 'GUEST':
-        return (
-          <GuestDashboard
-            onNavigateToMap={() => handleNavigateToMap()}
-            onNavigateToListing={handleNavigateToListing}
-            onSelectProject={handleSelectProject}
-          />
-        );
       case 'NIRIKSHAN_ADMIN':
         return (
           <AdminDashboard
@@ -217,120 +230,186 @@ export const App: React.FC = () => {
       case 'FIELD_INSPECTOR':
         return <InspectorDashboard onNavigateToMap={() => handleSelectTab('map')} />;
       default:
-        return (
-          <GuestDashboard
-            onNavigateToMap={() => handleNavigateToMap()}
-            onNavigateToListing={handleNavigateToListing}
-            onSelectProject={handleSelectProject}
-          />
-        );
+        return null;
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F3ED] text-[#343A35] flex flex-col font-sans selection:bg-[#315B48] selection:text-white">
-      {/* Navigation Header */}
-      <Navbar
-        currentTab={currentTab}
-        onSelectTab={handleSelectTab}
-        selectedProjectCode={selectedProjectId ? 'Active Dossier' : null}
-      />
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col font-sans selection:bg-[#0755B8] selection:text-white">
+      {/* Independent Portal Header */}
+      {portal === 'citizen' ? (
+        <CitizenNavbar
+          currentTab={currentTab}
+          onSelectTab={handleSelectTab}
+          selectedProjectCode={selectedProjectId ? 'Active Work' : null}
+        />
+      ) : isGovernmentAuthenticated ? (
+        <Navbar
+          currentTab={currentTab}
+          onSelectTab={handleSelectTab}
+          onLogout={() => {
+            setCurrentTab('gov_login');
+            syncBrowserUrl('government', 'gov_login', null);
+          }}
+          selectedProjectCode={selectedProjectId ? 'Active Dossier' : null}
+        />
+      ) : (
+        <header className="bg-[#0755B8] text-white border-b border-[#064596] px-4 md:px-6 py-3 sticky top-0 z-50 shadow-sm">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="h-9 w-9 rounded bg-[#17365D] flex items-center justify-center font-bold text-white shadow-sm text-base border border-white/20">
+                नि
+              </div>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight text-white flex items-center space-x-2">
+                  <span>NIRIKSHAN</span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/15 text-white border border-white/25">
+                    Government Portal
+                  </span>
+                </h1>
+                <p className="text-[10px] text-blue-100">
+                  Authorized Government Governance &amp; Verification Console
+                </p>
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
-        {currentTab === 'dashboard' && renderRoleDashboard()}
-
-        <Suspense fallback={<PageLoader />}>
-          {currentTab === 'projects' && allowedTabs.includes('projects') && (
-            user.role === 'GUEST' ? (
-              <PublicProjectListPage
-                onSelectProject={handleSelectProject}
-                onNavigateToMap={handleNavigateToMap}
-                initialCategory={publicCategory}
-                initialSearch={publicSearch}
-              />
-            ) : (
-              <ProjectListPage onSelectProject={handleSelectProject} />
-            )
-          )}
-
-          {currentTab === 'map' && allowedTabs.includes('map') && (
-            <ProjectMapPage
-              onSelectProject={handleSelectProject}
-              initialProjectId={selectedProjectId || undefined}
-              initialCategory={publicCategory}
-              initialSearch={publicSearch}
-            />
-          )}
-
-          {currentTab === 'analytics' && allowedTabs.includes('analytics') && (
-            <AnalyticsPage />
-          )}
-
-          {currentTab === 'jan_aavashyakta' && allowedTabs.includes('jan_aavashyakta') && (
-            <JanAavashyaktaPage />
-          )}
-
-          {currentTab === 'observations' && allowedTabs.includes('observations') && (
-            <CitizenObservationsPage initialProjectId={selectedProjectId || undefined} />
-          )}
-
-          {currentTab === 'citizen_queue' && allowedTabs.includes('citizen_queue') && (
-            <ReviewerCitizenQueuePage />
-          )}
-
-          {currentTab === 'gov_login' && user.role === 'GUEST' && (
-            <GovernmentLoginPage
-              onSuccessLogin={() => handleSelectTab('dashboard')}
-              onBackToPublic={() => handleSelectTab('dashboard')}
-            />
-          )}
-
-          {currentTab === 'observability' && allowedTabs.includes('observability') && (
-            <ObservabilityPage />
-          )}
-
-          {currentTab === 'detail' && selectedProjectId && allowedTabs.includes('projects') && (
-            user.role === 'GUEST' ? (
-              <PublicProjectDetailPage
-                projectId={selectedProjectId}
-                onBack={handleBackToProjects}
-                onNavigateToMap={handleNavigateToMap}
-                onNavigateToHome={() => handleSelectTab('dashboard')}
-                onNavigateToObservation={(projId) => {
-                  setSelectedProjectId(projId);
-                  handleSelectTab('observations');
+      {portal === 'government' && isGovernmentAuthenticated ? (
+        <div className="flex-1 flex min-h-0">
+          <GovernmentSidebar
+            role={user.role}
+            allowedTabs={allowedTabs}
+            currentTab={currentTab}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onSelectTab={handleSelectTab}
+          />
+          <main className="flex-1 min-w-0 p-4 md:p-6 max-w-7xl mx-auto w-full">
+            {currentTab === 'dashboard' && renderRoleDashboard()}
+            <Suspense fallback={<PageLoader />}>
+              {currentTab === 'projects' && allowedTabs.includes('projects') && (
+                <ProjectListPage onSelectProject={handleSelectProject} />
+              )}
+              {currentTab === 'map' && allowedTabs.includes('map') && (
+                <ProjectMapPage
+                  onSelectProject={handleSelectProject}
+                  initialProjectId={selectedProjectId || undefined}
+                />
+              )}
+              {currentTab === 'analytics' && allowedTabs.includes('analytics') && <AnalyticsPage />}
+              {currentTab === 'citizen_queue' && allowedTabs.includes('citizen_queue') && (
+                <ReviewerCitizenQueuePage />
+              )}
+              {currentTab === 'imports' && allowedTabs.includes('imports') && <DataImportPage />}
+              {currentTab === 'observability' && allowedTabs.includes('observability') && (
+                <ObservabilityPage />
+              )}
+              {currentTab === 'detail' && selectedProjectId && allowedTabs.includes('projects') && (
+                <ProjectDetailPage projectId={selectedProjectId} onBack={handleBackToProjects} />
+              )}
+            </Suspense>
+          </main>
+        </div>
+      ) : (
+        <main className={`flex-1 w-full ${portal === 'citizen' && currentTab === 'dashboard' ? '' : 'max-w-7xl mx-auto p-4 md:p-6'}`}>
+          {portal === 'citizen' ? (
+            <>
+              {currentTab === 'dashboard' && renderRoleDashboard()}
+              <Suspense fallback={<PageLoader />}>
+                {currentTab === 'projects' && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <PublicProjectListPage
+                      onSelectProject={handleSelectProject}
+                      onNavigateToMap={handleNavigateToMap}
+                      initialCategory={publicCategory}
+                      initialSearch={publicSearch}
+                    />
+                  </div>
+                )}
+                {currentTab === 'map' && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <ProjectMapPage
+                      onSelectProject={handleSelectProject}
+                      initialProjectId={selectedProjectId || undefined}
+                      initialCategory={publicCategory}
+                      initialSearch={publicSearch}
+                    />
+                  </div>
+                )}
+                {currentTab === 'jan_aavashyakta' && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <JanAavashyaktaPage />
+                  </div>
+                )}
+                {currentTab === 'observations' && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <CitizenObservationsPage initialProjectId={selectedProjectId || undefined} />
+                  </div>
+                )}
+                {currentTab === 'detail' && selectedProjectId && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <PublicProjectDetailPage
+                      projectId={selectedProjectId}
+                      onBack={handleBackToProjects}
+                      onNavigateToMap={handleNavigateToMap}
+                      onNavigateToHome={() => handleSelectTab('dashboard')}
+                      onNavigateToObservation={(projId) => {
+                        setSelectedProjectId(projId);
+                        handleSelectTab('observations');
+                      }}
+                    />
+                  </div>
+                )}
+              </Suspense>
+            </>
+          ) : (
+            <Suspense fallback={<PageLoader />}>
+              <GovernmentLoginPage
+                onSuccessLogin={() => {
+                  setCurrentTab('dashboard');
+                  syncBrowserUrl('government', 'dashboard', null);
                 }}
               />
-            ) : (
-              <ProjectDetailPage
-                projectId={selectedProjectId}
-                onBack={handleBackToProjects}
-              />
-            )
+            </Suspense>
           )}
-        </Suspense>
-      </main>
+        </main>
+      )}
 
-      {/* Footer */}
-      <footer className="border-t border-[#E5E1D7] bg-[#FAF8F5] py-4 px-6 text-center text-xs text-[#5B635D]">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
-          <div>
-            <strong className="text-[#343A35]">NIRIKSHAN (निरीक्षण)</strong> • Ministry of Statistics and Programme Implementation (MoSPI)
+      {/* Independent Portal Footer */}
+      {portal === 'citizen' ? (
+        <footer className="border-t-4 border-[#E99A32] bg-[#17365D] py-6 px-6 text-xs text-slate-200">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
+            <div>
+              <strong className="text-white">NIRIKSHAN (निरीक्षण)</strong> • Public Works Transparency &amp; Citizen Grievance Portal
+            </div>
+            <div className="text-[11px] text-slate-300">
+              Approved Public Project Snapshots &amp; Citizen Redressal Services
+            </div>
           </div>
-          <div className="text-[11px] text-[#5B635D] flex items-center gap-3">
-            <span>Decision-Support Evidence Intelligence System • Release Candidate RC-1 • Fail-Closed RBAC Active</span>
-            {allowedTabs.includes('observability') && (
-              <button
-                onClick={() => handleSelectTab('observability')}
-                className="text-[#315B48] font-semibold hover:underline"
-              >
-                Agent Observability
-              </button>
-            )}
+        </footer>
+      ) : (
+        <footer className="border-t border-[#E2E8F0] bg-[#FFFFFF] py-3.5 px-6 text-center text-xs text-[#475569]">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
+            <div>
+              <strong className="text-[#17365D]">NIRIKSHAN (निरीक्षण)</strong> • Government Verification &amp; Governance ERP
+            </div>
+            <div className="text-[11px] text-[#475569] flex items-center gap-3">
+              <span>Role-Based Access Control Active</span>
+              {isGovernmentAuthenticated && allowedTabs.includes('observability') && (
+                <button
+                  onClick={() => handleSelectTab('observability')}
+                  className="text-[#0755B8] font-semibold hover:underline"
+                >
+                  Agent Observability
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 };

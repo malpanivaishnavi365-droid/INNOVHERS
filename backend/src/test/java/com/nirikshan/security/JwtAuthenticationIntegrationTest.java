@@ -175,7 +175,7 @@ class JwtAuthenticationIntegrationTest {
     @DisplayName("Verify request without Bearer token returns HTTP 401 with ApiErrorResponse")
     void test1_NoToken_ReturnsUnauthorized() throws Exception {
         UUID projectId = UUID.randomUUID();
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
@@ -192,7 +192,7 @@ class JwtAuthenticationIntegrationTest {
     @DisplayName("Verify malformed token format returns HTTP 401")
     void test2_MalformedToken_ReturnsUnauthorized() throws Exception {
         UUID projectId = UUID.randomUUID();
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer not.a.valid.jwt.token")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -211,7 +211,7 @@ class JwtAuthenticationIntegrationTest {
         String expiredToken = createSignedJwt("officer-01", List.of("RISK_ANALYST"), pastDate, keyPair);
 
         UUID projectId = UUID.randomUUID();
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + expiredToken)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -230,7 +230,7 @@ class JwtAuthenticationIntegrationTest {
         String forgedToken = createSignedJwt("officer-attacker", List.of("NIRIKSHAN_ADMIN"), null, unauthorizedKeyPair);
 
         UUID projectId = UUID.randomUUID();
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + forgedToken)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -250,7 +250,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), any(), any(), eq("admin-user-01"), eq("NIRIKSHAN_ADMIN")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -270,7 +270,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), any(), any(), eq("analyst-user-02"), eq("RISK_ANALYST")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -289,7 +289,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), any(), any(), eq("reviewer-user-03"), eq("DISTRICT_REVIEWER")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -306,7 +306,7 @@ class JwtAuthenticationIntegrationTest {
         UUID projectId = UUID.randomUUID();
         String token = createSignedJwt("inspector-user-04", List.of("FIELD_INSPECTOR"), null, keyPair);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -326,7 +326,7 @@ class JwtAuthenticationIntegrationTest {
         UUID projectId = UUID.randomUUID();
         String token = createSignedJwt("guest-user-05", List.of("GUEST_OBSERVER"), null, keyPair);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -344,7 +344,7 @@ class JwtAuthenticationIntegrationTest {
         UUID projectId = UUID.randomUUID();
         String token = createSignedJwt("no-roles-user-06", null, null, keyPair);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -376,7 +376,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(), eq(expectedSub), eq("RISK_ANALYST")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -395,7 +395,7 @@ class JwtAuthenticationIntegrationTest {
         String token = createSignedJwt("aud-mismatch-user", List.of("NIRIKSHAN_ADMIN"), null, keyPair,
                 "unauthorized-client-audience", "https://auth.example.gov.in");
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -417,7 +417,7 @@ class JwtAuthenticationIntegrationTest {
         String token = createSignedJwt("iss-mismatch-user", List.of("NIRIKSHAN_ADMIN"), null, keyPair,
                 "nirikshan-api", "https://rogue-idp.untrusted.org");
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -442,7 +442,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(), eq(sub), eq("NIRIKSHAN_ADMIN")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -464,7 +464,7 @@ class JwtAuthenticationIntegrationTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(), eq(sub), eq("RISK_ANALYST")))
                 .thenReturn(createSampleResponse(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());

@@ -59,7 +59,7 @@ class ContractorControllerTest {
     @Test
     @DisplayName("GET /api/v1/contractors/{id} requires authentication")
     void testGetContractor_Unauthenticated() throws Exception {
-        mockMvc.perform(get("/api/v1/contractors/" + contractorId))
+        mockMvc.perform(get("/contractors/" + contractorId))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -79,7 +79,7 @@ class ContractorControllerTest {
 
         when(projectDossierService.getContractorDetail(eq(contractorId), any())).thenReturn(dto);
 
-        mockMvc.perform(get("/api/v1/contractors/" + contractorId)
+        mockMvc.perform(get("/contractors/" + contractorId)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(contractorId.toString()))

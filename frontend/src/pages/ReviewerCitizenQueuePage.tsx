@@ -26,11 +26,18 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       setRequests(reqRes.content || []);
       setObservations(obsRes.content || []);
     } catch (err: any) {
-      setError(
-        err?.response?.status === 403
-          ? 'Access denied: Your role or district jurisdiction does not permit viewing this queue.'
-          : 'Unable to load citizen review queue. Connect the live backend service.'
-      );
+      const status = err?.response?.status;
+      if (status === 403) {
+        setError('Access denied: Your role or district jurisdiction does not permit viewing this queue.');
+      } else if (status === 401) {
+        setError('Session unauthorized: Please sign in again via Government Login.');
+      } else {
+        setError(
+          err?.response?.data?.message ||
+            err?.message ||
+            'Unable to load citizen review queue. Connect the live backend service.'
+        );
+      }
     }
   };
 
@@ -70,7 +77,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-[#315B48] flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4" />

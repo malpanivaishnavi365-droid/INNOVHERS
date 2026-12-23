@@ -24,7 +24,7 @@ export const ObservabilityPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-[#315B48] flex items-center gap-1.5">
             <Activity className="h-4 w-4" />

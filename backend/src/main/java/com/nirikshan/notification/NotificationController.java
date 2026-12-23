@@ -3,6 +3,8 @@ package com.nirikshan.notification;
 import com.nirikshan.security.ProjectSecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,9 +14,11 @@ import java.util.UUID;
 
 /**
  * Controller for querying and managing in-app notifications.
+ * Enforces role-based authorization and strict jurisdiction/ownership isolation.
  */
 @RestController
 @RequestMapping("/notifications")
+@PreAuthorize("hasAnyRole('NIRIKSHAN_ADMIN', 'RISK_ANALYST', 'DISTRICT_REVIEWER', 'FIELD_INSPECTOR')")
 public class NotificationController {
 
     private final NotificationService notificationService;
@@ -31,9 +35,12 @@ public class NotificationController {
             Authentication authentication,
             @RequestParam(defaultValue = "false") boolean unreadOnly) {
 
-        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveCallerScope(authentication);
-        String role = scope.primaryRole();
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveInspectorScope(authentication);
+        if (!scope.isAuthorized() || scope.primaryRole() == null) {
+            throw new AccessDeniedException("Caller lacks authorized role or jurisdiction scope for notifications.");
+        }
 
+        String role = scope.primaryRole();
         List<Notification> list = notificationService.getNotificationsForUser(
                 role, scope.district(), scope.state(), unreadOnly
         );
@@ -48,8 +55,17 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    public ResponseEntity<Map<String, Object>> markAsRead(@PathVariable UUID id) {
-        boolean updated = notificationService.markRead(id);
+    public ResponseEntity<Map<String, Object>> markAsRead(
+            Authentication authentication,
+            @PathVariable UUID id) {
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveInspectorScope(authentication);
+        if (!scope.isAuthorized() || scope.primaryRole() == null) {
+            throw new AccessDeniedException("Caller lacks authorized role or jurisdiction scope for notifications.");
+        }
+
+        boolean updated = notificationService.markReadForCaller(
+                id, scope.primaryRole(), scope.district(), scope.state(), scope.isNationwide()
+        );
         return ResponseEntity.ok(Map.of(
                 "id", id,
                 "markedRead", updated

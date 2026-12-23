@@ -185,7 +185,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -205,7 +205,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -226,7 +226,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Bihar"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -245,7 +245,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -264,7 +264,7 @@ class ProjectResourceAuthorizationTest {
                 "district", "Varanasi"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -284,7 +284,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -304,7 +304,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -324,7 +324,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -344,7 +344,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -364,7 +364,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -383,7 +383,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -402,7 +402,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Bihar"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -419,7 +419,7 @@ class ProjectResourceAuthorizationTest {
     void test11_Analyst_NoScope_Denied() throws Exception {
         String token = createSignedJwt("analyst-no-scope", List.of("RISK_ANALYST"), Collections.emptyMap());
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -438,7 +438,7 @@ class ProjectResourceAuthorizationTest {
                 "nationwide_access", true
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
@@ -454,7 +454,7 @@ class ProjectResourceAuthorizationTest {
     void test12_Admin_DefaultPolicy_Denied() throws Exception {
         String token = createSignedJwt("admin-user", List.of("NIRIKSHAN_ADMIN"), Collections.emptyMap());
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -474,7 +474,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -491,7 +491,7 @@ class ProjectResourceAuthorizationTest {
     void test14_Guest_Denied() throws Exception {
         String token = createSignedJwt("guest-user", List.of("GUEST"), Collections.emptyMap());
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -514,7 +514,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", unknownProjectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", unknownProjectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
@@ -535,7 +535,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
@@ -549,7 +549,7 @@ class ProjectResourceAuthorizationTest {
     @Test
     @DisplayName("Case 17: Malformed or unparseable JWT remains rejected with HTTP 401")
     void test17_InvalidJwt_ReturnsUnauthorized() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer totally.invalid.signature")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
@@ -570,7 +570,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .header("X-Correlation-ID", customCorrelationId.toString())
                         .contentType(MediaType.APPLICATION_JSON))
@@ -595,7 +595,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
@@ -615,7 +615,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -633,7 +633,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -649,7 +649,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -665,7 +665,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Bihar"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -679,7 +679,7 @@ class ProjectResourceAuthorizationTest {
     void test24_History_AdminNationwideDisabled_Denied() throws Exception {
         String token = createSignedJwt("admin-user", List.of("NIRIKSHAN_ADMIN"), null);
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -696,7 +696,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -713,7 +713,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -730,7 +730,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -747,7 +747,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -768,7 +768,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -786,7 +786,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -802,7 +802,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Bihar"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -819,7 +819,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -836,7 +836,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -853,7 +853,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
@@ -870,7 +870,7 @@ class ProjectResourceAuthorizationTest {
                 "state", "Uttar Pradesh"
         ));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())

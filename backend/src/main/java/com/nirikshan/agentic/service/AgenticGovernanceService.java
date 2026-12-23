@@ -10,10 +10,13 @@ import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.citizen.repository.CitizenObservationRepository;
 import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
+import com.nirikshan.routing.CaseAssignment;
+import com.nirikshan.routing.DepartmentRoutingService;
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -85,6 +88,41 @@ public class AgenticGovernanceService {
             OffsetDateTime executedAt
     ) {}
 
+    public record ConfirmIntakeDto(
+            @NotBlank String traceId,
+            boolean citizenConfirmed,
+            @NotBlank String title,
+            @NotBlank String category,
+            @NotBlank String description,
+            @NotBlank String district,
+            String state,
+            String block,
+            String village,
+            String urgency,
+            String detectedLanguage,
+            String audioReferenceId,
+            String originalTranscript,
+            double confidence,
+            boolean sensitiveCase,
+            boolean humanReviewRequired,
+            String policyOutcome,
+            String policyReason,
+            String citizenName,
+            String citizenContact,
+            boolean consentGiven
+    ) {}
+
+    public record ConfirmIntakeResult(
+            String grievanceReference,
+            String trackingToken,
+            String status,
+            String departmentCode,
+            String assignmentStatus,
+            boolean humanReviewRequired,
+            boolean duplicateSubmission,
+            String message
+    ) {}
+
     private final AgentExecutionLogRepository executionLogRepository;
     private final PolicyEvaluationRecordRepository policyRepository;
     private final SlaPredictionRecordRepository slaRepository;
@@ -94,6 +132,7 @@ public class AgenticGovernanceService {
     private final RequestStatusHistoryRepository historyRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final DepartmentRoutingService departmentRoutingService;
 
     public AgenticGovernanceService(
             AgentExecutionLogRepository executionLogRepository,
@@ -105,6 +144,23 @@ public class AgenticGovernanceService {
             RequestStatusHistoryRepository historyRepository,
             NotificationService notificationService,
             AuditService auditService) {
+        this(executionLogRepository, policyRepository, slaRepository, disputeRepository,
+                requestRepository, observationRepository, historyRepository,
+                notificationService, auditService, null);
+    }
+
+    @Autowired
+    public AgenticGovernanceService(
+            AgentExecutionLogRepository executionLogRepository,
+            PolicyEvaluationRecordRepository policyRepository,
+            SlaPredictionRecordRepository slaRepository,
+            CitizenDisputeRecordRepository disputeRepository,
+            CitizenDevelopmentRequestRepository requestRepository,
+            CitizenObservationRepository observationRepository,
+            RequestStatusHistoryRepository historyRepository,
+            NotificationService notificationService,
+            AuditService auditService,
+            @Autowired(required = false) DepartmentRoutingService departmentRoutingService) {
         this.executionLogRepository = executionLogRepository;
         this.policyRepository = policyRepository;
         this.slaRepository = slaRepository;
@@ -114,6 +170,7 @@ public class AgenticGovernanceService {
         this.historyRepository = historyRepository;
         this.notificationService = notificationService;
         this.auditService = auditService;
+        this.departmentRoutingService = departmentRoutingService;
     }
 
     @Transactional
@@ -410,6 +467,154 @@ public class AgenticGovernanceService {
             case "COMMUNITY_BUILDINGS" -> "Panchayati Raj / Rural Dev";
             default -> "District Planning Office";
         };
+    }
+
+    @Transactional
+    public ConfirmIntakeResult confirmVoiceIntakeAndRoute(ConfirmIntakeDto dto) {
+        if (!dto.citizenConfirmed()) {
+            throw new IllegalArgumentException("Citizen confirmation is mandatory before submitting an AI-structured grievance.");
+        }
+
+        // Idempotency check by traceId so retries never create duplicate grievance records
+        var existingLog = executionLogRepository.findFirstByTraceIdAndAgentName(dto.traceId(), "VoiceToActionOrchestrator");
+        if (existingLog.isPresent()) {
+            AgentExecutionLog log = existingLog.get();
+            String existingRef = log.getTargetEntityId() != null ? log.getTargetEntityId() : dto.traceId();
+            return new ConfirmIntakeResult(
+                    existingRef,
+                    "EXISTING",
+                    "ALREADY_SUBMITTED",
+                    DepartmentRoutingService.resolveDepartmentCode(dto.category()),
+                    "DUPLICATE_PREVENTED",
+                    dto.humanReviewRequired() || dto.sensitiveCase(),
+                    true,
+                    "Grievance already submitted and routed for trace " + dto.traceId()
+            );
+        }
+
+        String refId = "GRV-" + Year.now().getValue() + "-" + randomCode(6);
+        String rawToken = "TRK-" + randomCode(8);
+        String state = (dto.state() != null && !dto.state().isBlank()) ? dto.state().trim() : "Uttar Pradesh";
+        String district = dto.district().trim();
+        String village = (dto.village() != null && !dto.village().isBlank())
+                ? dto.village().trim()
+                : (dto.block() != null && !dto.block().isBlank() ? dto.block().trim() : district);
+        boolean humanReview = dto.humanReviewRequired() || dto.sensitiveCase()
+                || "MANDATORY_HUMAN_REVIEW".equalsIgnoreCase(dto.policyOutcome());
+
+        CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
+        req.setReferenceId(refId);
+        req.setTrackingTokenHash(Integer.toHexString(rawToken.hashCode()));
+        req.setTitle(dto.title().trim());
+        req.setCategory(dto.category().trim().toUpperCase());
+        req.setState(state);
+        req.setDistrict(district);
+        req.setBlockTaluka(dto.block());
+        req.setVillageLocality(village);
+        req.setDescription(dto.description().trim());
+        req.setReasonForNeed(
+                (dto.audioReferenceId() != null && !dto.audioReferenceId().isBlank())
+                        ? "Voice intake confirmed (" + dto.audioReferenceId() + ", lang=" + dto.detectedLanguage() + ")"
+                        : "Multilingual AI intake confirmed (lang=" + dto.detectedLanguage() + ")"
+        );
+        req.setCitizenNamePrivate(dto.citizenName());
+        req.setCitizenContactPrivate(dto.citizenContact());
+        req.setConsentGiven(dto.consentGiven());
+        req.setStatus(humanReview ? "HUMAN_REVIEW_REQUIRED" : "SUBMITTED");
+        req.setModerationStatus(humanReview ? "MANDATORY_HUMAN_REVIEW" : "PENDING_MODERATION");
+        req.setEligibilityStatus("NOT_ASSESSED");
+        CitizenDevelopmentRequest savedReq = requestRepository.save(req);
+
+        PolicyEvaluationRecord pol = new PolicyEvaluationRecord();
+        pol.setTargetEntityType("REQUEST");
+        pol.setTargetEntityId(savedReq.getId());
+        pol.setCategory(savedReq.getCategory());
+        pol.setOutcome(dto.policyOutcome() != null ? dto.policyOutcome() : (humanReview ? "MANDATORY_HUMAN_REVIEW" : "ROUTINE_ELIGIBLE"));
+        pol.setConfidence(BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, dto.confidence()))));
+        pol.setConfidenceBand(dto.confidence() >= 0.85 ? "HIGH" : dto.confidence() >= 0.60 ? "MEDIUM" : "LOW");
+        pol.setEvidenceCompleteness(BigDecimal.valueOf(0.7));
+        pol.setSensitiveCase(dto.sensitiveCase());
+        pol.setIdentityProtected(true);
+        pol.setHumanReviewRequired(humanReview);
+        pol.setPolicyReason(dto.policyReason() != null && !dto.policyReason().isBlank()
+                ? dto.policyReason()
+                : "Citizen-confirmed multilingual intake evaluated by deterministic safety policy.");
+        policyRepository.save(pol);
+
+        String deptCode = DepartmentRoutingService.resolveDepartmentCode(savedReq.getCategory());
+        String assignmentStatus = "ROUTING_PENDING";
+        if (departmentRoutingService != null) {
+            CaseAssignment assignment = departmentRoutingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
+                    "REQUEST",
+                    savedReq.getId(),
+                    refId,
+                    savedReq.getCategory(),
+                    district,
+                    state,
+                    dto.block(),
+                    dto.village(),
+                    dto.urgency() != null ? dto.urgency() : "MEDIUM",
+                    "ai-voice-orchestrator",
+                    "AI_SYSTEM"
+            ));
+            assignmentStatus = assignment.getStatus();
+            if (assignment.getDepartment() != null) {
+                deptCode = assignment.getDepartment().getCode();
+            }
+        }
+
+        AgentExecutionLog execLog = new AgentExecutionLog();
+        execLog.setTraceId(dto.traceId());
+        execLog.setAgentName("VoiceToActionOrchestrator");
+        execLog.setActorType("AI_SYSTEM");
+        execLog.setActorId("ai-voice-orchestrator");
+        execLog.setModelProvider("nirikshan-agentic");
+        execLog.setConfidence(BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, dto.confidence()))));
+        execLog.setDurationMs(1L);
+        execLog.setTargetEntityType("REQUEST");
+        execLog.setTargetEntityId(refId);
+        execLog.setDecisionSummary("Confirmed & routed " + refId + " to " + deptCode + " (" + assignmentStatus + ")");
+        execLog.setPolicyReason(pol.getPolicyReason());
+        execLog.setBackendAction("CONFIRM_INTAKE_AND_ROUTE");
+        execLog.setExecutionResult("SUCCESS");
+        executionLogRepository.save(execLog);
+
+        auditService.recordEvent(
+                "ai-voice-orchestrator",
+                "AI_SYSTEM",
+                district,
+                state,
+                "VOICE_INTAKE_CONFIRMED_AND_ROUTED",
+                "CitizenDevelopmentRequest",
+                refId,
+                dto.traceId(),
+                "SUCCESS",
+                "dept=" + deptCode + ", assignment=" + assignmentStatus + ", humanReview=" + humanReview
+        );
+
+        notificationService.sendNotification(
+                "ROLE_DISTRICT_REVIEWER",
+                district,
+                state,
+                humanReview ? "Sensitive Voice Grievance Requires Human Review" : "New Voice Grievance Routed (" + deptCode + ")",
+                "Grievance " + refId + " confirmed by citizen and routed to " + deptCode + " (" + assignmentStatus + ").",
+                humanReview ? "SENSITIVE_GRIEVANCE_REVIEW" : "VOICE_GRIEVANCE_ROUTED",
+                humanReview ? "HIGH" : "MEDIUM",
+                "notif-voice-" + refId
+        );
+
+        return new ConfirmIntakeResult(
+                refId,
+                rawToken,
+                savedReq.getStatus(),
+                deptCode,
+                assignmentStatus,
+                humanReview,
+                false,
+                humanReview
+                        ? "Grievance " + refId + " recorded and queued for mandatory human officer review."
+                        : "Grievance " + refId + " confirmed and routed to " + deptCode + " (" + assignmentStatus + ")."
+        );
     }
 
     private static String randomCode(int len) {

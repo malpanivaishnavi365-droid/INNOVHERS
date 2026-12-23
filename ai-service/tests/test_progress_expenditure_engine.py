@@ -379,8 +379,16 @@ class TestProgressExpenditureEngine(unittest.TestCase):
     # 14. Boolean Rejection in Numerical Fields
     # -----------------------------------------------------------------------
     def test_14_boolean_in_numerical_field_rejected(self):
-        """Test boolean values in numerical fields are rejected and not treated as 0 or 1."""
-        fin_bool = FinancialsInput(
+        """Test boolean values in numerical fields are rejected at both Pydantic and engine boundaries."""
+        from pydantic import ValidationError
+
+        with self.assertRaises(ValidationError):
+            FinancialsInput(
+                sanctionedAmount=True,  # Boolean!
+                cumulativeExpenditure=500000.0,
+            )
+
+        fin_bool = FinancialsInput.model_construct(
             sanctionedAmount=True,  # Boolean!
             cumulativeExpenditure=500000.0,
         )

@@ -65,7 +65,7 @@ public class MilestoneBill {
     @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BillItem> billItems = new ArrayList<>();
 
-    @OneToMany(mappedBy = "bill")
+    @OneToMany(mappedBy = "bill", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<PaymentVoucher> paymentVouchers = new ArrayList<>();
 
     public MilestoneBill() {
@@ -103,6 +103,16 @@ public class MilestoneBill {
     public void removeBillItem(BillItem item) {
         billItems.remove(item);
         item.setBill(null);
+    }
+
+    public void addPaymentVoucher(PaymentVoucher voucher) {
+        paymentVouchers.add(voucher);
+        voucher.setBill(this);
+    }
+
+    public void removePaymentVoucher(PaymentVoucher voucher) {
+        paymentVouchers.remove(voucher);
+        voucher.setBill(null);
     }
 
     public UUID getId() {

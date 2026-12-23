@@ -1,6 +1,20 @@
 import axios from 'axios';
 import { apiClient } from './client';
 
+export type LocationVerificationState =
+  | 'VERIFIED'
+  | 'NEEDS_CONFIRMATION'
+  | 'NOT_FOUND'
+  | 'PENDING_VERIFICATION';
+
+export interface LocationFieldStatus {
+  village: LocationVerificationState;
+  block: LocationVerificationState;
+  tehsil: LocationVerificationState;
+  district: LocationVerificationState;
+  state: LocationVerificationState;
+}
+
 export interface CitizenIntakeDraft {
   workflowType: 'JAN_AAVASHYAKTA' | 'GROUND_OBSERVATION' | 'EXISTING_PROJECT_COMPLAINT';
   detectedLanguage: 'mr' | 'hi' | 'en';
@@ -9,7 +23,18 @@ export interface CitizenIntakeDraft {
   subcategory: string;
   description: string;
   locationText?: string | null;
+  state?: string | null;
   district?: string | null;
+  tehsil?: string | null;
+  block?: string | null;
+  village?: string | null;
+  villageName?: string | null;
+  villageAmbiguous?: boolean;
+  villageCandidates?: string[];
+  locationEntities?: string[];
+  locationVerification?: LocationFieldStatus;
+  recommendedDepartmentCode?: string | null;
+  originalTranscript?: string | null;
   relatedProjectCode?: string | null;
   urgency: 'LOW' | 'MEDIUM' | 'HIGH';
   estimatedPeopleAffected?: number | null;
@@ -51,9 +76,59 @@ export interface CitizenIntakeResult {
     humanReviewRequired: boolean;
     policyReason: string;
   };
+  gisValidation?: {
+    jurisdictionStatus: string;
+    verifiedDistrict?: string | null;
+    verifiedState?: string | null;
+    verifiedTehsil?: string | null;
+    verifiedBlock?: string | null;
+    verifiedVillage?: string | null;
+    villageAmbiguous?: boolean;
+    villageCandidates?: string[];
+    matchingDistricts?: string[];
+    locationEntities: string[];
+    locationVerification?: LocationFieldStatus;
+    recommendedDepartmentCode: string;
+    requiresLocationConfirmation: boolean;
+    uncertaintyReason?: string | null;
+    nearbyProjects?: {
+      referenceId: string;
+      title: string;
+      category: string;
+      district?: string | null;
+      distanceMeters?: number | null;
+      matchReason: string;
+    }[];
+  } | null;
+  slaPrediction?: {
+    delayRisk: string;
+    remainingHours: number;
+    explanation: string;
+  } | null;
   grievancePriorityScore: number;
   grievancePriorityFactors: string[];
+  followUpQuestions?: string[];
+  officerSummary?: string | null;
+  ragCaseExplanation?: string | null;
+  policyExplanation?: string | null;
+  citizenNotification?: string | null;
   source: 'AI_SERVICE' | 'LOCAL_STRUCTURED_PREVIEW';
+}
+
+export interface AudioTranscriptionResult {
+  traceId: string;
+  status: 'TRANSCRIBED' | 'PROVIDER_UNAVAILABLE' | 'TRANSCRIPTION_FAILED';
+  transcript?: string | null;
+  detectedLanguage?: 'mr' | 'hi' | 'en' | null;
+  audioReferenceId: string;
+  mimeType: string;
+  byteLength: number;
+  provider: string;
+  model: string;
+  latencyMs: number;
+  usedFallback: boolean;
+  message: string;
+  error?: string | null;
 }
 
 export interface SanitizedTraceItem {
@@ -91,7 +166,7 @@ export const runCitizenAiIntake = async (
     const res = await axios.post(
       `${AI_BASE_URL}/ai/agents/citizen-intake`,
       { text, preferredLanguage, district, existingRecords },
-      { timeout: 6000 }
+      { timeout: 25000 }
     );
     return { ...res.data, source: 'AI_SERVICE' };
   } catch {
@@ -106,14 +181,16 @@ export const runCitizenAiIntake = async (
           : 'hi'
         : 'en');
 
-    const category = /water|handpump|पाणी|पानी|हैंडपंप/.test(lower)
+    const category = /water|handpump|paani|pani|paanyachi|panyachi|kamtarta|tanchai|peyjal|पाणी|पानी|पेयजल|हैंडपंप/.test(lower)
       ? 'DRINKING_WATER'
-      : /road|bridge|रस्ता|सड़क/.test(lower)
+      : /road|bridge|rasta|sadak|रस्ता|सड़क|पूल/.test(lower)
       ? 'ROADS'
-      : /school|शाळा|स्कूल/.test(lower)
+      : /school|shala|vidyalaya|शाळा|स्कूल/.test(lower)
       ? 'EDUCATION'
-      : /health|hospital|दवाखाना|अस्पताल/.test(lower)
+      : /health|hospital|clinic|davakhana|aspatal|आरोग्य|दवाखाना|अस्पताल/.test(lower)
       ? 'HEALTH'
+      : /solar|light|electricity|bijli|vij|वीज|बिजली|सोलर/.test(lower)
+      ? 'ENERGY'
       : 'OTHER';
 
     const isObs = /missing|board|locked|incomplete|बंद|अपूर्ण|अधूरा|बोर्ड/.test(lower);
@@ -238,5 +315,72 @@ export const evaluateReviewerSla = async (payload: {
   historicalSampleCount: number;
 }) => {
   const res = await apiClient.post('/reviewer/agentic/sla', payload);
+  return res.data;
+};
+
+const blobToBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read recorded audio blob.'));
+    reader.readAsDataURL(blob);
+  });
+
+export interface ConfirmIntakeResult {
+  grievanceReference: string;
+  trackingToken: string;
+  status: string;
+  departmentCode: string;
+  assignmentStatus: string;
+  humanReviewRequired: boolean;
+  duplicateSubmission: boolean;
+  message: string;
+}
+
+export const confirmVoiceIntakeAndRoute = async (payload: {
+  traceId: string;
+  citizenConfirmed: boolean;
+  title: string;
+  category: string;
+  description: string;
+  district: string;
+  state?: string;
+  block?: string;
+  village?: string;
+  urgency?: string;
+  detectedLanguage?: string;
+  audioReferenceId?: string | null;
+  originalTranscript?: string | null;
+  confidence: number;
+  sensitiveCase: boolean;
+  humanReviewRequired: boolean;
+  policyOutcome: string;
+  policyReason: string;
+  consentGiven: boolean;
+}): Promise<ConfirmIntakeResult> => {
+  const res = await apiClient.post<ConfirmIntakeResult>('/public/agentic/confirm-intake', payload);
+  return res.data;
+};
+
+export const transcribeCitizenAudio = async (
+  blob: Blob,
+  preferredLanguage?: 'mr' | 'hi' | 'en',
+  durationSeconds?: number
+): Promise<AudioTranscriptionResult> => {
+  const audioBase64 = await blobToBase64(blob);
+  const res = await axios.post<AudioTranscriptionResult>(
+    `${AI_BASE_URL}/ai/agents/transcribe`,
+    {
+      audioBase64,
+      mimeType: blob.type || 'audio/webm',
+      preferredLanguage,
+      durationSeconds,
+    },
+    { timeout: 15000 }
+  );
   return res.data;
 };

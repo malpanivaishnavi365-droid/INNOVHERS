@@ -8,6 +8,7 @@ from typing import Any, Deque, Dict, List, Optional
 
 _PHONE_RE = re.compile(r"\b(?:\+?\d[\d\s\-]{7,}\d)\b")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_KEY_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z]{16,})")
 
 # Bounded in-memory sanitized trace ring buffer for read-only observability
 _SANITIZED_TRACES: Deque[Dict[str, Any]] = deque(maxlen=200)
@@ -18,6 +19,7 @@ def sanitize_text(text: Optional[str]) -> Optional[str]:
         return text
     cleaned = _PHONE_RE.sub("[REDACTED_PHONE]", text)
     cleaned = _EMAIL_RE.sub("[REDACTED_EMAIL]", cleaned)
+    cleaned = _KEY_RE.sub("[REDACTED_KEY]", cleaned)
     return cleaned[:240]
 
 
@@ -30,6 +32,15 @@ def record_agent_span(
     policy_reason: Optional[str] = None,
     retrieved_refs: Optional[List[str]] = None,
     output_summary: Optional[str] = None,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+    prompt_version: Optional[str] = None,
+    token_usage: Optional[Dict[str, int]] = None,
+    schema_validated: Optional[bool] = None,
+    tool_calls: Optional[List[str]] = None,
+    policy_outcome: Optional[str] = None,
+    retries: int = 0,
+    error: Optional[str] = None,
 ) -> Dict[str, Any]:
     span = {
         "spanId": str(uuid.uuid4()),
@@ -38,9 +49,18 @@ def record_agent_span(
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "durationMs": round(duration_ms, 2),
         "status": status,
+        "provider": provider or "deterministic",
+        "model": model or "nirikshan-agent-v2",
+        "promptVersion": prompt_version,
+        "tokenUsage": token_usage or {},
+        "schemaValidated": schema_validated,
         "confidence": round(confidence, 3) if confidence is not None else None,
+        "policyOutcome": policy_outcome,
         "policyReason": sanitize_text(policy_reason),
         "retrievedRefs": retrieved_refs or [],
+        "toolCalls": tool_calls or [],
+        "retries": retries,
+        "error": sanitize_text(error),
         "outputSummary": sanitize_text(output_summary),
         "langfuseConfigured": bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")),
     }

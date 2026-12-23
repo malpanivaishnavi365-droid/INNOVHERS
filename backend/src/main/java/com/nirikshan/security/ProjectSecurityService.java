@@ -3,8 +3,10 @@ package com.nirikshan.security;
 import com.nirikshan.exception.ProjectNotFoundException;
 import com.nirikshan.repository.ProjectGeographicScope;
 import com.nirikshan.repository.ProjectRepository;
+import com.nirikshan.routing.CaseAssignmentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -33,6 +35,7 @@ public class ProjectSecurityService {
     private static final String ROLE_GUEST = "ROLE_GUEST";
 
     private final ProjectRepository projectRepository;
+    private final CaseAssignmentRepository caseAssignmentRepository;
     private final String districtClaimPath;
     private final String stateClaimPath;
     private final String nationwideClaimPath;
@@ -44,7 +47,19 @@ public class ProjectSecurityService {
             @Value("${nirikshan.security.jwt.state-claim-path:state}") String stateClaimPath,
             @Value("${nirikshan.security.jwt.nationwide-entitlement-claim-path:nationwide_access}") String nationwideClaimPath,
             @Value("${nirikshan.security.authorization.admin-nationwide-access-enabled:false}") String adminNationwideAccessConfig) {
+        this(projectRepository, null, districtClaimPath, stateClaimPath, nationwideClaimPath, adminNationwideAccessConfig);
+    }
+
+    @Autowired
+    public ProjectSecurityService(
+            ProjectRepository projectRepository,
+            @Autowired(required = false) CaseAssignmentRepository caseAssignmentRepository,
+            @Value("${nirikshan.security.jwt.district-claim-path:district}") String districtClaimPath,
+            @Value("${nirikshan.security.jwt.state-claim-path:state}") String stateClaimPath,
+            @Value("${nirikshan.security.jwt.nationwide-entitlement-claim-path:nationwide_access}") String nationwideClaimPath,
+            @Value("${nirikshan.security.authorization.admin-nationwide-access-enabled:false}") String adminNationwideAccessConfig) {
         this.projectRepository = projectRepository;
+        this.caseAssignmentRepository = caseAssignmentRepository;
         this.districtClaimPath = (districtClaimPath != null && !districtClaimPath.isBlank()) ? districtClaimPath.trim() : "district";
         this.stateClaimPath = (stateClaimPath != null && !stateClaimPath.isBlank()) ? stateClaimPath.trim() : "state";
         this.nationwideClaimPath = (nationwideClaimPath != null && !nationwideClaimPath.isBlank()) ? nationwideClaimPath.trim() : "nationwide_access";
@@ -142,6 +157,74 @@ public class ProjectSecurityService {
         }
 
         return new UserGeographicScope(false, null, null, null, false);
+    }
+
+    /**
+     * Resolves scope for endpoints that also permit FIELD_INSPECTOR (notifications, assigned inspections).
+     * Keeps resolveCallerScope() fail-closed for FIELD_INSPECTOR on general dossier/analytics endpoints.
+     */
+    public UserGeographicScope resolveInspectorScope(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return new UserGeographicScope(false, null, null, null, false);
+        }
+        Jwt jwt = extractJwt(authentication);
+        if (jwt == null || authentication.getAuthorities() == null) {
+            return new UserGeographicScope(false, null, null, null, false);
+        }
+        if (hasRole(authentication.getAuthorities(), ROLE_INSPECTOR)) {
+            String callerDistrict = extractStringClaim(jwt, this.districtClaimPath);
+            String callerState = extractStringClaim(jwt, this.stateClaimPath);
+            if (callerDistrict == null || callerDistrict.isBlank() || callerState == null || callerState.isBlank()) {
+                return new UserGeographicScope(false, null, null, ROLE_INSPECTOR, false);
+            }
+            return new UserGeographicScope(false, callerState.trim(), callerDistrict.trim(), ROLE_INSPECTOR, true);
+        }
+        return resolveCallerScope(authentication);
+    }
+
+    /**
+     * Enforces that FIELD_INSPECTOR can only submit inspections for projects in their jurisdiction
+     * that are explicitly assigned to them, and DISTRICT_REVIEWER only within their district.
+     */
+    public boolean canInspectProject(Authentication authentication, UUID projectId) {
+        if (authentication == null || !authentication.isAuthenticated() || projectId == null) {
+            return false;
+        }
+        Jwt jwt = extractJwt(authentication);
+        if (jwt == null || authentication.getAuthorities() == null) {
+            return false;
+        }
+        boolean isInspector = hasRole(authentication.getAuthorities(), ROLE_INSPECTOR);
+        boolean isReviewer = hasRole(authentication.getAuthorities(), ROLE_REVIEWER);
+        if (!isInspector && !isReviewer) {
+            return false;
+        }
+        String callerDistrict = extractStringClaim(jwt, this.districtClaimPath);
+        String callerState = extractStringClaim(jwt, this.stateClaimPath);
+        if (callerDistrict == null || callerDistrict.isBlank() || callerState == null || callerState.isBlank()) {
+            return false;
+        }
+
+        ProjectGeographicScope projectScope = projectRepository.findGeographicScopeById(projectId)
+                .orElseThrow(() -> new ProjectNotFoundException(projectId));
+        if (projectScope.district() == null || projectScope.state() == null) {
+            return false;
+        }
+        if (!callerDistrict.trim().equalsIgnoreCase(projectScope.district().trim())
+                || !callerState.trim().equalsIgnoreCase(projectScope.state().trim())) {
+            return false;
+        }
+
+        if (isInspector && caseAssignmentRepository != null) {
+            String actor = authentication.getName();
+            return caseAssignmentRepository.findFirstByTargetTypeAndTargetIdAndInspectorActorRefAndStatusIn(
+                    "PROJECT",
+                    projectId,
+                    actor,
+                    List.of("ASSIGNED", "IN_PROGRESS")
+            ).isPresent();
+        }
+        return true;
     }
 
     /**

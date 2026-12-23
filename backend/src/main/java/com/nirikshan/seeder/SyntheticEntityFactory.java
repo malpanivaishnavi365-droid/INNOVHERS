@@ -300,10 +300,10 @@ public class SyntheticEntityFactory {
                     }
                 }
 
-                // Deterministically generate PaymentVoucher for passed bill
+                // Deterministically generate synthetic PaymentVoucher for passed bill (PFMS-TXN-* is synthetic, not live PFMS)
                 PaymentVoucher voucher = new PaymentVoucher(UUID.randomUUID(), bill, "VCHR-" + bill.getBillNumber(), bill.getPassedAmount(), bill.getSubmissionDate());
                 voucher.setPfmsRefNumber("PFMS-TXN-" + bill.getBillNumber());
-                bill.getPaymentVouchers().add(voucher);
+                bill.addPaymentVoucher(voucher);
                 tree.getPaymentVouchers().add(voucher);
             }
 

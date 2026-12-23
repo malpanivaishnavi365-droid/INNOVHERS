@@ -157,15 +157,19 @@ public class PublicProjectService {
                         v.getPublicSummary()
                 ))
                 .orElseGet(() -> {
-                    List<FieldInspectionReport> inspections = inspectionRepository.findByProjectIdOrderByInspectionDateDesc(p.getId());
-                    if (!inspections.isEmpty()) {
-                        FieldInspectionReport latest = inspections.get(0);
+                    List<FieldInspectionReport> approvedInspections = inspectionRepository
+                            .findByProjectIdOrderByInspectionDateDesc(p.getId()).stream()
+                            .filter(r -> "APPROVED".equalsIgnoreCase(r.getDisposition())
+                                    || "VERIFIED".equalsIgnoreCase(r.getDisposition()))
+                            .toList();
+                    if (!approvedInspections.isEmpty()) {
+                        FieldInspectionReport latest = approvedInspections.get(0);
                         return new PublicVerificationInfoDto(
                                 "FIELD_VERIFIED",
                                 "Authorized Field Inspection Record",
                                 p.getUpdatedAt(),
                                 latest.getInspectionDate(),
-                                "Independent field inspection recorded on " + latest.getInspectionDate() + "."
+                                "Independent field inspection verified on " + latest.getInspectionDate() + "."
                         );
                     }
                     if (p.getCumulativeExpenditure() != null && p.getCumulativeExpenditure().compareTo(BigDecimal.ZERO) > 0) {

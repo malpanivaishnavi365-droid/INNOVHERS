@@ -79,7 +79,7 @@ class AnalyticsControllerTest {
 
         when(projectDossierService.getAnalyticsSummary(any())).thenReturn(summary);
 
-        mockMvc.perform(get("/api/v1/analytics/summary")
+        mockMvc.perform(get("/analytics/summary")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalProjects").value(50))
@@ -117,7 +117,7 @@ class AnalyticsControllerTest {
 
         when(projectDossierService.getAnalyticsSummary(any())).thenReturn(summary);
 
-        mockMvc.perform(get("/api/v1/analytics/districts")
+        mockMvc.perform(get("/analytics/districts")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].district").value("Varanasi"))

@@ -84,6 +84,8 @@ class TestVisualEvidenceEngine(unittest.TestCase):
         self.default_pm = ProjectMasterInput(
             title="Construction of Community Hall",
             workCategory="COMMUNITY_BUILDINGS",
+            district="Varanasi",
+            state="Uttar Pradesh",
             coordinates=Coordinates(latitude=25.3000, longitude=82.9000),
         )
         self.default_fin = FinancialsInput(
@@ -182,7 +184,13 @@ class TestVisualEvidenceEngine(unittest.TestCase):
         self.assertIn("METADATA_UNAVAILABLE", finding_cats)
 
     def test_08_missing_project_coordinates_skips_spatial_check_safely(self):
-        pm_nocoord = ProjectMasterInput(title="Road Work", workCategory="ROADS", coordinates=None)
+        pm_nocoord = ProjectMasterInput(
+            title="Road Work",
+            workCategory="ROADS",
+            district="Varanasi",
+            state="Uttar Pradesh",
+            coordinates=None,
+        )
         photo = PhotoEvidenceInput(
             evidenceRef="photo-coord",
             claimedStage="FOUNDATION",

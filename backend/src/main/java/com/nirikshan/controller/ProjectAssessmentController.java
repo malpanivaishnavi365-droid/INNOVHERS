@@ -34,7 +34,7 @@ import java.util.UUID;
  * and isolated write-transaction persistence.
  */
 @RestController
-@RequestMapping("/api/v1/projects")
+@RequestMapping("/projects")
 @Tag(name = "Assessment", description = "MPLADS Project Verification Risk Assessment & AI Decision Support API")
 public class ProjectAssessmentController {
 

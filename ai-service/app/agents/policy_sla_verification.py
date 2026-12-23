@@ -1,5 +1,6 @@
 import math
 from typing import Dict, List, Optional, Tuple
+from app.data.dataset_loader import DATASET_REGISTRY
 from app.schemas.agentic import (
     InspectorAssistanceOutput,
     InspectorAssistanceRequest,
@@ -27,7 +28,11 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
 
 def evaluate_policy_gate(req: PolicyEvaluationRequest) -> PolicyEvaluationOutput:
     lower = req.text.lower()
-    sensitive = any(term in lower for term in _SENSITIVE_TERMS)
+    master_rule = DATASET_REGISTRY.get_rule(req.category)
+    sensitive = any(term in lower for term in _SENSITIVE_TERMS) or (
+        bool(master_rule and master_rule.sensitive_flag)
+    )
+    identity_hiding = bool(master_rule and master_rule.identity_hiding_flag)
 
     if req.confidence >= req.highConfidenceThreshold:
         band = "HIGH"
@@ -36,16 +41,20 @@ def evaluate_policy_gate(req: PolicyEvaluationRequest) -> PolicyEvaluationOutput
     else:
         band = "LOW"
 
-    if sensitive:
+    if sensitive or identity_hiding:
+        reason = (
+            "Sensitive / identity-hiding policy trigger detected (authoritative Category Master & safety rules): "
+            "automatic closure is blocked and mandatory human officer review is required."
+        )
         return PolicyEvaluationOutput(
-            sensitiveCase=True,
+            sensitiveCase=sensitive,
             identityProtected=True,
             confidenceBand=band,
             outcome="MANDATORY_HUMAN_REVIEW",
             humanReviewRequired=True,
             autoClosePermitted=False,
             autoRejectPermitted=False,
-            policyReason="Sensitive policy trigger detected: automatic closure is blocked and mandatory human officer review is required.",
+            policyReason=reason,
         )
 
     if band == "LOW":
@@ -60,7 +69,7 @@ def evaluate_policy_gate(req: PolicyEvaluationRequest) -> PolicyEvaluationOutput
             policyReason=f"Confidence ({req.confidence:.2f}) is below threshold ({req.mediumConfidenceThreshold:.2f}); routed to mandatory human review.",
         )
 
-    if band == "MEDIUM":
+    if band == "MEDIUM" or (master_rule and not master_rule.auto_resolution_eligible):
         return PolicyEvaluationOutput(
             sensitiveCase=False,
             identityProtected=True,
@@ -69,7 +78,10 @@ def evaluate_policy_gate(req: PolicyEvaluationRequest) -> PolicyEvaluationOutput
             humanReviewRequired=True,
             autoClosePermitted=False,
             autoRejectPermitted=False,
-            policyReason="Medium confidence: requires authorized District Reviewer confirmation before status progression.",
+            policyReason=(
+                "Category Master restricts auto-resolution or confidence is medium: "
+                "requires authorized District Reviewer confirmation."
+            ),
         )
 
     return PolicyEvaluationOutput(

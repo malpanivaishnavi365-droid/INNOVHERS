@@ -1,7 +1,7 @@
 from datetime import datetime, date
 from typing import Any, Dict, List, Optional, Union
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -41,9 +41,23 @@ class FinancialsInput(BaseModel):
     sanctionedAmount: float
     cumulativeExpenditure: float = 0.0
     latestBillClaimedAmount: float = 0.0
-    claimedMilestonePct: float = 0.0
+    claimedMilestonePct: Optional[float] = 0.0
     latestBillPassedAmount: Optional[float] = None
     latestBillStatus: Optional[str] = None  # SUBMITTED, PASSED, PAID, REJECTED
+
+    @field_validator(
+        "sanctionedAmount",
+        "cumulativeExpenditure",
+        "latestBillClaimedAmount",
+        "claimedMilestonePct",
+        "latestBillPassedAmount",
+        mode="before",
+    )
+    @classmethod
+    def _reject_booleans(cls, v: Any) -> Any:
+        if isinstance(v, bool):
+            raise ValueError("Boolean values are not valid numbers")
+        return v
 
 
 class PeerGroupStatisticsInput(BaseModel):
@@ -69,6 +83,13 @@ class CostAnalysisItemInput(BaseModel):
     claimedRate: float
     region: str
     peerGroupStatistics: Optional[PeerGroupStatisticsInput] = None
+
+    @field_validator("quantity", "claimedRate", "sorEditionYear", mode="before")
+    @classmethod
+    def _reject_booleans(cls, v: Any) -> Any:
+        if isinstance(v, bool):
+            raise ValueError("Boolean values are not valid numbers")
+        return v
 
 
 class DuplicateCandidateProjectInput(BaseModel):
@@ -96,6 +117,20 @@ class ReportedContractorRecordInput(BaseModel):
     historicalAverageDelayDays: float = 0.0
     recordedDefectNotices: int = 0
 
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_java_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            normalized = dict(data)
+            if "contractorRef" not in normalized:
+                normalized["contractorRef"] = normalized.get("contractorId") or normalized.get("contractorName") or "contractor-unknown"
+            if "reportedActiveConcurrentProjects" not in normalized and "activeWorkloadCount" in normalized:
+                normalized["reportedActiveConcurrentProjects"] = normalized["activeWorkloadCount"]
+            if "historicalAverageDelayDays" not in normalized and "averageDelayDays" in normalized:
+                normalized["historicalAverageDelayDays"] = normalized["averageDelayDays"]
+            return normalized
+        return data
+
 
 class ExifMetadataInput(BaseModel):
     latitude: Optional[float] = None
@@ -118,6 +153,18 @@ class HistoricalPhotoRecordInput(BaseModel):
     claimedStage: Optional[str] = None
     pHash: str
     captureTimestamp: Optional[datetime] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_java_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            normalized = dict(data)
+            if "candidateProjectId" not in normalized and "projectId" in normalized:
+                normalized["candidateProjectId"] = normalized["projectId"]
+            if "captureTimestamp" not in normalized and normalized.get("recordDate"):
+                normalized["captureTimestamp"] = f"{normalized['recordDate']}T00:00:00Z"
+            return normalized
+        return data
 
 
 class ProjectAssessmentRequest(BaseModel):
@@ -156,6 +203,10 @@ class EngineResult(BaseModel):
     confidence: Optional[float] = None  # Heuristic confidence
     confidenceNote: Optional[str] = "Illustrative/heuristic confidence estimate for synthetic testing."
     limitations: Optional[str] = None
+    executionDurationMs: Optional[float] = None
+    insufficientDataReason: Optional[str] = None
+    reviewerDecision: Optional[str] = "PENDING_REVIEW"
+    inputRecordRefs: List[str] = Field(default_factory=list)
     supportingEvidenceRefs: List[str] = Field(default_factory=list)
     supportingProjectRefs: List[str] = Field(default_factory=list)
     supportingRecordRefs: List[str] = Field(default_factory=list)
@@ -299,7 +350,7 @@ class EngineResultsCollection(BaseModel):
     duplicateRisk: Union[DuplicateDetectionEngineResult, EngineResult]
     delayRisk: Union[DelayPredictionEngineResult, EngineResult]
     progressSpendDivergence: Union[ProgressExpenditureEngineResult, EngineResult]
-    visualEvidence: VisualEvidenceEngineResult
+    visualEvidence: Union[VisualEvidenceEngineResult, EngineResult]
 
 
 class CrossEvidenceTriangulation(BaseModel):

@@ -1,6 +1,13 @@
+import base64
+import binascii
 import uuid
 from fastapi import APIRouter, HTTPException, Query, status
-from app.agents.intake_classifier import get_intake_engine_mode, run_intake_and_classification
+from app.agents.gis_validator import validate_gis_location
+from app.agents.intake_classifier import (
+    generate_grounded_explanations,
+    get_intake_engine_mode,
+    run_intake_with_meta,
+)
 from app.agents.policy_sla_verification import (
     compute_grievance_priority,
     evaluate_policy_gate,
@@ -8,9 +15,17 @@ from app.agents.policy_sla_verification import (
     run_verification_assistant,
 )
 from app.agents.rag_duplicate import VECTOR_INDEX, run_rag_and_duplicate_agents
+from app.data.dataset_loader import DATASET_REGISTRY
 from app.engines.orchestrator import run_assessment
+from app.llm.provider import (
+    LLM_CLIENT,
+    MAX_AUDIO_BYTES,
+    SUPPORTED_AUDIO_MIME_TYPES,
+)
 from app.observability.tracer import SpanTimer, get_sanitized_traces, record_agent_span
 from app.schemas.agentic import (
+    AudioTranscriptionRequest,
+    AudioTranscriptionResponse,
     CitizenIntakeOrchestrationResponse,
     CitizenIntakeRequest,
     InspectorAssistanceOutput,
@@ -64,26 +79,65 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
     trace_id = f"trace-{uuid.uuid4().hex[:12]}"
 
     t1 = SpanTimer()
-    draft, classification = run_intake_and_classification(
+    draft, classification, intake_meta, follow_ups = run_intake_with_meta(
         request.text,
         preferred_language=request.preferredLanguage,
         district=request.district,
         related_project_code=request.relatedProjectCode,
     )
+    if request.originalTranscript:
+        draft.originalTranscript = request.originalTranscript
     record_agent_span(
-        trace_id, "IntakeAndClassificationAgent", t1.elapsed_ms(), "SUCCESS",
+        trace_id,
+        "IntakeAndClassificationAgent",
+        t1.elapsed_ms(),
+        "SUCCESS" if not intake_meta.error else "FALLBACK",
         confidence=classification.confidence,
         output_summary=f"lang={draft.detectedLanguage}, workflow={draft.workflowType}, cat={draft.category}",
+        provider=intake_meta.provider,
+        model=intake_meta.model,
+        prompt_version=intake_meta.prompt_version,
+        token_usage=intake_meta.token_usage,
+        schema_validated=intake_meta.schema_validated,
+        retries=intake_meta.retries,
+        error=intake_meta.error,
     )
 
     t2 = SpanTimer()
+    combined_records = list(DATASET_REGISTRY.history_records) + list(request.existingRecords or [])
+    gis_validation = validate_gis_location(
+        text=request.text,
+        category=draft.category,
+        explicit_district=request.district,
+        related_project_code=draft.relatedProjectCode,
+        latitude=request.latitude,
+        longitude=request.longitude,
+        existing_records=combined_records,
+    )
+    draft.state = gis_validation.verifiedState
+    draft.district = gis_validation.verifiedDistrict
+    draft.tehsil = gis_validation.verifiedTehsil
+    draft.block = gis_validation.verifiedBlock
+    draft.village = gis_validation.verifiedVillage
+    draft.villageName = gis_validation.verifiedVillage
+    draft.villageAmbiguous = gis_validation.villageAmbiguous
+    draft.villageCandidates = gis_validation.villageCandidates
+    draft.locationEntities = gis_validation.locationEntities
+    draft.locationVerification = gis_validation.locationVerification
+    if gis_validation.requiresLocationConfirmation and gis_validation.uncertaintyReason:
+        if gis_validation.uncertaintyReason not in follow_ups:
+            follow_ups.append(gis_validation.uncertaintyReason)
+
     similar_cases, dup_result = run_rag_and_duplicate_agents(
-        request.text, draft.category, request.district, draft.relatedProjectCode, request.existingRecords
+        request.text, draft.category, gis_validation.verifiedDistrict or request.district, draft.relatedProjectCode, combined_records
     )
     record_agent_span(
-        trace_id, "RagAndDuplicateAgent", t2.elapsed_ms(), "SUCCESS",
+        trace_id,
+        "RagAndDuplicateAgent",
+        t2.elapsed_ms(),
+        "SUCCESS",
         retrieved_refs=[c.referenceId for c in similar_cases],
-        output_summary=dup_result.similarityExplanation,
+        output_summary=f"gis={gis_validation.jurisdictionStatus}; {dup_result.similarityExplanation}",
     )
 
     t3 = SpanTimer()
@@ -97,14 +151,52 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         )
     )
     record_agent_span(
-        trace_id, "PolicyAgent", t3.elapsed_ms(), "SUCCESS",
+        trace_id,
+        "PolicyAgent",
+        t3.elapsed_ms(),
+        "SUCCESS",
         confidence=classification.confidence,
         policy_reason=policy.policyReason,
+        policy_outcome=policy.outcome,
         output_summary=f"outcome={policy.outcome}, sensitive={policy.sensitiveCase}",
+    )
+
+    t4 = SpanTimer()
+    explanations, expl_meta = generate_grounded_explanations(draft, similar_cases, dup_result, policy)
+    record_agent_span(
+        trace_id,
+        "GroundedExplanationAgent",
+        t4.elapsed_ms(),
+        "SUCCESS" if not expl_meta.error else "FALLBACK",
+        retrieved_refs=[c.referenceId for c in similar_cases],
+        policy_outcome=policy.outcome,
+        provider=expl_meta.provider,
+        model=expl_meta.model,
+        prompt_version=expl_meta.prompt_version,
+        token_usage=expl_meta.token_usage,
+        schema_validated=expl_meta.schema_validated,
+        retries=expl_meta.retries,
+        error=expl_meta.error,
+        output_summary="Generated grounded officer, RAG, policy, and citizen explanations.",
     )
 
     grievance_score, factors = compute_grievance_priority(
         draft.urgency, draft.estimatedPeopleAffected, policy.sensitiveCase, len(dup_result.relatedReferences)
+    )
+
+    hist_matches = [
+        r for r in DATASET_REGISTRY.history_records
+        if str(r.get("category") or "").upper() == draft.category.upper()
+    ]
+    rule = DATASET_REGISTRY.get_rule(draft.category)
+    sla_pred = run_sla_prediction(
+        SlaPredictionRequest(
+            referenceId=trace_id,
+            ageHours=0.0,
+            slaDeadlineHours=float(rule.sla_hours if rule else 168),
+            departmentPendingCount=len(dup_result.relatedReferences),
+            historicalSampleCount=len(hist_matches),
+        )
     )
 
     stats = VECTOR_INDEX.stats()
@@ -112,6 +204,8 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         traceId=trace_id,
         draft=draft,
         classification=classification,
+        gisValidation=gis_validation,
+        slaPrediction=sla_pred,
         similarCases=similar_cases,
         duplicateAnalysis=dup_result,
         policyEvaluation=policy,
@@ -120,6 +214,34 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         ragEmbeddingDim=stats["embeddingDim"],
         ragIndexedCount=stats["indexedCases"],
         intakeEngineMode=get_intake_engine_mode(),
+        followUpQuestions=follow_ups,
+        officerSummary=explanations["officerSummary"],
+        ragCaseExplanation=explanations["ragCaseExplanation"],
+        policyExplanation=explanations["policyExplanation"],
+        citizenNotification=explanations["citizenNotification"],
+        llmMetadata={
+            "intake": {
+                "provider": intake_meta.provider,
+                "model": intake_meta.model,
+                "promptVersion": intake_meta.prompt_version,
+                "schemaValidated": intake_meta.schema_validated,
+                "usedFallback": intake_meta.used_fallback,
+                "latencyMs": intake_meta.latency_ms,
+                "retries": intake_meta.retries,
+                "tokenUsage": intake_meta.token_usage,
+            },
+            "explanation": {
+                "provider": expl_meta.provider,
+                "model": expl_meta.model,
+                "promptVersion": expl_meta.prompt_version,
+                "schemaValidated": expl_meta.schema_validated,
+                "usedFallback": expl_meta.used_fallback,
+                "latencyMs": expl_meta.latency_ms,
+                "retries": expl_meta.retries,
+                "tokenUsage": expl_meta.token_usage,
+            },
+        },
+        datasetStatus=DATASET_REGISTRY.status(),
     )
 
 
@@ -180,3 +302,93 @@ async def get_rag_stats():
     stats = VECTOR_INDEX.stats()
     stats["intakeEngineMode"] = get_intake_engine_mode()
     return stats
+
+
+@api_router.get("/ai/agents/dataset-status", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
+async def get_dataset_status():
+    """Returns HackFusion external CSV dataset ingestion status without fabricating missing files."""
+    return DATASET_REGISTRY.status()
+
+
+@api_router.post(
+    "/ai/agents/transcribe",
+    response_model=AudioTranscriptionResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Agentic AI"],
+)
+async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
+    """Speech-to-text endpoint for Marathi, Hindi, and English citizen voice recordings."""
+    trace_id = f"trace-{uuid.uuid4().hex[:12]}"
+    audio_ref = f"AUD-{uuid.uuid4().hex[:10].upper()}"
+    base_mime = (request.mimeType or "").split(";")[0].strip().lower()
+    if base_mime not in SUPPORTED_AUDIO_MIME_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported audio format '{request.mimeType}'. Supported: {sorted(SUPPORTED_AUDIO_MIME_TYPES)}",
+        )
+
+    b64_payload = request.audioBase64.strip()
+    if b64_payload.startswith("data:") and "," in b64_payload:
+        b64_payload = b64_payload.split(",", 1)[1]
+
+    try:
+        audio_bytes = base64.b64decode(b64_payload, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid base64 audio payload.",
+        )
+
+    if len(audio_bytes) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Recorded audio payload is empty.",
+        )
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Audio exceeds maximum allowed size ({MAX_AUDIO_BYTES // (1024 * 1024)} MB).",
+        )
+
+    t = SpanTimer()
+    parsed, meta = LLM_CLIENT.transcribe_audio(audio_bytes, base_mime, request.preferredLanguage)
+    if parsed is not None:
+        stt_status = "TRANSCRIBED"
+        msg = f"Transcribed {len(audio_bytes)} bytes ({base_mime}) via {meta.provider}."
+    elif meta.provider == "deterministic-fallback":
+        stt_status = "PROVIDER_UNAVAILABLE"
+        msg = "Speech-to-text provider is not configured (missing GEMINI_API_KEY or OPENAI_API_KEY). Play back your clip or type your complaint below."
+    else:
+        stt_status = "TRANSCRIPTION_FAILED"
+        msg = "Automatic transcription failed or timed out. You can retry transcription or type your complaint below without losing your recording."
+
+    record_agent_span(
+        trace_id,
+        "VoiceTranscriptionAgent",
+        t.elapsed_ms(),
+        "SUCCESS" if parsed is not None else "FALLBACK",
+        provider=meta.provider,
+        model=meta.model,
+        prompt_version=meta.prompt_version,
+        token_usage=meta.token_usage,
+        schema_validated=meta.schema_validated,
+        retries=meta.retries,
+        error=meta.error,
+        output_summary=f"audioRef={audio_ref}, mime={base_mime}, bytes={len(audio_bytes)}, status={stt_status}",
+    )
+
+    return AudioTranscriptionResponse(
+        traceId=trace_id,
+        status=stt_status,
+        transcript=parsed.transcript if parsed else None,
+        detectedLanguage=parsed.detectedLanguage if parsed else request.preferredLanguage,
+        audioReferenceId=audio_ref,
+        mimeType=base_mime,
+        byteLength=len(audio_bytes),
+        provider=meta.provider,
+        model=meta.model,
+        latencyMs=meta.latency_ms,
+        usedFallback=meta.used_fallback,
+        message=msg,
+        error=meta.error,
+    )

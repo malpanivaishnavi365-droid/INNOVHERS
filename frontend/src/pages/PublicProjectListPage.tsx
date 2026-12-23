@@ -224,7 +224,7 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
 
   if (loading) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-16 text-center space-y-3 shadow-sm my-6">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-16 text-center space-y-3 shadow-sm my-6">
         <RefreshCw className="h-8 w-8 text-[#315B48] animate-spin mx-auto" />
         <h3 className="text-base font-bold text-[#343A35]">Loading Public Works Directory...</h3>
         <p className="text-xs text-[#5B635D]">Loading public development records</p>
@@ -235,7 +235,7 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 md:p-8 shadow-sm space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 md:p-8 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-semibold text-[#315B48] uppercase tracking-wider">
@@ -373,7 +373,7 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
 
       {/* 3. Project Cards Grid */}
       {filteredProjects.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-12 text-center space-y-4 shadow-sm">
+        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-12 text-center space-y-4 shadow-sm">
           <div className="w-12 h-12 rounded-full bg-[#FAF8F5] border border-[#E5E1D7] flex items-center justify-center mx-auto text-[#858D86]">
             <Filter className="h-6 w-6" />
           </div>
@@ -434,7 +434,7 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
 
                     {/* Category Tag (Preserving Genuine Category for Other) */}
                     <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 items-start">
-                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#343A35]/90 text-white backdrop-blur-sm shadow-sm">
+                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#343A35] text-white shadow-sm">
                         {actualCategoryLabel}
                       </span>
                       {isOther && (
@@ -448,7 +448,7 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
                     <div className="absolute top-2.5 right-2.5">{getStatusBadge(project.status)}</div>
 
                     {/* Progress pill on thumbnail */}
-                    <div className="absolute bottom-2 left-2.5 bg-[#FFFFFF]/95 backdrop-blur-sm border border-[#E5E1D7] rounded-md px-2 py-0.5 text-[10px] font-bold text-[#343A35] shadow-sm flex items-center gap-1.5">
+                    <div className="absolute bottom-2 left-2.5 bg-[#FFFFFF] border border-[#E5E1D7] rounded-md px-2 py-0.5 text-[10px] font-bold text-[#343A35] shadow-sm flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#315B48]" />
                       <span>{project.reportedPhysicalProgressPct ?? 0}% Reported Physical Progress</span>
                     </div>

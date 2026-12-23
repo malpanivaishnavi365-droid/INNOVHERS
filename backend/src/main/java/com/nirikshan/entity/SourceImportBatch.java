@@ -57,6 +57,18 @@ public class SourceImportBatch {
     @Column(name = "metadata", columnDefinition = "jsonb")
     private String metadata;
 
+    @Column(name = "file_checksum", length = 128)
+    private String fileChecksum;
+
+    @Column(name = "file_format", length = 16)
+    private String fileFormat;
+
+    @Column(name = "rolled_back_at")
+    private OffsetDateTime rolledBackAt;
+
+    @Column(name = "rolled_back_by", length = 128)
+    private String rolledBackBy;
+
     @OneToMany(mappedBy = "importBatch", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<ImportedSourceRecord> records = new ArrayList<>();
 
@@ -181,6 +193,38 @@ public class SourceImportBatch {
 
     public void setMetadata(String metadata) {
         this.metadata = metadata;
+    }
+
+    public String getFileChecksum() {
+        return fileChecksum;
+    }
+
+    public void setFileChecksum(String fileChecksum) {
+        this.fileChecksum = fileChecksum;
+    }
+
+    public String getFileFormat() {
+        return fileFormat;
+    }
+
+    public void setFileFormat(String fileFormat) {
+        this.fileFormat = fileFormat;
+    }
+
+    public OffsetDateTime getRolledBackAt() {
+        return rolledBackAt;
+    }
+
+    public void setRolledBackAt(OffsetDateTime rolledBackAt) {
+        this.rolledBackAt = rolledBackAt;
+    }
+
+    public String getRolledBackBy() {
+        return rolledBackBy;
+    }
+
+    public void setRolledBackBy(String rolledBackBy) {
+        this.rolledBackBy = rolledBackBy;
     }
 
     public List<ImportedSourceRecord> getRecords() {

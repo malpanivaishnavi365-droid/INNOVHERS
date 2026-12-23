@@ -87,10 +87,30 @@ public class NotificationService {
     }
 
     public boolean markRead(UUID notificationId) {
+        return markReadForCaller(notificationId, null, null, null, true);
+    }
+
+    public boolean markReadForCaller(
+            UUID notificationId,
+            String callerRole,
+            String callerDistrict,
+            String callerState,
+            boolean isNationwide) {
         List<Notification> current = new ArrayList<>(notificationStore);
         for (int i = 0; i < current.size(); i++) {
             Notification n = current.get(i);
             if (n.id().equals(notificationId)) {
+                if (!isNationwide) {
+                    boolean roleMatches = callerRole != null && callerRole.equalsIgnoreCase(n.recipientRole());
+                    boolean districtMatches = n.recipientDistrict() == null
+                            || (callerDistrict != null && n.recipientDistrict().equalsIgnoreCase(callerDistrict));
+                    boolean stateMatches = n.recipientState() == null
+                            || (callerState != null && n.recipientState().equalsIgnoreCase(callerState));
+                    if (!roleMatches || !districtMatches || !stateMatches) {
+                        throw new org.springframework.security.access.AccessDeniedException(
+                                "Forbidden: Notification does not belong to caller role or jurisdiction.");
+                    }
+                }
                 Notification updated = n.markAsRead();
                 notificationStore.remove(n);
                 notificationStore.addFirst(updated);

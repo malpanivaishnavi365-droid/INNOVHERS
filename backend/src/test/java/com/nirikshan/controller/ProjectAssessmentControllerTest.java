@@ -104,7 +104,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), any(), any()))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(header().exists("X-Correlation-ID"))
@@ -133,7 +133,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("TRIGGER_BILL"), eq(customCorrelationId), any(), any()))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isOk())
@@ -157,7 +157,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("SWEEP"), eq(headerCorrelationId), any(), any()))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("X-Correlation-ID", headerCorrelationId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
@@ -174,7 +174,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "officer", roles = {"RISK_ANALYST"})
     @DisplayName("Verify invalid UUID in path returns HTTP 400 Bad Request")
     void testAssessProject_InvalidUuidInPath_ReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/not-a-valid-uuid/assessments")
+        mockMvc.perform(post("/projects/not-a-valid-uuid/assessments")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -191,7 +191,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "officer", roles = {"RISK_ANALYST"})
     @DisplayName("Verify malformed X-Correlation-ID header returns HTTP 400 Bad Request")
     void testAssessProject_InvalidCorrelationIdHeader_ReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("X-Correlation-ID", "malformed-corr-id")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
@@ -209,7 +209,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "officer", roles = {"RISK_ANALYST"})
     @DisplayName("Verify malformed JSON payload returns HTTP 400 Bad Request")
     void testAssessProject_MalformedJson_ReturnsBadRequest() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json-body"))
                 .andExpect(status().isBadRequest())
@@ -230,7 +230,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), anyString(), any(UUID.class), any(), any()))
                 .thenThrow(new ProjectNotFoundException(projectId));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
@@ -251,7 +251,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), anyString(), any(UUID.class), any(), any()))
                 .thenThrow(new AiServiceConnectionException("Connection refused", corrId, new ConnectException("Connection refused")));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("X-Correlation-ID", corrId.toString())
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isServiceUnavailable())
@@ -272,7 +272,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), anyString(), any(UUID.class), any(), any()))
                 .thenThrow(new AiServiceTimeoutException("Read timed out after 5000ms", corrId, new SocketTimeoutException("timeout")));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("X-Correlation-ID", corrId.toString())
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isServiceUnavailable())
@@ -293,7 +293,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), anyString(), any(UUID.class), any(), any()))
                 .thenThrow(new AiServiceMalformedResponseException("JSON extract failed", corrId, null));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .header("X-Correlation-ID", corrId.toString())
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadGateway())
@@ -313,7 +313,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), anyString(), any(UUID.class), any(), any()))
                 .thenThrow(new RuntimeException("FATAL: connection dead to host 10.0.0.1; password=secretCredentials"));
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
@@ -327,7 +327,7 @@ class ProjectAssessmentControllerTest {
     @Test
     @DisplayName("Verify unauthenticated request is rejected with HTTP 401 Unauthorized")
     void testAssessProject_UnauthenticatedRequest_ReturnsUnauthorized() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
@@ -344,7 +344,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "inspector", roles = {"FIELD_INSPECTOR"})
     @DisplayName("Verify FIELD_INSPECTOR role is denied assessment execution with HTTP 403 Forbidden")
     void testAssessProject_FieldInspectorRole_ReturnsForbidden() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
@@ -364,7 +364,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), eq("admin"), eq("NIRIKSHAN_ADMIN")))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -381,7 +381,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), eq("reviewer"), eq("DISTRICT_REVIEWER")))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -398,7 +398,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), eq("multi-admin"), eq("NIRIKSHAN_ADMIN")))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -415,7 +415,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), eq("multi-analyst"), eq("RISK_ANALYST")))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -432,7 +432,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.assessProject(eq(projectId), eq("MANUAL_ASSESSMENT"), any(UUID.class), eq("multi-inspector-admin"), eq("NIRIKSHAN_ADMIN")))
                 .thenReturn(sampleResponse);
 
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
@@ -446,7 +446,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "guest", roles = {"GUEST_OBSERVER"})
     @DisplayName("Verify unrecognized role is rejected with HTTP 403 Forbidden")
     void testAssessProject_UnrecognizedRole_ReturnsForbidden() throws Exception {
-        mockMvc.perform(post("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(post("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
@@ -480,7 +480,7 @@ class ProjectAssessmentControllerTest {
 
         when(projectAssessmentService.getAssessmentHistory(projectId)).thenReturn(List.of(h1, h2));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -504,7 +504,7 @@ class ProjectAssessmentControllerTest {
     void testGetAssessmentHistory_Empty() throws Exception {
         when(projectAssessmentService.getAssessmentHistory(projectId)).thenReturn(Collections.emptyList());
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
@@ -520,7 +520,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "analyst", roles = {"RISK_ANALYST"})
     @DisplayName("Verify GET assessments with malformed UUID returns HTTP 400 Bad Request")
     void testGetAssessmentHistory_MalformedUuid_ReturnsBadRequest() throws Exception {
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", "invalid-uuid-format")
+        mockMvc.perform(get("/projects/{projectId}/assessments", "invalid-uuid-format")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -538,7 +538,7 @@ class ProjectAssessmentControllerTest {
     void testGetAssessmentHistory_AccessDenied_ReturnsForbidden() throws Exception {
         when(projectSecurityService.canAssessProject(any(), eq(projectId))).thenReturn(false);
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
@@ -612,7 +612,7 @@ class ProjectAssessmentControllerTest {
 
         when(projectAssessmentService.getLatestAssessment(projectId)).thenReturn(latest);
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(assessmentId.toString()))
@@ -654,7 +654,7 @@ class ProjectAssessmentControllerTest {
         when(projectAssessmentService.getLatestAssessment(projectId))
                 .thenThrow(new AssessmentNotFoundException(projectId));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
@@ -671,7 +671,7 @@ class ProjectAssessmentControllerTest {
     @WithMockUser(username = "analyst", roles = {"RISK_ANALYST"})
     @DisplayName("Verify GET latest assessment with malformed UUID returns HTTP 400 Bad Request")
     void testGetLatestAssessment_MalformedUuid_ReturnsBadRequest() throws Exception {
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", "invalid-uuid")
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", "invalid-uuid")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -689,7 +689,7 @@ class ProjectAssessmentControllerTest {
     void testGetLatestAssessment_AccessDenied_ReturnsForbidden() throws Exception {
         when(projectSecurityService.canAssessProject(any(), eq(projectId))).thenReturn(false);
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
@@ -707,7 +707,7 @@ class ProjectAssessmentControllerTest {
         when(projectSecurityService.canAssessProject(any(), eq(projectId)))
                 .thenThrow(new ProjectNotFoundException(projectId));
 
-        mockMvc.perform(get("/api/v1/projects/{projectId}/assessments/latest", projectId)
+        mockMvc.perform(get("/projects/{projectId}/assessments/latest", projectId)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))

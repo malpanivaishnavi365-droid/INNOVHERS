@@ -19,4 +19,8 @@ public interface SourceImportBatchRepository extends JpaRepository<SourceImportB
     List<SourceImportBatch> findByStatus(String status);
 
     List<SourceImportBatch> findBySourceSystem(String sourceSystem);
+
+    Optional<SourceImportBatch> findFirstByFileChecksumAndStatusNot(String fileChecksum, String status);
+
+    List<SourceImportBatch> findAllByOrderByStartedAtDesc();
 }

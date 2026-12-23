@@ -68,7 +68,7 @@ class ProjectDossierControllerTest {
     @Test
     @DisplayName("GET /api/v1/projects requires authentication (returns 401 when anonymous)")
     void testListProjects_Unauthenticated() throws Exception {
-        mockMvc.perform(get("/api/v1/projects"))
+        mockMvc.perform(get("/projects"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -76,7 +76,7 @@ class ProjectDossierControllerTest {
     @DisplayName("GET /api/v1/projects returns 403 for unauthorized role (FIELD_INSPECTOR)")
     @WithMockUser(roles = "FIELD_INSPECTOR")
     void testListProjects_ForbiddenRole() throws Exception {
-        mockMvc.perform(get("/api/v1/projects"))
+        mockMvc.perform(get("/projects"))
                 .andExpect(status().isForbidden());
     }
 
@@ -117,7 +117,7 @@ class ProjectDossierControllerTest {
         when(projectDossierService.listProjects(anyInt(), anyInt(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(pageResponse);
 
-        mockMvc.perform(get("/api/v1/projects")
+        mockMvc.perform(get("/projects")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
@@ -187,7 +187,7 @@ class ProjectDossierControllerTest {
         when(projectDossierService.getProjectDossier(eq(projectId), any()))
                 .thenReturn(dossier);
 
-        mockMvc.perform(get("/api/v1/projects/" + projectId + "/dossier")
+        mockMvc.perform(get("/projects/" + projectId + "/dossier")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.project.workCode").value("MPLADS-001"))
@@ -201,7 +201,7 @@ class ProjectDossierControllerTest {
         when(projectDossierService.getProjectDossier(eq(projectId), any()))
                 .thenThrow(new ProjectNotFoundException(projectId));
 
-        mockMvc.perform(get("/api/v1/projects/" + projectId + "/dossier"))
+        mockMvc.perform(get("/projects/" + projectId + "/dossier"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not Found"));
     }
@@ -222,7 +222,7 @@ class ProjectDossierControllerTest {
 
         when(projectDossierService.getProjectFinancials(eq(projectId), any())).thenReturn(financials);
 
-        mockMvc.perform(get("/api/v1/projects/" + projectId + "/financials"))
+        mockMvc.perform(get("/projects/" + projectId + "/financials"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sanctionedAmount").value(5000000.00))
                 .andExpect(jsonPath("$.cumulativeExpenditure").value(1500000.00));

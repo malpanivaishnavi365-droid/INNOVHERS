@@ -16,7 +16,24 @@ import { formatINR } from '../../components/cards/FinancialSummaryCard';
 import { AnalyticsSummaryDto, ProjectSummaryDto } from '../../types/project';
 import { fetchAnalyticsSummary } from '../../api/analytics';
 import { fetchProjects } from '../../api/projects';
+import { apiClient } from '../../api/client';
 import { useActiveUser } from '../../hooks/useActiveUser';
+
+interface PendingInspectionItem {
+  updateId: string;
+  projectId: string;
+  workCode: string;
+  projectTitle: string;
+  district: string;
+  state: string;
+  reportedByActor: string;
+  reportedStage: string;
+  reportedProgressPct: number;
+  reportedRemarks?: string;
+  reviewStatus: string;
+  publishedToPublic: boolean;
+  serverReceivedAt: string;
+}
 
 interface ReviewerDashboardProps {
   onSelectProject: (projectId: string) => void;
@@ -35,96 +52,60 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
 
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [districtProjects, setDistrictProjects] = useState<ProjectSummaryDto[]>([]);
+  const [pendingInspections, setPendingInspections] = useState<PendingInspectionItem[]>([]);
+  const [publicSummaries, setPublicSummaries] = useState<Record<string, string>>({});
+  const [decisionMsg, setDecisionMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       const sum = await fetchAnalyticsSummary();
       setSummary(sum);
-    } catch {
-      setSummary({
-        totalProjects: 24,
-        totalSanctionedAmount: 98000000,
-        totalCumulativeExpenditure: 61000000,
-        averagePhysicalProgressPct: 65.5,
-        riskDistribution: { CRITICAL: 2, HIGH: 6, MODERATE: 10, LOW: 4, NOT_EVALUATED: 2 },
-        completenessDistribution: {
-          COMPLETE_EVALUATION: 16,
-          INSUFFICIENT_EVIDENCE_FIELD_VERIFICATION_RECOMMENDED: 8,
-        },
-        workCategoryDistribution: { ROADS: 10, DRINKING_WATER: 6, EDUCATION: 5, HEALTH: 3 },
-        districts: [
-          {
-            district: activeDistrict,
-            state: activeState,
-            totalProjects: 24,
-            totalSanctionedAmount: 98000000,
-            totalExpenditure: 61000000,
-            highRiskCount: 8,
-            moderateRiskCount: 10,
-            lowRiskCount: 4,
-            unassessedCount: 2,
-            averageCompletenessIndex: 0.885,
-          },
-        ],
-      });
+    } catch (err: any) {
+      setSummary(null);
+      setError(
+        err?.response?.status === 403 || err?.response?.status === 401
+          ? 'Access denied: District Reviewer authorization required.'
+          : err?.response?.data?.message || 'Unable to load district analytics from the backend service.'
+      );
     }
 
     try {
       const page = await fetchProjects({ size: 10, district: activeDistrict });
       setDistrictProjects(page.content);
     } catch {
-      setDistrictProjects([
-        {
-          id: 'proj-001',
-          workCode: 'MPLADS-2024-UP-001',
-          title: 'Construction of Community Hall & Skill Center',
-          workCategory: 'COMMUNITY_INFRASTRUCTURE',
-          district: activeDistrict,
-          state: activeState,
-          estimatedCost: 5000000,
-          sanctionedAmount: 5000000,
-          cumulativeExpenditure: 4200000,
-          reportedPhysicalProgressPct: 40.0,
-          status: 'IN_PROGRESS',
-          latitude: 25.3176,
-          longitude: 82.9739,
-          latestAssessment: {
-            verificationPriorityScore: 78.5,
-            priorityLevel: 'HIGH',
-            dataCompletenessIndex: 0.92,
-            completenessStatus: 'COMPLETE_EVALUATION',
-            assessmentTimestamp: new Date().toISOString(),
-            modelVersion: '1.0.0-rc',
-          },
-        },
-        {
-          id: 'proj-002',
-          workCode: 'MPLADS-2024-UP-002',
-          title: 'Solar High-Mast Lighting System Installation',
-          workCategory: 'ENERGY',
-          district: activeDistrict,
-          state: activeState,
-          estimatedCost: 2500000,
-          sanctionedAmount: 2500000,
-          cumulativeExpenditure: 1200000,
-          reportedPhysicalProgressPct: 60.0,
-          status: 'IN_PROGRESS',
-          latitude: 25.321,
-          longitude: 82.981,
-          latestAssessment: {
-            verificationPriorityScore: 48.0,
-            priorityLevel: 'MODERATE',
-            dataCompletenessIndex: 0.74,
-            completenessStatus: 'INSUFFICIENT_EVIDENCE_FIELD_VERIFICATION_RECOMMENDED',
-            assessmentTimestamp: new Date().toISOString(),
-            modelVersion: '1.0.0-rc',
-          },
-        },
-      ]);
+      setDistrictProjects([]);
+    }
+
+    try {
+      const res = await apiClient.get<PendingInspectionItem[]>('/reviewer/inspections/pending', {
+        params: { status: 'PENDING_REVIEW' },
+      });
+      setPendingInspections(res.data || []);
+    } catch {
+      setPendingInspections([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleInspectionDecision = async (
+    updateId: string,
+    decision: 'APPROVE' | 'REJECT' | 'REVERIFY'
+  ) => {
+    setDecisionMsg(null);
+    try {
+      await apiClient.post(`/reviewer/inspections/${updateId}/decision`, {
+        decision,
+        publicSummary: publicSummaries[updateId] || undefined,
+      });
+      setDecisionMsg(`Inspection ${updateId.slice(0, 8)} marked ${decision}.`);
+      loadData();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to record inspection review decision.');
     }
   };
 
@@ -148,55 +129,57 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
       <MethodologyBanner />
 
       {/* District Reviewer Jurisdiction Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <ClipboardCheck className="h-6 w-6 text-[#315B48] flex-shrink-0" />
+          <div className="h-10 w-10 rounded-lg bg-[#EFF5FD] border border-[#C8DCF7] flex items-center justify-center flex-shrink-0">
+            <ClipboardCheck className="h-5 w-5 text-[#0755B8]" />
+          </div>
           <div>
-            <h2 className="text-base font-bold text-[#343A35]">
+            <h2 className="text-lg font-bold text-[#17365D]">
               District Verification Workspace — {activeDistrict}, {activeState}
             </h2>
-            <p className="text-[11px] text-[#5B635D]">
-              Jurisdiction-locked review queue, MB &amp; bill reconciliation status, and evidence completeness tracking
+            <p className="text-xs text-[#64748B]">
+              Jurisdiction-locked review queue, MB &amp; bill reconciliation status, and public-safe progress approvals
             </p>
           </div>
         </div>
         <button
           onClick={loadData}
-          className="flex items-center space-x-1.5 text-xs text-[#343A35] hover:text-[#264839] bg-[#FAF8F5] hover:bg-[#F2EFE9] px-3 py-1.5 rounded-lg border border-[#E5E1D7] self-start sm:self-auto transition-colors"
+          className="flex items-center space-x-1.5 text-xs font-semibold text-[#17365D] hover:text-[#0755B8] bg-[#F8FAFC] hover:bg-[#EFF5FD] px-3.5 py-2 rounded-md border border-[#DCE3EC] self-start sm:self-auto transition-colors"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
+          <span>Refresh Queue</span>
         </button>
       </div>
 
       {/* District KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase mb-1">
+        <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 shadow-sm border-t-4 border-t-[#0755B8]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] uppercase mb-1">
             <span>District Works</span>
-            <MapPin className="h-4 w-4 text-[#315B48]" />
+            <MapPin className="h-4 w-4 text-[#0755B8]" />
           </div>
-          <div className="text-3xl font-extrabold text-[#343A35]">{districtStats?.totalProjects ?? summary?.totalProjects ?? 0}</div>
-          <div className="text-[11px] text-[#5B635D] mt-1">
-            Pending Priority Audits: <span className="text-[#A65D48] font-bold">{districtStats?.highRiskCount ?? 0}</span>
+          <div className="text-2xl font-extrabold text-[#17365D]">{districtStats?.totalProjects ?? summary?.totalProjects ?? 0}</div>
+          <div className="text-[11px] text-[#64748B] mt-1">
+            Pending Priority Audits: <span className="text-[#C2410C] font-bold">{districtStats?.highRiskCount ?? 0}</span>
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase mb-1">
+        <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 shadow-sm border-t-4 border-t-[#15803D]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] uppercase mb-1">
             <span>Financial Utilization</span>
-            <IndianRupee className="h-4 w-4 text-[#315B48]" />
+            <IndianRupee className="h-4 w-4 text-[#15803D]" />
           </div>
-          <div className="text-2xl font-extrabold text-[#343A35]">{formatINR(summary?.totalCumulativeExpenditure)}</div>
-          <div className="text-[11px] text-[#5B635D] mt-1">
+          <div className="text-2xl font-extrabold text-[#17365D]">{formatINR(summary?.totalCumulativeExpenditure)}</div>
+          <div className="text-[11px] text-[#64748B] mt-1">
             {spendUtilizationPct.toFixed(1)}% of {formatINR(summary?.totalSanctionedAmount)} sanctioned
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#8A5A1B] uppercase mb-1">
+        <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 shadow-sm border-t-4 border-t-[#E99A32]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] uppercase mb-1">
             <span>Evidence Readiness</span>
-            <Camera className="h-4 w-4 text-[#C18B45]" />
+            <Camera className="h-4 w-4 text-[#E99A32]" />
           </div>
           <div className="mt-2">
             <CompletenessGauge
@@ -206,28 +189,105 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase mb-1">
+        <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 shadow-sm border-t-4 border-t-[#17365D]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] uppercase mb-1">
             <span>Unassessed Works</span>
-            <FileSpreadsheet className="h-4 w-4 text-[#C18B45]" />
+            <FileSpreadsheet className="h-4 w-4 text-[#17365D]" />
           </div>
-          <div className="text-3xl font-extrabold text-[#C18B45]">{districtStats?.unassessedCount ?? 0}</div>
-          <div className="text-[11px] text-[#767E77] mt-1">Open dossier to trigger first AI assessment</div>
+          <div className="text-2xl font-extrabold text-[#17365D]">{districtStats?.unassessedCount ?? 0}</div>
+          <div className="text-[11px] text-[#64748B] mt-1">Open dossier to trigger first AI assessment</div>
         </div>
       </div>
 
+      {error && (
+        <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-lg p-4 flex items-center justify-between gap-3 text-xs text-[#991B1B]">
+          <span>{error}</span>
+          <button
+            onClick={loadData}
+            className="px-3 py-1 bg-white border border-[#FECACA] rounded-md font-semibold hover:bg-[#FEF2F2]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {decisionMsg && (
+        <div className="bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg p-3 text-xs text-[#166534] font-medium">
+          {decisionMsg}
+        </div>
+      )}
+
+      {/* Pending Field Inspector Approvals & Public-Safe Updates */}
+      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between border-b border-[#DCE3EC] pb-3">
+          <h3 className="text-sm font-bold text-[#17365D] flex items-center space-x-2">
+            <ClipboardCheck className="h-4 w-4 text-[#0755B8]" />
+            <span>Field Inspector Submissions Pending Public-Safe Approval ({pendingInspections.length})</span>
+          </h3>
+        </div>
+        {pendingInspections.length === 0 ? (
+          <div className="text-xs text-[#64748B] py-3">
+            No pending field inspection updates awaiting approval in {activeDistrict}.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {pendingInspections.map((item) => (
+              <div key={item.updateId} className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-md p-4 text-xs space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#0755B8]">{item.workCode}</span>
+                  <span className="text-[11px] text-[#475569]">
+                    Stage: <strong>{item.reportedStage}</strong> • Reported Progress: <strong>{item.reportedProgressPct}%</strong>
+                  </span>
+                </div>
+                <div className="font-semibold text-[#17365D]">{item.projectTitle}</div>
+                {item.reportedRemarks && <div className="text-[#475569]">{item.reportedRemarks}</div>}
+                <input
+                  type="text"
+                  placeholder="Optional public-safe summary for Citizen Portal..."
+                  value={publicSummaries[item.updateId] || ''}
+                  onChange={(e) =>
+                    setPublicSummaries((prev) => ({ ...prev, [item.updateId]: e.target.value }))
+                  }
+                  className="w-full bg-white border border-[#CBD5E1] rounded-md px-3 py-1.5 text-xs focus:outline-none focus:border-[#0755B8]"
+                />
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    onClick={() => handleInspectionDecision(item.updateId, 'APPROVE')}
+                    className="px-3.5 py-1.5 rounded-md bg-[#0755B8] text-white font-semibold hover:bg-[#064596] transition-colors"
+                  >
+                    Approve &amp; Publish Public Update
+                  </button>
+                  <button
+                    onClick={() => handleInspectionDecision(item.updateId, 'REVERIFY')}
+                    className="px-3.5 py-1.5 rounded-md bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] font-semibold hover:bg-[#FEF3C7] transition-colors"
+                  >
+                    Request Re-Verification
+                  </button>
+                  <button
+                    onClick={() => handleInspectionDecision(item.updateId, 'REJECT')}
+                    className="px-3.5 py-1.5 rounded-md bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] font-semibold hover:bg-[#FEE2E2] transition-colors"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Pending Verification Priorities in District */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
-          <h3 className="text-sm font-bold text-[#343A35] flex items-center space-x-2">
-            <AlertCircle className="h-4 w-4 text-[#C18B45]" />
+      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between border-b border-[#DCE3EC] pb-3">
+          <h3 className="text-sm font-bold text-[#17365D] flex items-center space-x-2">
+            <AlertCircle className="h-4 w-4 text-[#E99A32]" />
             <span>{activeDistrict} Verification Queue (Click to Inspect Dossier, MBs &amp; Bills)</span>
           </h3>
           <div className="flex items-center gap-3">
-            <button onClick={onNavigateToMap} className="text-xs text-[#315B48] hover:text-[#264839] font-medium transition-colors">
+            <button onClick={onNavigateToMap} className="text-xs text-[#0755B8] hover:text-[#17365D] font-semibold transition-colors">
               District Map
             </button>
-            <button onClick={onNavigateToProjects} className="text-xs text-[#315B48] hover:text-[#264839] flex items-center gap-1 font-medium transition-colors">
+            <button onClick={onNavigateToProjects} className="text-xs text-[#0755B8] hover:text-[#17365D] flex items-center gap-1 font-semibold transition-colors">
               <span>All District Works</span> <ArrowRight className="h-3 w-3" />
             </button>
           </div>
@@ -240,22 +300,22 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
               <div
                 key={p.id}
                 onClick={() => onSelectProject(p.id)}
-                className="bg-[#FAF8F5] hover:bg-[#F2EFE9] p-4 rounded-lg border border-[#E5E1D7] hover:border-[#D4CEBF] transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="bg-[#F8FAFC] hover:bg-[#EFF5FD] p-4 rounded-md border border-[#DCE3EC] hover:border-[#93C5FD] transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1">
                   <div className="flex items-center space-x-2">
-                    <span className="font-mono text-xs text-[#315B48] font-semibold">{p.workCode}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FFFFFF] text-[#5B635D] border border-[#E5E1D7]">
+                    <span className="font-mono text-xs text-[#0755B8] font-semibold">{p.workCode}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white text-[#475569] border border-[#DCE3EC]">
                       {p.status}
                     </span>
                   </div>
-                  <div className="text-xs font-medium text-[#343A35]">{p.title}</div>
-                  <div className="text-[11px] text-[#5B635D] flex flex-wrap gap-x-4 gap-y-1">
+                  <div className="text-xs font-semibold text-[#17365D]">{p.title}</div>
+                  <div className="text-[11px] text-[#64748B] flex flex-wrap gap-x-4 gap-y-1">
                     <span>Sanctioned: {formatINR(p.sanctionedAmount)}</span>
                     <span>Spent: {formatINR(p.cumulativeExpenditure)}</span>
                     <span>Physical: {p.reportedPhysicalProgressPct ?? 0}%</span>
                     {cData !== null && cData !== undefined && (
-                      <span className={cData < 0.8 ? 'text-[#8A5A1B] font-semibold' : 'text-[#264839] font-semibold'}>
+                      <span className={cData < 0.8 ? 'text-[#B45309] font-semibold' : 'text-[#15803D] font-semibold'}>
                         Evidence C_data: {(cData * 100).toFixed(0)}%
                       </span>
                     )}
@@ -266,7 +326,7 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
                     level={p.latestAssessment?.priorityLevel}
                     score={p.latestAssessment?.verificationPriorityScore}
                   />
-                  <ArrowRight className="h-4 w-4 text-[#858D86]" />
+                  <ArrowRight className="h-4 w-4 text-[#64748B]" />
                 </div>
               </div>
             );

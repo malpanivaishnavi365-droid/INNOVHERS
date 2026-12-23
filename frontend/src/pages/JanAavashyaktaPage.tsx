@@ -18,8 +18,19 @@ import {
   PublicRequestItem,
   CitizenRequestCreationResponse,
 } from '../api/citizen';
-import { submitCitizenDispute } from '../api/agentic';
+import { CitizenIntakeDraft, submitCitizenDispute } from '../api/agentic';
+import { apiClient } from '../api/client';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
+import {
+  AdminLocationEntry,
+  BUILTIN_ADMIN_LOCATIONS,
+  getBlocksForDistrict,
+  getDistrictsForState,
+  getStates,
+  getVillagesForSelection,
+  mergeAdminLocations,
+} from '../data/adminLocations';
+import { JAN_AAVASHYAKTA_FORM_I18N, SupportedFormLang } from '../data/janAavashyaktaI18n';
 
 interface JanAavashyaktaPageProps {
   initialSection?: 'board' | 'submit' | 'track';
@@ -55,13 +66,18 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [supportMessages, setSupportMessages] = useState<Record<string, string>>({});
 
   // Submit form state
+  const [formLang, setFormLang] = useState<SupportedFormLang>('en');
+  const [adminLocations, setAdminLocations] = useState<AdminLocationEntry[]>(BUILTIN_ADMIN_LOCATIONS);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('DRINKING_WATER');
-  const [stateName, setStateName] = useState('Uttar Pradesh');
-  const [district, setDistrict] = useState('Varanasi');
+  const [stateName, setStateName] = useState('');
+  const [district, setDistrict] = useState('');
   const [blockTaluka, setBlockTaluka] = useState('');
   const [gramPanchayat, setGramPanchayat] = useState('');
   const [villageLocality, setVillageLocality] = useState('');
+  const [manualDistrict, setManualDistrict] = useState(false);
+  const [manualBlock, setManualBlock] = useState(false);
+  const [manualVillage, setManualVillage] = useState(false);
   const [description, setDescription] = useState('');
   const [reasonForNeed, setReasonForNeed] = useState('');
   const [peopleAffected, setPeopleAffected] = useState('');
@@ -105,6 +121,69 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
       loadBoard();
     }
   }, [section, districtFilter, categoryFilter]);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get<Array<{ state?: string; district?: string; blockTehsil?: string; tehsil?: string; villageTown?: string }>>(
+        '/public/locations/master'
+      )
+      .then((res) => {
+        if (!active || !Array.isArray(res.data)) return;
+        const imported: AdminLocationEntry[] = res.data.map((row) => ({
+          state: row.state || '',
+          district: row.district || '',
+          blockTehsil: row.blockTehsil || row.tehsil || '',
+          villageTown: row.villageTown || '',
+        }));
+        setAdminLocations(mergeAdminLocations(imported));
+      })
+      .catch(() => {
+        // Fallback to built-in administrative hierarchy when backend master list is empty/offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const t = JAN_AAVASHYAKTA_FORM_I18N[formLang];
+  const availableStates = getStates(adminLocations);
+  const availableDistricts = getDistrictsForState(adminLocations, stateName);
+  const availableBlocks = getBlocksForDistrict(adminLocations, stateName, district);
+  const availableVillages = getVillagesForSelection(adminLocations, stateName, district, blockTaluka);
+
+  const applyDraftToForm = (draft: CitizenIntakeDraft) => {
+    const nextState = (draft.state || '').trim();
+    const nextDistrict = (draft.district || '').trim();
+    const nextBlock = (draft.block || draft.tehsil || '').trim();
+    const nextVillage = (draft.villageName || draft.village || '').trim();
+
+    setTitle(draft.title || '');
+    if (draft.category) setCategory(draft.category);
+    setDescription(draft.description || '');
+    if (!reasonForNeed.trim() && draft.description) {
+      setReasonForNeed(draft.description);
+    }
+
+    const resolvedState =
+      nextState ||
+      (nextDistrict
+        ? adminLocations.find((l) => l.district.toLowerCase() === nextDistrict.toLowerCase())?.state || ''
+        : '');
+    setStateName(resolvedState);
+    setDistrict(nextDistrict);
+    setBlockTaluka(nextBlock);
+    setVillageLocality(nextVillage);
+
+    const distOptions = getDistrictsForState(adminLocations, resolvedState);
+    setManualDistrict(Boolean(nextDistrict && !distOptions.some((d) => d.toLowerCase() === nextDistrict.toLowerCase())));
+    const blockOptions = getBlocksForDistrict(adminLocations, resolvedState, nextDistrict);
+    setManualBlock(Boolean(nextBlock && !blockOptions.some((b) => b.toLowerCase() === nextBlock.toLowerCase())));
+    const villageOptions = getVillagesForSelection(adminLocations, resolvedState, nextDistrict, nextBlock);
+    setManualVillage(Boolean(nextVillage && !villageOptions.some((v) => v.toLowerCase() === nextVillage.toLowerCase())));
+
+    setPeopleAffected(draft.estimatedPeopleAffected ? String(draft.estimatedPeopleAffected) : '');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,7 +267,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-3">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[#315B48]">
@@ -339,28 +418,45 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
         <div className="space-y-4">
           <MultilingualAiIntakePanel
             district={district}
-            onConfirmDraft={(draft) => {
-              setTitle(draft.title);
-              setCategory(draft.category);
-              setDescription(draft.description);
-              if (draft.district) setDistrict(draft.district);
-              if (draft.estimatedPeopleAffected) setPeopleAffected(String(draft.estimatedPeopleAffected));
+            language={formLang}
+            onLanguageChange={setFormLang}
+            onDraftPrepared={applyDraftToForm}
+            onConfirmDraft={applyDraftToForm}
+            onResetSession={() => {
+              setTitle('');
+              setCategory('DRINKING_WATER');
+              setStateName('');
+              setDistrict('');
+              setBlockTaluka('');
+              setGramPanchayat('');
+              setVillageLocality('');
+              setManualDistrict(false);
+              setManualBlock(false);
+              setManualVillage(false);
+              setDescription('');
+              setReasonForNeed('');
+              setPeopleAffected('');
             }}
           />
-          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-[#343A35]">Submit a Public Development Request</h2>
+          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#343A35]">{t.formHeading}</h2>
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFF5FD] text-[#0755B8] border border-[#C8DCF7]">
+              {formLang === 'mr' ? 'मराठी' : formLang === 'hi' ? 'हिन्दी' : 'English'}
+            </span>
+          </div>
 
           {createdResult && (
             <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-4 space-y-2 text-xs text-[#264839]">
               <div className="flex items-center gap-2 font-bold">
                 <CheckCircle2 className="h-4 w-4 text-[#315B48]" />
-                <span>Request Submitted Successfully</span>
+                <span>{t.successTitle}</span>
               </div>
               <div>
-                <strong>Reference ID:</strong> <span className="font-mono">{createdResult.referenceId}</span>
+                <strong>{t.referenceIdLabel}</strong> <span className="font-mono">{createdResult.referenceId}</span>
               </div>
               <div>
-                <strong>Private Tracking Token (save this securely):</strong>{' '}
+                <strong>{t.trackingTokenLabel}</strong>{' '}
                 <span className="font-mono bg-white px-2 py-0.5 rounded border border-[#BCD2C4]">{createdResult.trackingToken}</span>
               </div>
               <div className="text-[11px]">{createdResult.disclaimer}</div>
@@ -375,65 +471,168 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">Request Title *</label>
+              <label className="block font-semibold text-[#343A35] mb-1">{t.titleLabel}</label>
               <input
                 required
                 minLength={5}
                 maxLength={300}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Drinking water solar overhead tank for Rampur ward"
+                placeholder={t.titlePlaceholder}
                 className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">Development Category *</label>
+              <label className="block font-semibold text-[#343A35] mb-1">{t.categoryLabel}</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
               >
                 {DEVELOPMENT_CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c.value} value={c.value}>{t.categories[c.value] || c.label}</option>
                 ))}
               </select>
               <span className="text-[10px] text-[#5B635D]">
-                Selecting a category does not automatically establish MPLADS eligibility.
+                {t.categoryNote}
               </span>
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">State *</label>
-              <input
+              <label className="block font-semibold text-[#343A35] mb-1">{t.stateLabel}</label>
+              <select
                 required
                 value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
+                onChange={(e) => {
+                  const nextState = e.target.value;
+                  setStateName(nextState);
+                  setDistrict('');
+                  setBlockTaluka('');
+                  setVillageLocality('');
+                  setManualDistrict(false);
+                  setManualBlock(false);
+                  setManualVillage(false);
+                }}
                 className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
-              />
+                aria-label={t.stateLabel}
+              >
+                <option value="">{t.selectStatePlaceholder}</option>
+                {availableStates.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">District *</label>
-              <input
-                required
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-[#343A35]">{t.districtLabel}</label>
+                {manualDistrict && availableDistricts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualDistrict(false);
+                      setDistrict('');
+                    }}
+                    className="text-[10px] text-[#0755B8] underline"
+                  >
+                    {t.backToDropdown}
+                  </button>
+                )}
+              </div>
+              {manualDistrict || (stateName && availableDistricts.length === 0) ? (
+                <input
+                  required
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  placeholder={t.selectDistrictPlaceholder}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                />
+              ) : (
+                <select
+                  required
+                  disabled={!stateName}
+                  value={district}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setManualDistrict(true);
+                      setDistrict('');
+                      setBlockTaluka('');
+                      setVillageLocality('');
+                    } else {
+                      setDistrict(val);
+                      setBlockTaluka('');
+                      setVillageLocality('');
+                      setManualBlock(false);
+                      setManualVillage(false);
+                    }
+                  }}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  aria-label={t.districtLabel}
+                >
+                  <option value="">{t.selectDistrictPlaceholder}</option>
+                  {availableDistricts.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                  {stateName && <option value="__CUSTOM__">{t.otherManualOption}</option>}
+                </select>
+              )}
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">Block / Taluka</label>
-              <input
-                value={blockTaluka}
-                onChange={(e) => setBlockTaluka(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-[#343A35]">{t.blockLabel}</label>
+                {manualBlock && availableBlocks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualBlock(false);
+                      setBlockTaluka('');
+                    }}
+                    className="text-[10px] text-[#0755B8] underline"
+                  >
+                    {t.backToDropdown}
+                  </button>
+                )}
+              </div>
+              {manualBlock || (district && availableBlocks.length === 0) ? (
+                <input
+                  value={blockTaluka}
+                  onChange={(e) => setBlockTaluka(e.target.value)}
+                  placeholder={t.selectBlockPlaceholder}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                />
+              ) : (
+                <select
+                  disabled={!district}
+                  value={blockTaluka}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setManualBlock(true);
+                      setBlockTaluka('');
+                      setVillageLocality('');
+                    } else {
+                      setBlockTaluka(val);
+                      setVillageLocality('');
+                      setManualVillage(false);
+                    }
+                  }}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  aria-label={t.blockLabel}
+                >
+                  <option value="">{t.selectBlockPlaceholder}</option>
+                  {availableBlocks.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                  {district && <option value="__CUSTOM__">{t.otherManualOption}</option>}
+                </select>
+              )}
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">Gram Panchayat</label>
+              <label className="block font-semibold text-[#343A35] mb-1">{t.gramPanchayatLabel}</label>
               <input
                 value={gramPanchayat}
                 onChange={(e) => setGramPanchayat(e.target.value)}
@@ -442,42 +641,92 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">Village / Locality *</label>
-              <input
-                required
-                value={villageLocality}
-                onChange={(e) => setVillageLocality(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-[#343A35]">{t.villageLabel}</label>
+                {manualVillage && availableVillages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualVillage(false);
+                      setVillageLocality('');
+                    }}
+                    className="text-[10px] text-[#0755B8] underline"
+                  >
+                    {t.backToDropdown}
+                  </button>
+                )}
+              </div>
+              {manualVillage || (district && availableVillages.length === 0) ? (
+                <input
+                  required
+                  value={villageLocality}
+                  onChange={(e) => setVillageLocality(e.target.value)}
+                  placeholder={t.selectVillagePlaceholder}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                />
+              ) : (
+                <select
+                  required
+                  disabled={!district}
+                  value={villageLocality}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setManualVillage(true);
+                      setVillageLocality('');
+                    } else {
+                      setVillageLocality(val);
+                      if (!blockTaluka && val) {
+                        const match = adminLocations.find(
+                          (l) =>
+                            l.district.toLowerCase() === district.toLowerCase() &&
+                            l.villageTown.toLowerCase() === val.toLowerCase()
+                        );
+                        if (match?.blockTehsil) setBlockTaluka(match.blockTehsil);
+                      }
+                    }
+                  }}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  aria-label={t.villageLabel}
+                >
+                  <option value="">{t.selectVillagePlaceholder}</option>
+                  {availableVillages.map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                  {district && <option value="__CUSTOM__">{t.otherManualOption}</option>}
+                </select>
+              )}
             </div>
 
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">Detailed Description of Public Need *</label>
+              <label className="block font-semibold text-[#343A35] mb-1">{t.descriptionLabel}</label>
               <textarea
                 required
                 minLength={15}
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                placeholder={t.descriptionPlaceholder}
                 className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">Reason Why Development Is Needed *</label>
+              <label className="block font-semibold text-[#343A35] mb-1">{t.reasonLabel}</label>
               <textarea
                 required
                 minLength={10}
                 rows={2}
                 value={reasonForNeed}
                 onChange={(e) => setReasonForNeed(e.target.value)}
+                placeholder={t.reasonPlaceholder}
                 className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
               />
             </div>
 
             <div>
               <label className="block font-semibold text-[#343A35] mb-1">
-                Approx. People Affected (Optional — Citizen-Reported)
+                {t.peopleAffectedLabel}
               </label>
               <input
                 type="number"
@@ -490,7 +739,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-semibold text-[#343A35] mb-1">Latitude (Optional)</label>
+                <label className="block font-semibold text-[#343A35] mb-1">{t.latitudeLabel}</label>
                 <input
                   type="number"
                   step="any"
@@ -500,7 +749,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#343A35] mb-1">Longitude (Optional)</label>
+                <label className="block font-semibold text-[#343A35] mb-1">{t.longitudeLabel}</label>
                 <input
                   type="number"
                   step="any"
@@ -513,7 +762,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <label className="block font-semibold text-[#343A35] mb-1">
-                Your Name (Optional — Kept Strictly Private)
+                {t.nameLabel}
               </label>
               <input
                 value={citizenName}
@@ -524,7 +773,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <label className="block font-semibold text-[#343A35] mb-1">
-                Contact Phone/Email (Optional — Never Published)
+                {t.contactLabel}
               </label>
               <input
                 value={citizenContact}
@@ -543,7 +792,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
               className="mt-0.5"
             />
             <span>
-              I consent to public display of the anonymized project need (title, village/district, description) after moderation. My private contact details will never be published, and I understand this submission is a request for consideration, not an official MPLADS sanction.
+              {t.consentText}
             </span>
           </label>
 
@@ -552,7 +801,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             disabled={submitting}
             className="px-5 py-2.5 bg-[#315B48] hover:bg-[#264839] text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
           >
-            {submitting ? 'Submitting...' : 'Submit Development Request'}
+            {submitting ? t.submittingBtn : t.submitBtn}
           </button>
         </form>
         </div>
@@ -560,7 +809,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
       {/* SECTION 3: TRACK MY REQUEST */}
       {section === 'track' && (
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4">
           <h2 className="text-base font-bold text-[#343A35]">Track Your Jan Aavashyakta Request</h2>
           <form onSubmit={handleTrack} className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <input

@@ -398,17 +398,9 @@ public class ProjectTreeSeederService {
             }
         }
 
-        // 7. Persist MilestoneBills and BillItems
+        // 7. Persist MilestoneBills (cascades BillItems and PaymentVouchers via PERSIST/MERGE)
         for (MilestoneBill bill : tree.getMilestoneBills()) {
             milestoneBillRepository.save(bill);
-            for (BillItem item : bill.getBillItems()) {
-                billItemRepository.save(item);
-            }
-
-            // Persist PaymentVouchers
-            for (PaymentVoucher pv : bill.getPaymentVouchers()) {
-                paymentVoucherRepository.save(pv);
-            }
         }
 
         // 8. Persist BillMbItemMappings

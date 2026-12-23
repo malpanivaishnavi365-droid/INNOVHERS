@@ -3,7 +3,21 @@ import os
 import re
 import urllib.request
 from typing import Dict, List, Optional, Tuple
-from app.schemas.agentic import ClassificationOutput, ExtractedCitizenDraft
+from app.agents.gis_validator import extract_location_entities, extract_village_candidates, map_category_to_department_code
+from app.data.dataset_loader import DATASET_REGISTRY
+from app.llm.provider import (
+    LLM_CLIENT,
+    LlmCallMeta,
+    LlmExplanationOutput,
+    LlmStructuredIntake,
+)
+from app.schemas.agentic import (
+    ClassificationOutput,
+    DuplicateGroupResult,
+    ExtractedCitizenDraft,
+    PolicyEvaluationOutput,
+    RagSimilarCase,
+)
 
 _DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 _WORK_CODE_RE = re.compile(r"MPLADS-\d{4}-[A-Z]{2,5}-\d{3,}", re.IGNORECASE)
@@ -14,7 +28,15 @@ _HINDI_MARKERS = {"है", "हमें", "पानी", "सड़क", "स
 
 _CATEGORY_RULES: List[Tuple[str, str, str, set]] = [
     ("DRINKING_WATER", "Drinking Water & Handpump/Pipeline", "Rural Water Supply / Jal Nigam",
-     {"water", "handpump", "tank", "borewell", "pipeline", "drinking", "पाणी", "नल", "जल", "पानी", "हैंडपंप", "टंकी"}),
+     {
+         "water", "water shortage", "drinking water shortage", "water supply problem",
+         "lack of drinking water", "water supply", "potable water", "scarcity",
+         "handpump", "tank", "borewell", "pipeline", "drinking",
+         "पाणी", "पाण्या", "पाण्याची", "पाण्याची कमतरता", "पाणीटंचाई", "पिण्याच्या पाण्याची समस्या",
+         "कमतरता", "टंचाई", "हातपंप", "नल", "जल",
+         "पानी", "पानी की कमी", "पानी की समस्या", "पेयजल की समस्या", "पेयजल",
+         "हैंडपंप", "टंकी",
+     }),
     ("ROADS", "Village Road / Drainage / Bridge", "Public Works Department (PWD) / Rural Engineering",
      {"road", "cc road", "bridge", "culvert", "drain", "street", "रस्ता", "पूल", "नाली", "सड़क", "पुलिया"}),
     ("EDUCATION", "School Classrooms / Library / Boundary Wall", "District Basic Education / Secondary Education",
@@ -55,9 +77,20 @@ def detect_language(text: str, preferred: Optional[str] = None) -> str:
 
 
 _ROMAN_SYNONYMS = {
-    "paani": "water", "pani": "water", "rasta": "road", "sadak": "road",
+    "paani": "water", "pani": "water", "paanyachi": "water", "panyachi": "water", "panyacha": "water",
+    "kamtarta": "water shortage", "kamtarata": "water shortage", "tanchai": "water shortage",
+    "panitanchai": "water shortage", "peyjal": "drinking water", "peyjala": "drinking water",
+    "rasta": "road", "sadak": "road",
     "shala": "school", "davakhana": "hospital", "aspatal": "hospital",
     "bijli": "electricity", "adhura": "incomplete", "band": "locked",
+}
+
+_CATEGORY_CANONICAL_ALIASES = {
+    "WATER_SUPPLY": "DRINKING_WATER",
+    "WATER SUPPLY": "DRINKING_WATER",
+    "POTABLE_WATER": "DRINKING_WATER",
+    "WATER_SHORTAGE": "DRINKING_WATER",
+    "DRINKING_WATER_SUPPLY": "DRINKING_WATER",
 }
 
 
@@ -89,16 +122,21 @@ def _try_gemini_cleanup(text: str) -> Tuple[str, str]:
 
 
 def get_intake_engine_mode() -> str:
-    return "GEMINI_ENHANCED" if os.getenv("GEMINI_API_KEY", "").strip() else "DETERMINISTIC_MULTILINGUAL"
+    cfg = LLM_CLIENT.active_config()
+    if cfg["provider"] == "gemini":
+        return "GEMINI_ENHANCED"
+    if cfg["provider"] == "openai":
+        return "OPENAI_ENHANCED"
+    return "DETERMINISTIC_MULTILINGUAL"
 
 
-def run_intake_and_classification(
+def _deterministic_intake(
     text: str,
     preferred_language: Optional[str] = None,
     district: Optional[str] = None,
     related_project_code: Optional[str] = None,
-) -> Tuple[ExtractedCitizenDraft, ClassificationOutput]:
-    cleaned_text, _ = _try_gemini_cleanup(text)
+) -> Tuple[ExtractedCitizenDraft, ClassificationOutput, List[str]]:
+    cleaned_text = clean_multilingual_text(text)
     lang = detect_language(cleaned_text, preferred_language)
     lower = cleaned_text.lower()
     for rom, eng in _ROMAN_SYNONYMS.items():
@@ -141,12 +179,16 @@ def run_intake_and_classification(
     estimated_pop = int(pop_match.group(1)) if pop_match else None
 
     missing: List[str] = []
+    follow_ups: List[str] = []
     if not district:
         missing.append("District name")
+        follow_ups.append("Please share your district and taluka/village name.")
     if len(text.strip()) < 25:
         missing.append("More specific location or village/locality details")
+        follow_ups.append("Please describe the exact locality, landmark, or issue details.")
     if workflow_type == "GROUND_OBSERVATION" and not extracted_code:
         missing.append("Target MPLADS project selection")
+        follow_ups.append("Which MPLADS work code or project is this observation about?")
 
     hints = ["Site photograph (optional)"]
     if workflow_type == "JAN_AAVASHYAKTA":
@@ -162,14 +204,46 @@ def run_intake_and_classification(
         "en": f"Prepared a structured draft classified under {best_cat.replace('_', ' ')}. Please review and confirm before submission.",
     }
 
+    rule = DATASET_REGISTRY.get_rule(best_cat)
+    if rule:
+        best_sub = rule.subcategory or best_sub
+        best_dept = rule.responsible_department or best_dept
+
+    ext_dist, ext_block, ext_village, loc_entities = extract_location_entities(text, explicit_district=district)
+    village_candidates = extract_village_candidates(text)
+    village_ambiguous = len(village_candidates) > 1
+    dept_code = map_category_to_department_code(best_cat)
+    normalized_text = " ".join((text or "").split())
+
+    if village_ambiguous:
+        msg = f"Multiple potential village names found ({', '.join(village_candidates)}). Please confirm the exact village name."
+        if msg not in follow_ups:
+            follow_ups.append(msg)
+    elif not ext_village:
+        if "Village Name" not in missing:
+            missing.append("Village Name")
+        msg = "Please enter or confirm your village name."
+        if msg not in follow_ups:
+            follow_ups.append(msg)
+
     draft = ExtractedCitizenDraft(
         workflowType=workflow_type,
         detectedLanguage=lang,
+        originalTranscript=text.strip(),
+        normalizedText=normalized_text,
         title=clean_title,
         category=best_cat,
         subcategory=best_sub,
         description=text.strip(),
-        district=district,
+        locationText=", ".join([p for p in [ext_village, ext_block, ext_dist] if p]) or None,
+        district=ext_dist,
+        block=ext_block,
+        village=ext_village,
+        villageName=ext_village,
+        villageAmbiguous=village_ambiguous,
+        villageCandidates=village_candidates,
+        locationEntities=loc_entities,
+        recommendedDepartmentCode=dept_code,
         relatedProjectCode=extracted_code,
         urgency=urgency,
         estimatedPeopleAffected=estimated_pop,
@@ -186,4 +260,152 @@ def run_intake_and_classification(
         confidence=round(confidence, 3),
         explanation=f"Matched {best_hits} domain keyword(s) for {best_cat} with text length {len(text.strip())} chars.",
     )
+    return draft, classification, follow_ups
+
+
+def run_intake_with_meta(
+    text: str,
+    preferred_language: Optional[str] = None,
+    district: Optional[str] = None,
+    related_project_code: Optional[str] = None,
+) -> Tuple[ExtractedCitizenDraft, ClassificationOutput, LlmCallMeta, List[str]]:
+    base_draft, base_cls, base_follow_ups = _deterministic_intake(
+        text, preferred_language=preferred_language, district=district, related_project_code=related_project_code
+    )
+
+    allowed_cats = sorted(DATASET_REGISTRY.valid_categories())
+    system_prompt = (
+        "You are NIRIKSHAN's Multilingual Civic Intake Agent (Marathi/Hindi/English). "
+        "Extract a structured grievance draft strictly as JSON matching LlmStructuredIntake. "
+        f"Allowed categories: {allowed_cats}. Never invent locations or facts; preserve meaning."
+    )
+    user_prompt = (
+        f"Citizen complaint: {text.strip()}\n"
+        f"Preferred language: {preferred_language or 'auto'}\n"
+        f"District: {district or 'unspecified'}\n"
+        f"Project code: {related_project_code or 'none'}"
+    )
+
+    parsed, meta = LLM_CLIENT.invoke_structured(system_prompt, user_prompt, LlmStructuredIntake)
+    if parsed is None:
+        return base_draft, base_cls, meta, base_follow_ups
+
+    raw_cat = parsed.category.strip().upper().replace(" ", "_")
+    normalized_cat = _CATEGORY_CANONICAL_ALIASES.get(raw_cat, raw_cat)
+    if normalized_cat == "OTHER" and base_cls.category != "OTHER":
+        normalized_cat = base_cls.category
+    if not (DATASET_REGISTRY.is_valid_category(normalized_cat) or DATASET_REGISTRY.is_valid_category(parsed.category.strip().upper())):
+        meta.schema_validated = False
+        meta.used_fallback = True
+        meta.error = f"Rejected hallucinated LLM category '{parsed.category}'; reverted to validated deterministic category '{base_cls.category}'."
+        return base_draft, base_cls, meta, base_follow_ups
+
+    rule = DATASET_REGISTRY.get_rule(normalized_cat) or DATASET_REGISTRY.get_rule(parsed.category.strip().upper())
+    final_sub = rule.subcategory if rule and rule.subcategory else parsed.subcategory
+    final_dept = rule.responsible_department if rule and rule.responsible_department else base_cls.responsibleDepartmentCandidate
+
+    follow_ups = list(parsed.followUpQuestions or base_follow_ups)
+    if not district and not parsed.locationText and not follow_ups:
+        follow_ups.append("Please share your district and village/locality name.")
+
+    draft = ExtractedCitizenDraft(
+        workflowType=parsed.workflowType,
+        detectedLanguage=parsed.detectedLanguage,
+        originalTranscript=text.strip(),
+        normalizedText=" ".join(text.split()),
+        title=parsed.title,
+        category=normalized_cat,
+        subcategory=final_sub,
+        description=text.strip(),
+        locationText=parsed.locationText or base_draft.locationText,
+        state=base_draft.state,
+        district=district or base_draft.district,
+        tehsil=base_draft.tehsil,
+        block=base_draft.block,
+        village=base_draft.village,
+        villageName=base_draft.villageName,
+        villageAmbiguous=base_draft.villageAmbiguous,
+        villageCandidates=base_draft.villageCandidates,
+        locationEntities=base_draft.locationEntities,
+        locationVerification=base_draft.locationVerification,
+        recommendedDepartmentCode=map_category_to_department_code(normalized_cat),
+        relatedProjectCode=base_draft.relatedProjectCode,
+        urgency=parsed.urgency,
+        estimatedPeopleAffected=base_draft.estimatedPeopleAffected,
+        missingInformation=base_draft.missingInformation,
+        supportingEvidenceHints=base_draft.supportingEvidenceHints,
+        requiresConfirmation=True,
+        responseMessage=base_draft.responseMessage,
+    )
+    classification = ClassificationOutput(
+        category=normalized_cat,
+        subcategory=final_sub,
+        responsibleDepartmentCandidate=final_dept,
+        confidence=round(float(parsed.confidence), 3),
+        explanation=f"LLM structured intake ({meta.provider}/{meta.model}) validated against Category Master.",
+    )
+    return draft, classification, meta, follow_ups
+
+
+def run_intake_and_classification(
+    text: str,
+    preferred_language: Optional[str] = None,
+    district: Optional[str] = None,
+    related_project_code: Optional[str] = None,
+) -> Tuple[ExtractedCitizenDraft, ClassificationOutput]:
+    draft, classification, _, _ = run_intake_with_meta(
+        text,
+        preferred_language=preferred_language,
+        district=district,
+        related_project_code=related_project_code,
+    )
     return draft, classification
+
+
+def generate_grounded_explanations(
+    draft: ExtractedCitizenDraft,
+    similar_cases: List[RagSimilarCase],
+    dup_result: DuplicateGroupResult,
+    policy: PolicyEvaluationOutput,
+) -> Tuple[Dict[str, str], LlmCallMeta]:
+    case_refs = [
+        f"{c.referenceId} (sim={c.similarityScore}, outcome={c.resolutionSummary or 'recorded'})"
+        for c in similar_cases[:3]
+    ]
+    fallback_rag = (
+        f"Supporting historical cases retrieved: {', '.join(case_refs)}. Past cases are supporting evidence only, not policy."
+        if case_refs
+        else "No matching historical cases retrieved from indexed case memory."
+    )
+    fallback = {
+        "officerSummary": (
+            f"[{draft.urgency}] {draft.category} ({draft.workflowType}) in {draft.district or 'unspecified district'}: "
+            f"{draft.title}"
+        ),
+        "ragCaseExplanation": fallback_rag,
+        "policyExplanation": f"Policy outcome {policy.outcome}: {policy.policyReason}",
+        "citizenNotification": draft.responseMessage,
+    }
+
+    system_prompt = (
+        "You are NIRIKSHAN's Grounded Governance Explanation Agent. "
+        "Summarize the grievance for officers, explain retrieved RAG cases using ONLY the provided reference IDs, "
+        "explain the deterministic policy outcome without overriding it, and craft a citizen-safe notification."
+    )
+    user_prompt = (
+        f"Draft: {draft.title} | Category: {draft.category} | Urgency: {draft.urgency} | District: {draft.district or 'N/A'}\n"
+        f"Retrieved Cases: {case_refs or ['NONE']}\n"
+        f"Duplicate Cluster: {dup_result.rootIncidentReference or 'NONE'} (hasDuplicates={dup_result.hasPotentialDuplicates})\n"
+        f"Policy Outcome: {policy.outcome} | Reason: {policy.policyReason}"
+    )
+
+    parsed, meta = LLM_CLIENT.invoke_structured(system_prompt, user_prompt, LlmExplanationOutput)
+    if parsed is None or not isinstance(parsed, LlmExplanationOutput):
+        return fallback, meta
+
+    out = parsed.model_dump()
+    if similar_cases:
+        present = any(c.referenceId in out["ragCaseExplanation"] for c in similar_cases)
+        if not present:
+            out["ragCaseExplanation"] = f"{out['ragCaseExplanation']} [Verified Refs: {', '.join(c.referenceId for c in similar_cases[:3])}]"
+    return out, meta

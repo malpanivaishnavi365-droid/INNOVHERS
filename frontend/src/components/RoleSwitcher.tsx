@@ -26,13 +26,13 @@ export const RoleSwitcher: React.FC = () => {
   const analystUp = PRESET_USERS.analyst_up;
   const reviewerVaranasi = PRESET_USERS.reviewer_varanasi;
   const reviewerGorakhpur = PRESET_USERS.reviewer_gorakhpur;
-  const guestPublic = PRESET_USERS.guest_public;
 
   const fieldInspectors = Object.values(PRESET_USERS).filter(
     (u) => u.role === 'FIELD_INSPECTOR'
   );
 
   const isCurrentInspector = currentUser.role === 'FIELD_INSPECTOR';
+  const isUnauthenticated = currentUser.role === 'GUEST';
 
   return (
     <div className="relative">
@@ -47,9 +47,11 @@ export const RoleSwitcher: React.FC = () => {
         <Shield className="h-3.5 w-3.5 text-[#315B48]" />
         <div className="text-left">
           <div className="font-semibold text-[#343A35] leading-tight flex items-center space-x-1.5">
-            <span>{currentUser.name}</span>
+            <span>{isUnauthenticated ? 'Select Government Role (Dev)' : currentUser.name}</span>
           </div>
-          <div className="text-[10px] text-[#315B48] font-mono font-medium">{currentUser.badge}</div>
+          <div className="text-[10px] text-[#315B48] font-mono font-medium">
+            {isUnauthenticated ? 'Choose an officer role to simulate' : currentUser.badge}
+          </div>
         </div>
         <ChevronDown className="h-3.5 w-3.5 text-[#5B635D] ml-1" />
       </button>
@@ -162,24 +164,6 @@ export const RoleSwitcher: React.FC = () => {
                     {isCurrentInspector && <Check className="h-3.5 w-3.5" />}
                     <ChevronRight className="h-4 w-4 text-[#858D86]" />
                   </div>
-                </button>
-
-                {/* 6. Public Citizen (Guest) */}
-                <button
-                  onClick={() => handleSelect(guestPublic)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === guestPublic.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{guestPublic.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{guestPublic.badge}</div>
-                  </div>
-                  {currentUser.id === guestPublic.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
                 </button>
               </div>
 

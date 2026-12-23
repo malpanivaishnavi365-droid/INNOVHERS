@@ -2,6 +2,8 @@ package com.nirikshan.agentic.controller;
 
 import com.nirikshan.agentic.entity.CitizenDisputeRecord;
 import com.nirikshan.agentic.service.AgenticGovernanceService;
+import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeDto;
+import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.DisputeCreateDto;
 import com.nirikshan.agentic.service.AgenticGovernanceService.SanitizedTraceDto;
 import jakarta.validation.Valid;
@@ -29,6 +31,11 @@ public class PublicAgenticController {
     @PostMapping("/disputes")
     public ResponseEntity<CitizenDisputeRecord> submitDispute(@Valid @RequestBody DisputeCreateDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.submitDisputeAndReopen(dto));
+    }
+
+    @PostMapping("/confirm-intake")
+    public ResponseEntity<ConfirmIntakeResult> confirmIntakeAndRoute(@Valid @RequestBody ConfirmIntakeDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.confirmVoiceIntakeAndRoute(dto));
     }
 
     @GetMapping("/observability")

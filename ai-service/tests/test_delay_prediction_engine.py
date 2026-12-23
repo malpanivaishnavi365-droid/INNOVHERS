@@ -295,7 +295,7 @@ class TestDelayPredictionEngine(unittest.TestCase):
     # -----------------------------------------------------------------------
     def test_09_invalid_date_values(self):
         """Test unparseable date strings safely return INSUFFICIENT_DATA."""
-        tl = TimelineInput(
+        tl = TimelineInput.model_construct(
             sanctionDate="not-a-real-date",
             stipulatedCompletionDate=date(2024, 10, 1),
         )
@@ -389,19 +389,19 @@ class TestDelayPredictionEngine(unittest.TestCase):
     # -----------------------------------------------------------------------
     def test_15_score_bounds_and_non_finite_hardening(self):
         """Test NaN, +Inf, -Inf on contractor or timeline inputs are safely rejected or clamped."""
-        bad_contractor = ReportedContractorRecordInput(
+        bad_contractor = ReportedContractorRecordInput.model_construct(
             contractorRef="ven-rec-nan",
             reportedActiveConcurrentProjects=float("nan"),
             historicalAverageDelayDays=float("inf"),
             recordedDefectNotices=-99,
         )
-        bad_tl = TimelineInput(
+        bad_tl = TimelineInput.model_construct(
             sanctionDate=date(2024, 1, 1),
             stipulatedCompletionDate=date(2024, 10, 1),
             daysElapsed=float("nan"),
             totalAllocatedDays=float("inf"),
         )
-        bad_fin = FinancialsInput(
+        bad_fin = FinancialsInput.model_construct(
             sanctionedAmount=1000000.0,
             claimedMilestonePct=float("nan"),
         )

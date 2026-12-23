@@ -536,7 +536,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-2xl p-6 md:p-8 shadow-sm space-y-2">
+      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 md:p-8 shadow-sm space-y-2">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-semibold text-[#315B48] uppercase tracking-wider">
@@ -666,9 +666,9 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT PANEL: Leaflet Map Container (Col 7 / 58%) */}
         <div className="lg:col-span-7 space-y-3">
-          <div className="relative h-[600px] w-full rounded-2xl overflow-hidden border border-[#E5E1D7] shadow-sm bg-[#E8E4DA]">
+          <div className="relative h-[600px] w-full rounded-lg overflow-hidden border border-[#E5E1D7] shadow-sm bg-[#E8E4DA]">
             {loading && (
-              <div className="absolute inset-0 bg-[#FFFFFF]/80 z-30 flex items-center justify-center text-xs text-[#5B635D] backdrop-blur-sm">
+              <div className="absolute inset-0 bg-[#FFFFFF]/95 z-30 flex items-center justify-center text-xs text-[#5B635D]">
                 <RefreshCw className="h-5 w-5 animate-spin mr-2 text-[#315B48]" />
                 <span>Loading geospatial asset coordinates...</span>
               </div>
@@ -911,7 +911,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </MapContainer>
 
             {/* Dynamic Map Legend based on User Role */}
-            <div className="absolute bottom-3 right-3 z-20 bg-[#FFFFFF]/95 border border-[#E5E1D7] p-2.5 rounded-xl shadow-md text-xs space-y-2 max-w-[230px] backdrop-blur-sm">
+            <div className="absolute bottom-3 right-3 z-20 bg-[#FFFFFF] border border-[#E5E1D7] p-2.5 rounded-xl shadow-md text-xs space-y-2 max-w-[230px]">
               {/* Category Pins Key (Public & Internal) */}
               <div className="space-y-1">
                 <div className="font-bold text-[#343A35] text-[10px] uppercase tracking-wider">
@@ -1220,7 +1220,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                             )}
 
                             {/* Construction Stage Overlay */}
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#343A35]/85 text-white backdrop-blur-sm">
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#343A35] text-white">
                               Stage: {photo.stageName || 'INSPECTION'}
                             </span>
 

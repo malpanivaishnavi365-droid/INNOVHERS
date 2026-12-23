@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import time
 from typing import Dict, List, Tuple
 from app.core.config import settings
 from app.engines.cost_anomaly import evaluate_cost_anomaly
@@ -109,19 +110,69 @@ def compute_verification_priority_score(
     return final_score, priority_level, data_completeness_index, completeness_status
 
 
+def _finalize_engine_contract(res, duration_ms: float, input_refs: List[str]):
+    res.executionDurationMs = round(duration_ms, 3)
+    merged_refs = list(dict.fromkeys([
+        *input_refs,
+        *(getattr(res, "supportingEvidenceRefs", None) or []),
+        *(getattr(res, "supportingRecordRefs", None) or []),
+        *(getattr(res, "supportingProjectRefs", None) or []),
+    ]))
+    res.inputRecordRefs = merged_refs
+    if res.status == "INSUFFICIENT_DATA" and not getattr(res, "insufficientDataReason", None):
+        res.insufficientDataReason = getattr(res, "explanation", None) or res.limitations
+    if not getattr(res, "reviewerDecision", None):
+        res.reviewerDecision = "PENDING_REVIEW"
+    return res
+
+
 def run_assessment(request: ProjectAssessmentRequest) -> ProjectAssessmentResponse:
-    """Orchestrates Phase 1 assessment using the 5 stub verification engines."""
-    # Execute individual engines (Engines 1, 2 & 3 implemented; Engines 4-5 stubs)
+    """Orchestrates assessment across the 5 verification engines with full timing and contract metadata."""
+    work_code = request.assessmentContext.workCode
+
+    t0 = time.perf_counter()
     cost_res = evaluate_cost_anomaly(request.costAnalysisItems, request.projectMaster, request.financials)
+    _finalize_engine_contract(
+        cost_res,
+        (time.perf_counter() - t0) * 1000.0,
+        [i.evidenceRef for i in (request.costAnalysisItems or []) if getattr(i, "evidenceRef", None)],
+    )
+
+    t0 = time.perf_counter()
     dup_res = evaluate_duplicate_risk(request.projectMaster, request.duplicateCandidateProjects)
+    _finalize_engine_contract(
+        dup_res,
+        (time.perf_counter() - t0) * 1000.0,
+        [work_code, *[c.workCode for c in (request.duplicateCandidateProjects or [])]],
+    )
+
+    t0 = time.perf_counter()
     delay_res = evaluate_delay_risk(request.timeline, request.reportedContractorRecord, request.financials)
+    delay_refs = [work_code]
+    if request.reportedContractorRecord and request.reportedContractorRecord.contractorRef:
+        delay_refs.append(request.reportedContractorRecord.contractorRef)
+    _finalize_engine_contract(delay_res, (time.perf_counter() - t0) * 1000.0, delay_refs)
+
+    t0 = time.perf_counter()
     progress_res = evaluate_progress_spend_divergence(request.financials, request.costAnalysisItems)
+    _finalize_engine_contract(
+        progress_res,
+        (time.perf_counter() - t0) * 1000.0,
+        [work_code, *[i.evidenceRef for i in (request.costAnalysisItems or []) if getattr(i, "evidenceRef", None)]],
+    )
+
+    t0 = time.perf_counter()
     visual_res = evaluate_visual_evidence(
         photos=request.photoEvidence,
         project_master=request.projectMaster,
         financials=request.financials,
         timeline=request.timeline,
         historical_photos=getattr(request, "historicalPhotoRecords", []),
+    )
+    _finalize_engine_contract(
+        visual_res,
+        (time.perf_counter() - t0) * 1000.0,
+        [p.evidenceRef for p in (request.photoEvidence or []) if getattr(p, "evidenceRef", None)],
     )
 
     engine_collection = EngineResultsCollection(

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/contractors")
+@RequestMapping("/contractors")
 @Tag(name = "Contractor Profile", description = "Contractor Registry, Performance History & Risk Indicators")
 public class ContractorController {
 
