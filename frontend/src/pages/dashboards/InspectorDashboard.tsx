@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Compass,
   MapPin,
-  Camera,
   ClipboardList,
   CheckSquare,
   UploadCloud,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useActiveUser } from '../../hooks/useActiveUser';
 import { apiClient } from '../../api/client';
+import { CameraPhotoCapture, CapturedPhotoPayload } from '../../components/CameraPhotoCapture';
 import {
   getOfflineDrafts,
   saveOfflineDraft,
@@ -41,6 +41,26 @@ interface BackendAssignment {
   routingReason: string;
 }
 
+interface AssignmentComplaintDetails {
+  assignmentId: string;
+  referenceId: string;
+  title: string;
+  category: string;
+  departmentCode: string | null;
+  priority: string;
+  status: string;
+  district: string;
+  blockTaluka: string | null;
+  villageLocality: string;
+  latitude: number | null;
+  longitude: number | null;
+  description: string;
+  reasonForNeed: string;
+  aiVerificationSummary: string | null;
+  duplicateGroupCode: string | null;
+  evidenceRefs: string[];
+}
+
 export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNavigateToMap }) => {
   const user = useActiveUser();
   const [assignments, setAssignments] = useState<BackendAssignment[]>([]);
@@ -51,6 +71,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   const [fieldProgress, setFieldProgress] = useState('45');
   const [fieldNotes, setFieldNotes] = useState('');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lon: number; acc: number } | null>(null);
+  const [inspectorPhoto, setInspectorPhoto] = useState<CapturedPhotoPayload | null>(null);
   const [drafts, setDrafts] = useState<OfflineInspectionDraft[]>(() => getOfflineDrafts());
   const [aiAssist, setAiAssist] = useState<{
     inspectionSummary: string;
@@ -61,6 +82,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   } | null>(null);
   const [submittedNote, setSubmittedNote] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [complaintDetails, setComplaintDetails] = useState<AssignmentComplaintDetails | null>(null);
 
   const loadAssignments = async () => {
     setLoading(true);
@@ -138,6 +160,24 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
     if (!activeSite) return;
     setSubmittedNote(null);
     setSubmitError(null);
+
+    if (activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST') {
+      try {
+        await apiClient.post(`/routing/my-assignments/${activeSite.id}/submit-verification`, {
+          observations: fieldNotes || 'Field verification completed on site.',
+          latitude: gpsCoords?.lat ?? null,
+          longitude: gpsCoords?.lon ?? null,
+          photoName: inspectorPhoto?.file?.name ?? null,
+        });
+        setSubmittedNote(
+          `Complaint ${activeSite.workCodeOrRef} verification submitted (status: UNDER_REVIEW) for District Reviewer approval.`
+        );
+        loadAssignments();
+      } catch (err: any) {
+        setSubmitError(err?.response?.data?.message || 'Failed to submit complaint verification.');
+      }
+      return;
+    }
 
     const payload = {
       projectId: activeSite.targetId,
@@ -311,6 +351,71 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           onSubmit={handleInspectionSubmit}
           className="bg-white border border-[#DCE3EC] rounded-lg p-4 sm:p-5 space-y-4 shadow-sm"
         >
+          {(activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST') && (
+            <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-md p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#17365D]">
+                  Assigned Citizen Complaint: {complaintDetails?.referenceId || activeSite.workCodeOrRef}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await apiClient.get<AssignmentComplaintDetails>(
+                        `/routing/my-assignments/${activeSite.id}/details`
+                      );
+                      setComplaintDetails(res.data);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="text-[11px] font-semibold text-[#0755B8] hover:underline"
+                >
+                  Load Complaint Details &amp; Evidence
+                </button>
+              </div>
+              {complaintDetails && (
+                <div className="space-y-1.5 text-xs text-[#334155]">
+                  <div><strong>Title:</strong> {complaintDetails.title}</div>
+                  <div><strong>Description:</strong> {complaintDetails.description}</div>
+                  <div>
+                    <strong>Location:</strong>{' '}
+                    {[complaintDetails.villageLocality, complaintDetails.blockTaluka, complaintDetails.district]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </div>
+                  {complaintDetails.aiVerificationSummary && (
+                    <div className="bg-blue-50 border border-blue-200 rounded px-2.5 py-1.5 text-[11px] text-[#0755B8]">
+                      <strong>AI Verification Summary:</strong> {complaintDetails.aiVerificationSummary}
+                    </div>
+                  )}
+                  {complaintDetails.duplicateGroupCode && (
+                    <div className="text-[11px] text-purple-800 font-semibold">
+                      Duplicate Group: {complaintDetails.duplicateGroupCode}
+                    </div>
+                  )}
+                  {complaintDetails.evidenceRefs.length > 0 && (
+                    <div className="text-[11px] text-[#475569]">
+                      <strong>Citizen Evidence:</strong> {complaintDetails.evidenceRefs.join(', ')}
+                    </div>
+                  )}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiClient.post(`/routing/my-assignments/${activeSite.id}/start-verification`);
+                        setSubmittedNote(`Started field verification for ${complaintDetails.referenceId} (FIELD_VERIFICATION_IN_PROGRESS).`);
+                        loadAssignments();
+                      }}
+                      className="px-3 py-1 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-[11px] font-semibold"
+                    >
+                      Mark Field Verification In Progress
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex items-center justify-between border-b border-[#DCE3EC] pb-3">
             <h3 className="text-sm font-bold text-[#17365D] flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-[#0755B8]" />
@@ -361,15 +466,28 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
             />
           </div>
 
-          <div className="bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-lg p-4 text-center space-y-2">
-            <Camera className="h-6 w-6 text-[#64748B] mx-auto" />
-            <div className="text-xs font-semibold text-[#17365D]">Geotagged Photo &amp; Live GPS Capture</div>
+          <CameraPhotoCapture
+            value={inspectorPhoto}
+            onChange={(next) => {
+              setInspectorPhoto(next);
+              if (next?.latitude != null && next?.longitude != null) {
+                setGpsCoords({
+                  lat: next.latitude,
+                  lon: next.longitude,
+                  acc: next.gpsAccuracyMeters ?? 15,
+                });
+              }
+            }}
+            label="Site Inspection Photo Evidence (Camera or File Upload)"
+          />
+
+          <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11px] text-[#64748B]">
               {gpsCoords
                 ? `Captured GPS: ${gpsCoords.lat.toFixed(5)}, ${gpsCoords.lon.toFixed(5)} (±${gpsCoords.acc}m)`
-                : 'GPS metadata unavailable — capture device coordinates if on site.'}
+                : 'GPS metadata optional — capture device coordinates if on site.'}
             </div>
-            <div className="flex justify-center gap-2">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleCaptureGps}

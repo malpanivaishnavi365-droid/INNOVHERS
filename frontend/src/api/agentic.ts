@@ -112,6 +112,11 @@ export interface CitizenIntakeResult {
   ragCaseExplanation?: string | null;
   policyExplanation?: string | null;
   citizenNotification?: string | null;
+  validationStatus?: string;
+  validationReason?: string | null;
+  priorityLevel?: 'CRITICAL' | 'HIGH' | 'NORMAL' | 'LOW';
+  priorityExplanation?: string | null;
+  isConfidential?: boolean;
   source: 'AI_SERVICE' | 'LOCAL_STRUCTURED_PREVIEW';
 }
 
@@ -206,9 +211,25 @@ export const runCitizenAiIntake = async (
     if (!district) missing.push('District');
     if (text.trim().length < 25) missing.push('Specific village/locality details');
 
+    const trimmedLower = text.trim().toLowerCase();
+    let localValStatus = 'VALID';
+    let localValReason: string | null = null;
+    if (/^(test|testing|test complaint|sample|dummy|abc|123|12345)$/i.test(trimmedLower)) {
+      localValStatus = 'INVALID_TEST';
+      localValReason = 'Input appears to be a test or placeholder entry. Please enter a genuine public grievance.';
+    } else if (/^(hi|hii|hello|hey|namaste|ok)$/i.test(trimmedLower)) {
+      localValStatus = 'INSUFFICIENT_INFORMATION';
+      localValReason = 'Please describe the specific public issue and your village/district.';
+    } else if (/asdf|qwerty|zxcv/i.test(trimmedLower) && category === 'OTHER') {
+      localValStatus = 'INVALID_GIBBERISH';
+      localValReason = 'Input could not be understood as a meaningful complaint.';
+    }
+
     return {
       traceId: `local-${Date.now()}`,
       source: 'LOCAL_STRUCTURED_PREVIEW',
+      validationStatus: localValStatus,
+      validationReason: localValReason,
       draft: {
         workflowType,
         detectedLanguage: lang,

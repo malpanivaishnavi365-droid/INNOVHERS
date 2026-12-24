@@ -91,12 +91,89 @@ public class CitizenDevelopmentRequest {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
+    @Column(name = "validation_status", length = 48, nullable = false)
+    private String validationStatus = "VALID";
+
+    @Column(name = "validation_reason", columnDefinition = "TEXT")
+    private String validationReason;
+
+    @Column(name = "priority_level", length = 24, nullable = false)
+    private String priorityLevel = "NORMAL";
+
+    @Column(name = "priority_explanation", columnDefinition = "TEXT")
+    private String priorityExplanation;
+
+    @Column(name = "is_confidential", nullable = false)
+    private boolean confidential = false;
+
+    @Column(name = "assigned_department_code", length = 64)
+    private String assignedDepartmentCode;
+
+    @Column(name = "assigned_authority_ref", length = 128)
+    private String assignedAuthorityRef;
+
+    @Column(name = "acknowledged_at")
+    private OffsetDateTime acknowledgedAt;
+
+    @Column(name = "accepted_or_rejected_at")
+    private OffsetDateTime acceptedOrRejectedAt;
+
+    @Column(name = "response_deadline_at")
+    private OffsetDateTime responseDeadlineAt;
+
+    @Column(name = "resolution_target_at")
+    private OffsetDateTime resolutionTargetAt;
+
+    @Column(name = "government_response_at")
+    private OffsetDateTime governmentResponseAt;
+
+    @Column(name = "government_response_text", columnDefinition = "TEXT")
+    private String governmentResponseText;
+
+    @Column(name = "inspector_verified_at")
+    private OffsetDateTime inspectorVerifiedAt;
+
+    @Column(name = "district_approved_at")
+    private OffsetDateTime districtApprovedAt;
+
+    @Column(name = "citizen_verified_at")
+    private OffsetDateTime citizenVerifiedAt;
+
+    @Column(name = "closed_at")
+    private OffsetDateTime closedAt;
+
+    @Column(name = "reopened_at")
+    private OffsetDateTime reopenedAt;
+
+    @Column(name = "citizen_verification_status", length = 32)
+    private String citizenVerificationStatus;
+
+    @Column(name = "citizen_verification_remarks", columnDefinition = "TEXT")
+    private String citizenVerificationRemarks;
+
+    @Column(name = "duplicate_group_id")
+    private UUID duplicateGroupId;
+
+    @Column(name = "citizen_account_id")
+    private UUID citizenAccountId;
+
+    @Column(name = "batch_id")
+    private UUID batchId;
+
+    @Column(name = "ai_verification_summary", columnDefinition = "TEXT")
+    private String aiVerificationSummary;
+
+    @Column(name = "routed_inspector_ref", length = 128)
+    private String routedInspectorRef;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
         OffsetDateTime now = OffsetDateTime.now();
         if (createdAt == null) createdAt = now;
         if (updatedAt == null) updatedAt = now;
+        if (acknowledgedAt == null) acknowledgedAt = now;
+        if (responseDeadlineAt == null) responseDeadlineAt = createdAt.plusDays(7);
     }
 
     @PreUpdate
@@ -158,4 +235,54 @@ public class CitizenDevelopmentRequest {
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getValidationStatus() { return validationStatus; }
+    public void setValidationStatus(String validationStatus) { this.validationStatus = validationStatus; }
+    public String getValidationReason() { return validationReason; }
+    public void setValidationReason(String validationReason) { this.validationReason = validationReason; }
+    public String getPriorityLevel() { return priorityLevel; }
+    public void setPriorityLevel(String priorityLevel) { this.priorityLevel = priorityLevel; }
+    public String getPriorityExplanation() { return priorityExplanation; }
+    public void setPriorityExplanation(String priorityExplanation) { this.priorityExplanation = priorityExplanation; }
+    public boolean isConfidential() { return confidential; }
+    public void setConfidential(boolean confidential) { this.confidential = confidential; }
+    public String getAssignedDepartmentCode() { return assignedDepartmentCode; }
+    public void setAssignedDepartmentCode(String assignedDepartmentCode) { this.assignedDepartmentCode = assignedDepartmentCode; }
+    public String getAssignedAuthorityRef() { return assignedAuthorityRef; }
+    public void setAssignedAuthorityRef(String assignedAuthorityRef) { this.assignedAuthorityRef = assignedAuthorityRef; }
+    public OffsetDateTime getAcknowledgedAt() { return acknowledgedAt; }
+    public void setAcknowledgedAt(OffsetDateTime acknowledgedAt) { this.acknowledgedAt = acknowledgedAt; }
+    public OffsetDateTime getAcceptedOrRejectedAt() { return acceptedOrRejectedAt; }
+    public void setAcceptedOrRejectedAt(OffsetDateTime acceptedOrRejectedAt) { this.acceptedOrRejectedAt = acceptedOrRejectedAt; }
+    public OffsetDateTime getResponseDeadlineAt() { return responseDeadlineAt; }
+    public void setResponseDeadlineAt(OffsetDateTime responseDeadlineAt) { this.responseDeadlineAt = responseDeadlineAt; }
+    public OffsetDateTime getResolutionTargetAt() { return resolutionTargetAt; }
+    public void setResolutionTargetAt(OffsetDateTime resolutionTargetAt) { this.resolutionTargetAt = resolutionTargetAt; }
+    public OffsetDateTime getGovernmentResponseAt() { return governmentResponseAt; }
+    public void setGovernmentResponseAt(OffsetDateTime governmentResponseAt) { this.governmentResponseAt = governmentResponseAt; }
+    public String getGovernmentResponseText() { return governmentResponseText; }
+    public void setGovernmentResponseText(String governmentResponseText) { this.governmentResponseText = governmentResponseText; }
+    public OffsetDateTime getInspectorVerifiedAt() { return inspectorVerifiedAt; }
+    public void setInspectorVerifiedAt(OffsetDateTime inspectorVerifiedAt) { this.inspectorVerifiedAt = inspectorVerifiedAt; }
+    public OffsetDateTime getDistrictApprovedAt() { return districtApprovedAt; }
+    public void setDistrictApprovedAt(OffsetDateTime districtApprovedAt) { this.districtApprovedAt = districtApprovedAt; }
+    public OffsetDateTime getCitizenVerifiedAt() { return citizenVerifiedAt; }
+    public void setCitizenVerifiedAt(OffsetDateTime citizenVerifiedAt) { this.citizenVerifiedAt = citizenVerifiedAt; }
+    public OffsetDateTime getClosedAt() { return closedAt; }
+    public void setClosedAt(OffsetDateTime closedAt) { this.closedAt = closedAt; }
+    public OffsetDateTime getReopenedAt() { return reopenedAt; }
+    public void setReopenedAt(OffsetDateTime reopenedAt) { this.reopenedAt = reopenedAt; }
+    public String getCitizenVerificationStatus() { return citizenVerificationStatus; }
+    public void setCitizenVerificationStatus(String citizenVerificationStatus) { this.citizenVerificationStatus = citizenVerificationStatus; }
+    public String getCitizenVerificationRemarks() { return citizenVerificationRemarks; }
+    public void setCitizenVerificationRemarks(String citizenVerificationRemarks) { this.citizenVerificationRemarks = citizenVerificationRemarks; }
+    public UUID getDuplicateGroupId() { return duplicateGroupId; }
+    public void setDuplicateGroupId(UUID duplicateGroupId) { this.duplicateGroupId = duplicateGroupId; }
+    public UUID getCitizenAccountId() { return citizenAccountId; }
+    public void setCitizenAccountId(UUID citizenAccountId) { this.citizenAccountId = citizenAccountId; }
+    public UUID getBatchId() { return batchId; }
+    public void setBatchId(UUID batchId) { this.batchId = batchId; }
+    public String getAiVerificationSummary() { return aiVerificationSummary; }
+    public void setAiVerificationSummary(String aiVerificationSummary) { this.aiVerificationSummary = aiVerificationSummary; }
+    public String getRoutedInspectorRef() { return routedInspectorRef; }
+    public void setRoutedInspectorRef(String routedInspectorRef) { this.routedInspectorRef = routedInspectorRef; }
 }

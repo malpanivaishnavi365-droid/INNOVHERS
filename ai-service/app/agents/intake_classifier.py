@@ -226,6 +226,16 @@ def _deterministic_intake(
         if msg not in follow_ups:
             follow_ups.append(msg)
 
+    val_status, val_reason = validate_complaint_input(text, lang, best_cat)
+    sensitive_terms = (
+        "bribe", "corruption", "fraud", "threat", "harassment", "violence",
+        "minor", "caste", "रिश्वत", "भ्रष्टाचार", "धमकी", "लाच", "फसवणूक",
+    )
+    is_sensitive = any(t in text.lower() for t in sensitive_terms)
+    priority_lvl, priority_expl, is_conf = classify_structured_priority(
+        text, best_cat, urgency, is_sensitive
+    )
+
     draft = ExtractedCitizenDraft(
         workflowType=workflow_type,
         detectedLanguage=lang,
@@ -250,7 +260,12 @@ def _deterministic_intake(
         missingInformation=missing,
         supportingEvidenceHints=hints,
         requiresConfirmation=True,
-        responseMessage=reply_map.get(lang, reply_map["en"]),
+        responseMessage=reply_map.get(lang, reply_map["en"]) if val_status == "VALID" else val_reason,
+        validationStatus=val_status,
+        validationReason=val_reason,
+        structuredPriority=priority_lvl,
+        priorityExplanation=priority_expl,
+        isConfidential=is_conf,
     )
 
     classification = ClassificationOutput(
@@ -308,6 +323,16 @@ def run_intake_with_meta(
     if not district and not parsed.locationText and not follow_ups:
         follow_ups.append("Please share your district and village/locality name.")
 
+    val_status, val_reason = validate_complaint_input(text, parsed.detectedLanguage, normalized_cat)
+    sensitive_terms = (
+        "bribe", "corruption", "fraud", "threat", "harassment", "violence",
+        "minor", "caste", "रिश्वत", "भ्रष्टाचार", "धमकी", "लाच", "फसवणूक",
+    )
+    is_sensitive = any(t in text.lower() for t in sensitive_terms)
+    priority_lvl, priority_expl, is_conf = classify_structured_priority(
+        text, normalized_cat, parsed.urgency, is_sensitive
+    )
+
     draft = ExtractedCitizenDraft(
         workflowType=parsed.workflowType,
         detectedLanguage=parsed.detectedLanguage,
@@ -335,7 +360,12 @@ def run_intake_with_meta(
         missingInformation=base_draft.missingInformation,
         supportingEvidenceHints=base_draft.supportingEvidenceHints,
         requiresConfirmation=True,
-        responseMessage=base_draft.responseMessage,
+        responseMessage=base_draft.responseMessage if val_status == "VALID" else val_reason,
+        validationStatus=val_status,
+        validationReason=val_reason,
+        structuredPriority=priority_lvl,
+        priorityExplanation=priority_expl,
+        isConfidential=is_conf,
     )
     classification = ClassificationOutput(
         category=normalized_cat,
@@ -345,6 +375,135 @@ def run_intake_with_meta(
         explanation=f"LLM structured intake ({meta.provider}/{meta.model}) validated against Category Master.",
     )
     return draft, classification, meta, follow_ups
+
+
+_GREETING_TOKENS = {
+    "hi", "hii", "hello", "hey", "namaste", "namaskar", "ok", "okay", "yes", "no",
+    "नमस्कार", "नमस्ते", "हॅलो", "हो", "नाही", "ठीक",
+}
+
+_TEST_PHRASES = {
+    "test", "testing", "test complaint", "sample", "sample complaint", "dummy",
+    "check", "checking", "abc", "xyz", "123", "1234", "12345",
+    "चाचणी", "टेस्ट", "परीक्षण",
+}
+
+_SPAM_PATTERNS = (
+    re.compile(r"(https?://|www\.)", re.IGNORECASE),
+    re.compile(r"\b(buy now|click here|free money|lottery|win prize|casino|promo|discount)\b", re.IGNORECASE),
+    re.compile(r"(.)\1{5,}"),
+)
+
+_KEYBOARD_MASH_TOKENS = {"asdf", "asdfgh", "qwerty", "zxcv", "zxcvbn", "qazwsx", "hjkl", "lkjhgf", "poiuy"}
+
+
+def validate_complaint_input(text: str, language: str, category: str) -> Tuple[str, str]:
+    """
+    Semantic & structural validation of citizen complaints.
+    Never rejects short genuine civic complaints (e.g. 'Water problem', 'पाणी नाही').
+    """
+    cleaned = " ".join((text or "").strip().split())
+    lower = cleaned.lower()
+    alpha_tokens = re.findall(r"[a-zA-Z\u0900-\u097F]+", lower)
+
+    if any(p.search(cleaned) for p in _SPAM_PATTERNS):
+        return (
+            "INVALID_SPAM",
+            "Input appears to be promotional/repetitive spam rather than a civic grievance. Please describe your public issue clearly.",
+        )
+
+    if lower in _TEST_PHRASES or (
+        len(alpha_tokens) <= 2 and all(t in _TEST_PHRASES for t in alpha_tokens) and bool(alpha_tokens)
+    ):
+        return (
+            "INVALID_TEST",
+            "Input appears to be a test or placeholder entry ('test complaint'). Please enter a genuine public grievance.",
+        )
+
+    # Check gibberish: e.g. 'asdfgh random text', consonant mash, or zero vowels in long ASCII words
+    ascii_words = re.findall(r"[a-zA-Z]+", lower)
+    has_devanagari = bool(_DEVANAGARI_RE.search(cleaned))
+    has_civic_keyword = category != "OTHER" or any(
+        kw in lower
+        for kw in (
+            "water", "paani", "pani", "road", "rasta", "school", "shala", "health", "hospital",
+            "light", "electric", "drain", "garbage", "bridge", "tank", "handpump", "problem",
+            "issue", "broken", "damaged", "supply", "bribe", "corruption",
+            "पाणी", "रस्ता", "शाळा", "दवाखाना", "वीज", "सड़क", "पानी", "अस्पताल", "स्कूल", "समस्या",
+        )
+    )
+
+    if not has_devanagari and ascii_words:
+        mash_hits = sum(1 for w in ascii_words if any(m in w for m in _KEYBOARD_MASH_TOKENS))
+        no_vowel_long = sum(1 for w in ascii_words if len(w) >= 5 and not re.search(r"[aeiouy]", w))
+        if (mash_hits > 0 or no_vowel_long > 0) and not has_civic_keyword:
+            return (
+                "INVALID_GIBBERISH",
+                "Input could not be understood as a meaningful complaint (unrecognized/random characters). Please describe the issue in Marathi, Hindi, or English.",
+            )
+
+    if not alpha_tokens or (lower in _GREETING_TOKENS) or (len(alpha_tokens) == 1 and not has_civic_keyword):
+        return (
+            "INSUFFICIENT_INFORMATION",
+            "Please describe the specific public issue (for example: drinking water, road damage, school, or health facility) and your village/district.",
+        )
+
+    if not has_civic_keyword and len(alpha_tokens) <= 3:
+        return (
+            "NEEDS_HUMAN_REVIEW",
+            "Complaint intent is brief or ambiguous; routed for human clarification/review.",
+        )
+
+    return ("VALID", "Complaint passed multilingual semantic intake validation.")
+
+
+def classify_structured_priority(
+    text: str, category: str, urgency: str, is_sensitive: bool
+) -> Tuple[str, str, bool]:
+    """
+    Structured priority classification (CRITICAL | HIGH | NORMAL | LOW)
+    with explicit context-aware explanation and CONFIDENTIAL flag.
+    """
+    lower = (text or "").lower()
+
+    critical_life_safety = (
+        any(k in lower for k in ("exposed wire", "live wire", "electrocution", "short circuit", "sparking transformer", "हाई वोल्टेज", "खुला तार", "जिवंत तार"))
+        or (any(k in lower for k in ("bridge", "building", "wall", "roof", "पूल", "इमारत", "छत")) and any(k in lower for k in ("collapse", "collapsing", "falling", "unsafe", "danger", "कोसळ", "गिरने", "खतरा")))
+        or any(k in lower for k in ("outbreak", "epidemic", "cholera", "contaminated water", "toxic", "poison", "life threat", "emergency", "महामारी", "विषारी", "धोकादायक"))
+    )
+
+    if critical_life_safety:
+        return (
+            "CRITICAL",
+            "CRITICAL priority assigned: context indicates immediate life-safety, structural collapse, or public health emergency risk.",
+            is_sensitive,
+        )
+
+    high_disruption = (
+        urgency == "HIGH"
+        or category in {"DRINKING_WATER", "HEALTH", "ENERGY"}
+        and any(k in lower for k in ("no water", "shortage", "days", "damaged", "broken", "outage", "blackout", "कमतरता", "टंचाई", "कमी", "बंद", "नाही", "नहीं", "problem"))
+    )
+    if high_disruption or urgency == "HIGH":
+        return (
+            "HIGH",
+            f"HIGH priority assigned: essential public-service disruption ({category}) affecting daily citizen needs.",
+            is_sensitive,
+        )
+
+    low_suggestion = any(k in lower for k in ("suggestion", "suggest", "park", "beautification", "garden", "सुझाव", "सूचना", "उद्यान"))
+    if low_suggestion:
+        return (
+            "LOW",
+            "LOW priority assigned: general civic suggestion or improvement request.",
+            is_sensitive,
+        )
+
+    return (
+        "NORMAL",
+        f"NORMAL priority assigned: standard infrastructure or civic service request ({category}).",
+        is_sensitive,
+    )
 
 
 def run_intake_and_classification(

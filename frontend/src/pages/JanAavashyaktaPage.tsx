@@ -20,7 +20,9 @@ import {
 } from '../api/citizen';
 import { CitizenIntakeDraft, submitCitizenDispute } from '../api/agentic';
 import { apiClient } from '../api/client';
+import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
+import { CitizenDashboardPanel } from './CitizenDashboardPage';
 import {
   AdminLocationEntry,
   BUILTIN_ADMIN_LOCATIONS,
@@ -51,7 +53,7 @@ const DEVELOPMENT_CATEGORIES = [
 ];
 
 export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialSection = 'board' }) => {
-  const [section, setSection] = useState<'board' | 'submit' | 'track'>(initialSection);
+  const [section, setSection] = useState<'board' | 'submit' | 'track' | 'account'>(initialSection);
 
   useEffect(() => {
     setSection(initialSection);
@@ -89,6 +91,8 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdResult, setCreatedResult] = useState<CitizenRequestCreationResponse | null>(null);
+  const [photoEvidence, setPhotoEvidence] = useState<CapturedPhotoPayload | null>(null);
+  const [photoUploadNotice, setPhotoUploadNotice] = useState<string | null>(null);
 
   // Tracking state
   const [trackRefId, setTrackRefId] = useState('');
@@ -209,6 +213,24 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
         consentGiven,
       });
       setCreatedResult(result);
+      setPhotoUploadNotice(null);
+      if (photoEvidence) {
+        try {
+          const fd = new FormData();
+          fd.append('file', photoEvidence.file);
+          if (photoEvidence.latitude != null) fd.append('latitude', String(photoEvidence.latitude));
+          if (photoEvidence.longitude != null) fd.append('longitude', String(photoEvidence.longitude));
+          if (photoEvidence.gpsAccuracyMeters != null) fd.append('gpsAccuracyMeters', String(photoEvidence.gpsAccuracyMeters));
+          fd.append('capturedAt', photoEvidence.capturedAt);
+          await apiClient.post(`/public/citizen/requests/${result.referenceId}/photos`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          setPhotoUploadNotice('Site photo evidence uploaded and saved securely.');
+          setPhotoEvidence(null);
+        } catch {
+          setPhotoUploadNotice('Complaint submitted, but photo upload failed. Please retry upload.');
+        }
+      }
       setTitle('');
       setDescription('');
       setReasonForNeed('');
@@ -314,6 +336,16 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             >
               <Search className="h-3.5 w-3.5" />
               <span>Track My Request</span>
+            </button>
+            <button
+              onClick={() => setSection('account')}
+              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+                section === 'account'
+                  ? 'bg-[#0755B8] text-white border-[#0755B8]'
+                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+              }`}
+            >
+              <span>Citizen OTP Dashboard</span>
             </button>
           </div>
         </div>
@@ -783,6 +815,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </div>
           </div>
 
+          <CameraPhotoCapture value={photoEvidence} onChange={setPhotoEvidence} />
+
+          {photoUploadNotice && (
+            <div className="text-xs text-[#0755B8] font-semibold">{photoUploadNotice}</div>
+          )}
+
           <label className="flex items-start gap-2 text-xs text-[#343A35] bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
             <input
               type="checkbox"
@@ -898,6 +936,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </div>
           )}
         </div>
+      )}
+      {/* SECTION 4: CITIZEN OTP ACCOUNT & DASHBOARD */}
+      {section === 'account' && (
+        <CitizenDashboardPanel onSubmitNew={() => setSection('submit')} />
       )}
     </div>
   );

@@ -27,6 +27,7 @@ import {
   calculateCategoryStats,
   fetchPublicProjectsList,
 } from '../../data/publicProjects';
+import { CitizenAiLabSection } from '../../components/CitizenAiLabSection';
 
 interface GuestDashboardProps {
   onNavigateToMap: () => void;
@@ -578,6 +579,9 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             </div>
           )}
         </section>
+
+        {/* 6B. NIRIKSHAN AI Verification Lab (Public Sandbox Demo) */}
+        <CitizenAiLabSection />
 
         {/* 7. District-Wise Statistics & GIS Map Explorer */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

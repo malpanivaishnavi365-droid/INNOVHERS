@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Globe,
   FolderKanban,
@@ -6,6 +6,7 @@ import {
   FilePlus2,
   Eye,
   ShieldCheck,
+  Smartphone,
 } from 'lucide-react';
 import type { NavigationTab } from '../portalRouting';
 
@@ -20,6 +21,19 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
   onSelectTab,
   selectedProjectCode,
 }) => {
+  const [citizenLoggedIn, setCitizenLoggedIn] = useState<boolean>(
+    () => Boolean(sessionStorage.getItem('nirikshan_citizen_token'))
+  );
+
+  useEffect(() => {
+    const sync = () => setCitizenLoggedIn(Boolean(sessionStorage.getItem('nirikshan_citizen_token')));
+    window.addEventListener('nirikshan_citizen_auth_changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('nirikshan_citizen_auth_changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
   const navItems: { id: NavigationTab; label: string; icon: React.ReactNode }[] = [
     { id: 'dashboard', label: 'Home', icon: <Globe className="h-3.5 w-3.5" /> },
     { id: 'projects', label: 'Public Works', icon: <FolderKanban className="h-3.5 w-3.5" /> },
@@ -110,6 +124,18 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
         <div className="hidden lg:flex items-center space-x-2 shrink-0">
           <button
             type="button"
+            onClick={() => onSelectTab('citizen_account')}
+            className={`px-3 py-2 rounded border text-xs font-semibold flex items-center space-x-1.5 whitespace-nowrap transition ${
+              currentTab === 'citizen_account'
+                ? 'bg-[#17365D] text-white border-[#17365D]'
+                : 'bg-[#F8FAFC] hover:bg-[#EFF5FD] text-[#17365D] border-[#CBD5E1]'
+            }`}
+          >
+            <Smartphone className="h-3.5 w-3.5 text-[#0755B8]" />
+            <span>{citizenLoggedIn ? 'My Citizen Dashboard' : 'Citizen Login (OTP)'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onSelectTab('jan_aavashyakta')}
             className="px-3.5 py-2 rounded bg-[#E99A32] hover:bg-[#D98822] text-white text-xs font-bold shadow-sm transition whitespace-nowrap"
           >
@@ -135,6 +161,18 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
             <span>{item.label}</span>
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => onSelectTab('citizen_account')}
+          className={`flex items-center space-x-1 px-2.5 py-1.5 rounded text-xs font-semibold whitespace-nowrap ${
+            currentTab === 'citizen_account'
+              ? 'bg-[#17365D] text-white'
+              : 'text-[#0755B8] hover:bg-[#E2E8F0]'
+          }`}
+        >
+          <Smartphone className="h-3.5 w-3.5" />
+          <span>{citizenLoggedIn ? 'My Dashboard' : 'OTP Login'}</span>
+        </button>
       </nav>
     </header>
   );

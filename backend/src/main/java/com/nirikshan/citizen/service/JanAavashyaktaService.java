@@ -1,6 +1,7 @@
 package com.nirikshan.citizen.service;
 
 import com.nirikshan.audit.AuditService;
+import com.nirikshan.batch.GrievanceBatchService;
 import com.nirikshan.citizen.dto.CitizenDtos.*;
 import com.nirikshan.citizen.entity.*;
 import com.nirikshan.citizen.repository.*;
@@ -48,6 +49,8 @@ public class JanAavashyaktaService {
     private final FileValidationService fileValidationService;
     private final LocalStorageService localStorageService;
     private final AuditService auditService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private GrievanceBatchService grievanceBatchService;
 
     public JanAavashyaktaService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -112,6 +115,10 @@ public class JanAavashyaktaService {
         auditService.recordEvent("CITIZEN_PUBLIC", "ROLE_GUEST", saved.getDistrict(), saved.getState(),
                 "CREATE_CITIZEN_REQUEST", "CitizenDevelopmentRequest", saved.getReferenceId(),
                 UUID.randomUUID().toString(), "SUCCESS", "SUBMITTED");
+
+        if (grievanceBatchService != null) {
+            grievanceBatchService.enrollComplaint(saved);
+        }
 
         return new CitizenRequestCreationResponse(
                 saved.getReferenceId(),

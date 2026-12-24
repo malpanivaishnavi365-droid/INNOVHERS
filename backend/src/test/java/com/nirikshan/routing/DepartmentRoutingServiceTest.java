@@ -59,38 +59,38 @@ class DepartmentRoutingServiceTest {
 
         InspectorProfile blockInspector = new InspectorProfile();
         blockInspector.setId(UUID.randomUUID());
-        blockInspector.setActorRef("insp-water-pindra");
+        blockInspector.setActorRef("insp-water-gangapur");
         blockInspector.setSpecialization("WATER");
-        blockInspector.setDistrict("Varanasi");
-        blockInspector.setState("Uttar Pradesh");
-        blockInspector.setBlockTehsil("Pindra");
+        blockInspector.setDistrict("Sambhajinagar");
+        blockInspector.setState("Maharashtra");
+        blockInspector.setBlockTehsil("Gangapur");
         blockInspector.setAvailable(true);
         blockInspector.setActiveWorkload(1);
         blockInspector.setMaxWorkload(10);
 
         InspectorProfile otherBlockInspector = new InspectorProfile();
         otherBlockInspector.setId(UUID.randomUUID());
-        otherBlockInspector.setActorRef("insp-water-cholapur");
+        otherBlockInspector.setActorRef("insp-water-paithan");
         otherBlockInspector.setSpecialization("WATER");
-        otherBlockInspector.setDistrict("Varanasi");
-        otherBlockInspector.setState("Uttar Pradesh");
-        otherBlockInspector.setBlockTehsil("Cholapur");
+        otherBlockInspector.setDistrict("Sambhajinagar");
+        otherBlockInspector.setState("Maharashtra");
+        otherBlockInspector.setBlockTehsil("Paithan");
         otherBlockInspector.setAvailable(true);
         otherBlockInspector.setActiveWorkload(0);
         otherBlockInspector.setMaxWorkload(10);
 
         when(departmentRepository.findByCodeIgnoreCase("WATER")).thenReturn(Optional.of(waterDept));
-        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue("WATER", "Varanasi"))
+        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue("WATER", "Sambhajinagar"))
                 .thenReturn(List.of(otherBlockInspector, blockInspector));
 
         CaseAssignment result = routingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
                 "REQUEST", UUID.randomUUID(), "REQ-2026-001", "DRINKING_WATER",
-                "Varanasi", "Uttar Pradesh", "Pindra", "Baragaon", "HIGH",
+                "Sambhajinagar", "Maharashtra", "Gangapur", "Lasur", "HIGH",
                 "ai-router", "AI_SYSTEM"
         ));
 
         assertEquals("ASSIGNED", result.getStatus());
-        assertEquals("insp-water-pindra", result.getInspectorActorRef());
+        assertEquals("insp-water-gangapur", result.getInspectorActorRef());
         assertEquals("AI_SYSTEM", result.getActorProvenance());
         assertEquals(2, blockInspector.getActiveWorkload());
         verify(historyRepository, times(1)).save(any(CaseAssignmentHistory.class));

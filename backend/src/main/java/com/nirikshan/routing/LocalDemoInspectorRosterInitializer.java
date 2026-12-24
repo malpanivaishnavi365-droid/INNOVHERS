@@ -33,9 +33,7 @@ public class LocalDemoInspectorRosterInitializer implements ApplicationRunner {
             new SeedInspector("usr-inspector-health-ahm", "Demo Health Inspector (Ahilyanagar)", "HEALTH", "Maharashtra", "Ahilyanagar", "Rahata"),
             new SeedInspector("usr-inspector-roads-pune", "Demo Roads Inspector (Pune)", "ROADS_CIVIL", "Maharashtra", "Pune", "Maval"),
             new SeedInspector("usr-inspector-edu-pune", "Demo Education Inspector (Pune)", "EDUCATION", "Maharashtra", "Pune", "Haveli"),
-            new SeedInspector("usr-inspector-elec-pune", "Demo Electrical Inspector (Pune)", "ELECTRICAL", "Maharashtra", "Pune", "Haveli"),
-            new SeedInspector("usr-inspector-water-vns", "Demo Water Inspector (Varanasi)", "WATER", "Uttar Pradesh", "Varanasi", "Pindra"),
-            new SeedInspector("usr-inspector-varanasi", "Field Inspector (Varanasi)", "COMMUNITY_BUILDINGS", "Uttar Pradesh", "Varanasi", "Pindra")
+            new SeedInspector("usr-inspector-elec-pune", "Demo Electrical Inspector (Pune)", "ELECTRICAL", "Maharashtra", "Pune", "Haveli")
     );
 
     private final DepartmentRepository departmentRepository;

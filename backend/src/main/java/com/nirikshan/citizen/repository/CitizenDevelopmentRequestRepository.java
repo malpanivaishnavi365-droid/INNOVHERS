@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,9 +17,23 @@ public interface CitizenDevelopmentRequestRepository extends JpaRepository<Citiz
 
     Optional<CitizenDevelopmentRequest> findByReferenceId(String referenceId);
 
+    List<CitizenDevelopmentRequest> findByCitizenAccountIdOrderByCreatedAtDesc(UUID citizenAccountId);
+
+    List<CitizenDevelopmentRequest> findByDuplicateGroupId(UUID duplicateGroupId);
+
+    List<CitizenDevelopmentRequest> findByCategoryIgnoreCaseAndDistrictIgnoreCaseAndStatusNotIn(
+            String category, String district, Collection<String> excludedStatuses);
+
+    List<CitizenDevelopmentRequest> findByResponseDeadlineAtBeforeAndStatusNotIn(
+            OffsetDateTime cutoff, Collection<String> excludedStatuses);
+
+    List<CitizenDevelopmentRequest> findByResponseDeadlineAtBetweenAndStatusNotIn(
+            OffsetDateTime start, OffsetDateTime end, Collection<String> excludedStatuses);
+
     @Query("""
         SELECT r FROM CitizenDevelopmentRequest r
         WHERE r.moderationStatus = 'APPROVED_FOR_PUBLIC'
+          AND r.confidential = false
           AND (CAST(:district AS string) IS NULL OR LOWER(r.district) = LOWER(CAST(:district AS string)))
           AND (CAST(:category AS string) IS NULL OR LOWER(r.category) = LOWER(CAST(:category AS string)))
           AND (CAST(:status AS string) IS NULL OR LOWER(r.status) = LOWER(CAST(:status AS string)))

@@ -38,6 +38,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'map', label: 'GIS Map', icon: <Map className="h-3.5 w-3.5" /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
     { id: 'citizen_queue', label: 'Citizen Queue', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+    { id: 'bulk_verification', label: 'Bulk AI Verify', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
     { id: 'imports', label: 'Data Import', icon: <FilePlus2 className="h-3.5 w-3.5" /> },
   ];
 

@@ -39,6 +39,7 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'analytics', label: 'Budget & AI Risk', icon: <BarChart3 className="h-4 w-4" /> },
         { id: 'map', label: 'GIS Map Explorer', icon: <Map className="h-4 w-4" /> },
         { id: 'citizen_queue', label: 'Grievance Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
         { id: 'imports', label: 'Excel / CSV Import', icon: <FilePlus2 className="h-4 w-4" /> },
         { id: 'observability', label: 'Audit & Observability', icon: <Activity className="h-4 w-4" /> },
       ];
@@ -49,12 +50,14 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'projects', label: 'State Projects', icon: <FolderKanban className="h-4 w-4" /> },
         { id: 'map', label: 'District GIS Map', icon: <Map className="h-4 w-4" /> },
         { id: 'citizen_queue', label: 'Escalations & Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
         { id: 'imports', label: 'Dataset Import', icon: <FilePlus2 className="h-4 w-4" /> },
       ];
     case 'DISTRICT_REVIEWER':
       return [
         { id: 'dashboard', label: 'District Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
         { id: 'citizen_queue', label: 'Verification Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
         { id: 'projects', label: 'District Projects', icon: <FolderKanban className="h-4 w-4" /> },
         { id: 'map', label: 'District GIS Map', icon: <Map className="h-4 w-4" /> },
         { id: 'imports', label: 'Dataset Import', icon: <FilePlus2 className="h-4 w-4" /> },

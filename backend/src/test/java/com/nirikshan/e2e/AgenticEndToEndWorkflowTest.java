@@ -88,9 +88,9 @@ class AgenticEndToEndWorkflowTest {
         waterInspector.setId(UUID.randomUUID());
         waterInspector.setActorRef("usr-inspector-water-vns");
         waterInspector.setSpecialization("WATER");
-        waterInspector.setDistrict("Varanasi");
-        waterInspector.setState("Uttar Pradesh");
-        waterInspector.setBlockTehsil("Pindra");
+        waterInspector.setDistrict("Sambhajinagar");
+        waterInspector.setState("Maharashtra");
+        waterInspector.setBlockTehsil("Gangapur");
         waterInspector.setAvailable(true);
         waterInspector.setActiveWorkload(0);
         waterInspector.setMaxWorkload(10);
@@ -103,7 +103,7 @@ class AgenticEndToEndWorkflowTest {
             return r;
         });
         when(departmentRepository.findByCodeIgnoreCase("WATER")).thenReturn(Optional.of(waterDept));
-        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue("WATER", "Varanasi"))
+        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue("WATER", "Sambhajinagar"))
                 .thenReturn(List.of(waterInspector));
         when(caseAssignmentRepository.save(any())).thenAnswer(inv -> {
             CaseAssignment a = inv.getArgument(0);
@@ -113,9 +113,9 @@ class AgenticEndToEndWorkflowTest {
 
         // 2. Citizen confirms voice intake -> routes to WATER inspector
         var intakeResult = governanceService.confirmVoiceIntakeAndRoute(new AgenticGovernanceService.ConfirmIntakeDto(
-                "trace-e2e-1", true, "Broken handpump in Baragaon", "DRINKING_WATER",
-                "Drinking water handpump broken near school", "Varanasi", "Uttar Pradesh",
-                "Pindra", "Baragaon", "HIGH", "hi", "AUD-E2E-1", "Transcript",
+                "trace-e2e-1", true, "Broken handpump in Lasur", "DRINKING_WATER",
+                "Drinking water handpump broken near school", "Sambhajinagar", "Maharashtra",
+                "Gangapur", "Lasur", "HIGH", "hi", "AUD-E2E-1", "Transcript",
                 0.91, false, false, "ROUTINE_ELIGIBLE", "Routine water complaint", null, null, true
         ));
         assertEquals("WATER", intakeResult.departmentCode());

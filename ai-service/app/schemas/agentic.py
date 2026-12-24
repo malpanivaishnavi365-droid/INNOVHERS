@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 
 class CitizenIntakeRequest(BaseModel):
-    text: str = Field(..., min_length=3, max_length=4000)
+    text: str = Field(..., min_length=1, max_length=4000)
     preferredLanguage: Optional[str] = None
     state: Optional[str] = "Uttar Pradesh"
     district: Optional[str] = None
@@ -50,6 +50,11 @@ class ExtractedCitizenDraft(BaseModel):
     supportingEvidenceHints: List[str] = Field(default_factory=list)
     requiresConfirmation: bool = True
     responseMessage: str
+    validationStatus: str = "VALID"  # VALID | INSUFFICIENT_INFORMATION | INVALID_SPAM | INVALID_TEST | INVALID_GIBBERISH | NEEDS_HUMAN_REVIEW
+    validationReason: Optional[str] = None
+    structuredPriority: str = "NORMAL"  # CRITICAL | HIGH | NORMAL | LOW
+    priorityExplanation: Optional[str] = None
+    isConfidential: bool = False
 
 
 class ClassificationOutput(BaseModel):
@@ -100,6 +105,7 @@ class PolicyEvaluationOutput(BaseModel):
     autoClosePermitted: bool
     autoRejectPermitted: bool
     policyReason: str
+    isConfidential: bool = False
 
 
 class InspectorAssistanceRequest(BaseModel):
@@ -199,6 +205,11 @@ class CitizenIntakeOrchestrationResponse(BaseModel):
     citizenNotification: Optional[str] = None
     llmMetadata: Optional[Dict[str, Any]] = None
     datasetStatus: Optional[Dict[str, Any]] = None
+    validationStatus: str = "VALID"
+    validationReason: Optional[str] = None
+    priorityLevel: str = "NORMAL"
+    priorityExplanation: Optional[str] = None
+    isConfidential: bool = False
 
 
 class AudioTranscriptionRequest(BaseModel):

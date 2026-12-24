@@ -15,8 +15,19 @@ from app.agents.policy_sla_verification import (
     run_verification_assistant,
 )
 from app.agents.rag_duplicate import VECTOR_INDEX, run_rag_and_duplicate_agents
+from app.agents.batch_grievance_processor import (
+    BatchGrievanceRequest,
+    BatchGrievanceResponse,
+    process_grievance_batch,
+)
 from app.data.dataset_loader import DATASET_REGISTRY
 from app.engines.orchestrator import run_assessment
+from app.engines.bulk_verifier import (
+    BulkAssessmentRequest,
+    BulkAssessmentResponse,
+    evaluate_labelled_synthetic_benchmark,
+    run_bulk_verification,
+)
 from app.llm.provider import (
     LLM_CLIENT,
     MAX_AUDIO_BYTES,
@@ -66,6 +77,50 @@ async def assess_project(request: ProjectAssessmentRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Engine assessment failed: {str(e)}",
         )
+
+
+@api_router.post(
+    "/ai/bulk-assess",
+    response_model=BulkAssessmentResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Assessment"],
+)
+async def bulk_assess_projects(request: BulkAssessmentRequest):
+    """Runs all 5 AI verification engines across a batch of uploaded projects."""
+    try:
+        return run_bulk_verification(request)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Bulk engine assessment failed: {str(e)}",
+        )
+
+
+@api_router.post(
+    "/ai/grievances/process-batch",
+    response_model=BatchGrievanceResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Agentic Grievances"],
+)
+async def process_grievance_batch_endpoint(request: BatchGrievanceRequest):
+    """Processes a closed 7-day batch of citizen grievances without applying project-finance engines."""
+    try:
+        return process_grievance_batch(request)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Batch grievance AI processing failed: {str(e)}",
+        )
+
+
+@api_router.post(
+    "/ai/bulk-benchmark",
+    status_code=status.HTTP_200_OK,
+    tags=["Assessment"],
+)
+async def bulk_benchmark(cases: list):
+    """Measures precision, recall, FPR, FNR, and screening coverage on labelled synthetic data."""
+    return evaluate_labelled_synthetic_benchmark(cases)
 
 
 @api_router.post(
@@ -193,11 +248,14 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         SlaPredictionRequest(
             referenceId=trace_id,
             ageHours=0.0,
-            slaDeadlineHours=float(rule.sla_hours if rule else 168),
+            slaDeadlineHours=float(rule.sla_days * 24 if rule else 168),
             departmentPendingCount=len(dup_result.relatedReferences),
             historicalSampleCount=len(hist_matches),
         )
     )
+
+    is_confidential = bool(draft.isConfidential or policy.sensitiveCase)
+    policy.isConfidential = is_confidential
 
     stats = VECTOR_INDEX.stats()
     return CitizenIntakeOrchestrationResponse(
@@ -219,6 +277,11 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         ragCaseExplanation=explanations["ragCaseExplanation"],
         policyExplanation=explanations["policyExplanation"],
         citizenNotification=explanations["citizenNotification"],
+        validationStatus=draft.validationStatus,
+        validationReason=draft.validationReason,
+        priorityLevel=draft.structuredPriority,
+        priorityExplanation=draft.priorityExplanation,
+        isConfidential=is_confidential,
         llmMetadata={
             "intake": {
                 "provider": intake_meta.provider,

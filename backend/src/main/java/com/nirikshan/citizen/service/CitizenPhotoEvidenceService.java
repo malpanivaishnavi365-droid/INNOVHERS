@@ -1,0 +1,136 @@
+package com.nirikshan.citizen.service;
+
+import com.nirikshan.citizen.entity.CitizenComplaintPhoto;
+import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
+import com.nirikshan.citizen.repository.CitizenComplaintPhotoRepository;
+import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+public class CitizenPhotoEvidenceService {
+
+    private static final long MAX_FILE_BYTES = 5 * 1024 * 1024;
+    private static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
+
+    private final CitizenDevelopmentRequestRepository requestRepository;
+    private final CitizenComplaintPhotoRepository photoRepository;
+    private final Path storageRoot;
+
+    public CitizenPhotoEvidenceService(
+            CitizenDevelopmentRequestRepository requestRepository,
+            CitizenComplaintPhotoRepository photoRepository,
+            @Value("${nirikshan.uploads.citizen-evidence-dir:./uploads/citizen-evidence}") String storageDir) {
+        this.requestRepository = requestRepository;
+        this.photoRepository = photoRepository;
+        this.storageRoot = Paths.get(storageDir).toAbsolutePath().normalize();
+    }
+
+    @Transactional
+    public CitizenComplaintPhoto uploadPhoto(
+            String referenceId,
+            MultipartFile file,
+            String uploadedBy,
+            Double latitude,
+            Double longitude,
+            Double gpsAccuracyMeters,
+            String capturedAtIso) throws IOException {
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Image file must not be empty.");
+        }
+        if (file.getSize() > MAX_FILE_BYTES) {
+            throw new IllegalArgumentException("Image exceeds maximum allowed size of 5 MB.");
+        }
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
+        if (!ALLOWED_TYPES.contains(contentType)) {
+            throw new IllegalArgumentException("Unsupported image format. Allowed: JPEG, PNG, WEBP.");
+        }
+
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
+
+        byte[] bytes = file.getBytes();
+        String checksum = sha256(bytes);
+
+        String ext = contentType.contains("png") ? ".png" : (contentType.contains("webp") ? ".webp" : ".jpg");
+        UUID photoId = UUID.randomUUID();
+        Path targetDir = storageRoot.resolve(req.getReferenceId()).normalize();
+        if (!targetDir.startsWith(storageRoot)) {
+            throw new SecurityException("Invalid storage path.");
+        }
+        Files.createDirectories(targetDir);
+        Path targetFile = targetDir.resolve(photoId + ext).normalize();
+        Files.write(targetFile, bytes);
+
+        CitizenComplaintPhoto entity = new CitizenComplaintPhoto();
+        entity.setId(photoId);
+        entity.setRequestId(req.getId());
+        entity.setUploadedBy(uploadedBy != null && !uploadedBy.isBlank() ? uploadedBy : "CITIZEN");
+        entity.setFileName(file.getOriginalFilename() != null ? file.getOriginalFilename() : photoId + ext);
+        entity.setContentType(contentType);
+        entity.setFileSizeBytes(bytes.length);
+        entity.setStoragePath(targetFile.toString());
+        entity.setSha256Checksum(checksum);
+        boolean hasGps = latitude != null && longitude != null;
+        entity.setLatitude(hasGps ? latitude : null);
+        entity.setLongitude(hasGps ? longitude : null);
+        entity.setGpsAccuracyMeters(hasGps ? gpsAccuracyMeters : null);
+        entity.setGpsAvailable(hasGps);
+        if (capturedAtIso != null && !capturedAtIso.isBlank()) {
+            try {
+                entity.setCapturedAt(OffsetDateTime.parse(capturedAtIso));
+            } catch (Exception ignored) {
+                entity.setCapturedAt(OffsetDateTime.now());
+            }
+        } else {
+            entity.setCapturedAt(OffsetDateTime.now());
+        }
+        return photoRepository.save(entity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CitizenComplaintPhoto> listPhotos(String referenceId) {
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
+        return photoRepository.findByRequestIdOrderByCreatedAtDesc(req.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public CitizenComplaintPhoto getPhoto(UUID photoId) {
+        return photoRepository.findById(photoId)
+                .orElseThrow(() -> new IllegalArgumentException("Photo not found: " + photoId));
+    }
+
+    public byte[] loadPhotoBytes(CitizenComplaintPhoto photo) throws IOException {
+        Path p = Paths.get(photo.getStoragePath()).normalize();
+        if (!p.startsWith(storageRoot) || !Files.exists(p)) {
+            throw new IOException("Stored photo file unavailable.");
+        }
+        return Files.readAllBytes(p);
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(data);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 failure", e);
+        }
+    }
+}

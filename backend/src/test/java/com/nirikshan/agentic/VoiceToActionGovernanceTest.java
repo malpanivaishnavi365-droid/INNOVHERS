@@ -98,8 +98,6 @@ class VoiceToActionGovernanceTest {
             return r;
         });
         when(departmentRepository.findByCodeIgnoreCase("WATER")).thenReturn(Optional.of(waterDept));
-        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue("WATER", "Varanasi"))
-                .thenReturn(List.of());
         when(caseAssignmentRepository.save(any())).thenAnswer(inv -> {
             CaseAssignment a = inv.getArgument(0);
             if (a.getId() == null) a.setId(UUID.randomUUID());
@@ -116,7 +114,7 @@ class VoiceToActionGovernanceTest {
         var res = governanceService.confirmVoiceIntakeAndRoute(dto);
         assertEquals("HUMAN_REVIEW_REQUIRED", res.status());
         assertEquals("WATER", res.departmentCode());
-        assertEquals("UNASSIGNED_ESCALATION", res.assignmentStatus());
+        assertEquals("PENDING_DISTRICT_REVIEW", res.assignmentStatus());
         assertTrue(res.humanReviewRequired());
         assertFalse(res.duplicateSubmission());
         verify(executionLogRepository, times(1)).save(any(AgentExecutionLog.class));

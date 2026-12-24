@@ -38,6 +38,9 @@ const AnalyticsPage = lazy(() =>
 const JanAavashyaktaPage = lazy(() =>
   import('./pages/JanAavashyaktaPage').then((m) => ({ default: m.JanAavashyaktaPage }))
 );
+const CitizenDashboardPanel = lazy(() =>
+  import('./pages/CitizenDashboardPage').then((m) => ({ default: m.CitizenDashboardPanel }))
+);
 const CitizenObservationsPage = lazy(() =>
   import('./pages/CitizenObservationsPage').then((m) => ({ default: m.CitizenObservationsPage }))
 );
@@ -49,6 +52,9 @@ const GovernmentLoginPage = lazy(() =>
 );
 const ObservabilityPage = lazy(() =>
   import('./pages/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage }))
+);
+const BulkVerificationPage = lazy(() =>
+  import('./pages/BulkVerificationPage').then((m) => ({ default: m.BulkVerificationPage }))
 );
 const DataImportPage = lazy(() =>
   import('./pages/DataImportPage').then((m) => ({ default: m.DataImportPage }))
@@ -304,6 +310,9 @@ export const App: React.FC = () => {
                 <ReviewerCitizenQueuePage />
               )}
               {currentTab === 'imports' && allowedTabs.includes('imports') && <DataImportPage />}
+              {currentTab === 'bulk_verification' && allowedTabs.includes('bulk_verification') && (
+                <BulkVerificationPage />
+              )}
               {currentTab === 'observability' && allowedTabs.includes('observability') && (
                 <ObservabilityPage />
               )}
@@ -342,6 +351,11 @@ export const App: React.FC = () => {
                 {currentTab === 'jan_aavashyakta' && (
                   <div className="max-w-7xl mx-auto p-4 md:p-6">
                     <JanAavashyaktaPage />
+                  </div>
+                )}
+                {currentTab === 'citizen_account' && (
+                  <div className="max-w-7xl mx-auto p-4 md:p-6">
+                    <CitizenDashboardPanel onSubmitNew={() => handleSelectTab('jan_aavashyakta')} />
                   </div>
                 )}
                 {currentTab === 'observations' && (

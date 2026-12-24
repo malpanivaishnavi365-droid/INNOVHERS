@@ -1,7 +1,7 @@
 import type { AllowedTab } from './hooks/useActiveUser';
 
 export type PortalKind = 'citizen' | 'government';
-export type NavigationTab = AllowedTab | 'detail';
+export type NavigationTab = AllowedTab | 'detail' | 'citizen_account';
 
 export interface ResolvedRoute {
   portal: PortalKind;
@@ -19,6 +19,8 @@ const CITIZEN_PATH_TO_TAB: Record<string, NavigationTab> = {
   '/citizen/track': 'observations',
   '/citizen/observations': 'observations',
   '/citizen/project': 'detail',
+  '/citizen/login': 'citizen_account',
+  '/citizen/dashboard': 'citizen_account',
 };
 
 const CITIZEN_TAB_TO_PATH: Partial<Record<NavigationTab, string>> = {
@@ -28,6 +30,7 @@ const CITIZEN_TAB_TO_PATH: Partial<Record<NavigationTab, string>> = {
   jan_aavashyakta: '/citizen/jan-aavashyakta',
   observations: '/citizen/track',
   detail: '/citizen/project',
+  citizen_account: '/citizen/login',
 };
 
 const GOV_PATH_TO_TAB: Record<string, NavigationTab> = {
@@ -40,6 +43,7 @@ const GOV_PATH_TO_TAB: Record<string, NavigationTab> = {
   '/government/analytics': 'analytics',
   '/government/citizen-queue': 'citizen_queue',
   '/government/imports': 'imports',
+  '/government/bulk-verification': 'bulk_verification',
   '/government/observability': 'observability',
   '/government/project': 'detail',
 };
@@ -52,6 +56,7 @@ const GOV_TAB_TO_PATH: Partial<Record<NavigationTab, string>> = {
   analytics: '/government/analytics',
   citizen_queue: '/government/citizen-queue',
   imports: '/government/imports',
+  bulk_verification: '/government/bulk-verification',
   observability: '/government/observability',
   detail: '/government/project',
 };
@@ -63,6 +68,7 @@ const CITIZEN_ALLOWED_TABS: NavigationTab[] = [
   'jan_aavashyakta',
   'observations',
   'detail',
+  'citizen_account',
 ];
 
 export function resolvePortalFromLocation(pathname: string, search: string): ResolvedRoute {

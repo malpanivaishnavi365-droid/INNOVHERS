@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
@@ -447,10 +448,27 @@ public class DataImportService {
         p.setSanctionedAmount(parseDecimalOrZero(row.get("sanctionedAmount")));
         p.setCumulativeExpenditure(parseDecimalOrZero(row.get("cumulativeExpenditure")));
         p.setReportedPhysicalProgressPct(parseDecimalOrZero(row.get("reportedPhysicalProgressPct")));
+        LocalDate recDate = parseLocalDateOrNull(row.get("recommendedDate"));
+        if (recDate == null) recDate = parseLocalDateOrNull(row.get("startDate"));
+        p.setRecommendedDate(recDate != null ? recDate : LocalDate.now());
+        LocalDate expectedDate = parseLocalDateOrNull(row.get("expectedCompletionDate"));
+        if (expectedDate == null) expectedDate = parseLocalDateOrNull(row.get("stipulatedCompletionDate"));
+        if (expectedDate != null) p.setStipulatedCompletionDate(expectedDate);
+        LocalDate actualDate = parseLocalDateOrNull(row.get("actualCompletionDate"));
+        if (actualDate != null) p.setActualCompletionDate(actualDate);
         p.setStatus("SANCTIONED");
         p.setLocationGeom(GEOMETRY_FACTORY.createPoint(new Coordinate(lon, lat)));
         p.setLocationPrecision("IMPORTED_COORDINATES");
         return p;
+    }
+
+    private LocalDate parseLocalDateOrNull(String val) {
+        if (val == null || val.isBlank()) return null;
+        try {
+            return LocalDate.parse(val.trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private BigDecimal parseDecimalOrZero(String val) {

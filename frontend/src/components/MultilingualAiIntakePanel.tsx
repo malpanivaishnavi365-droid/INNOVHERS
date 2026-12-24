@@ -539,6 +539,34 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             </button>
           </div>
           <p className="text-[11px] text-[#315B48]">{result.draft.responseMessage}</p>
+          {result.validationStatus && result.validationStatus !== 'VALID' && (
+            <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-lg p-2.5 text-[11px] text-[#991B1B] space-y-1">
+              <div className="font-bold">
+                AI Intake Validation: {result.validationStatus.replace(/_/g, ' ')}
+              </div>
+              <div>{result.validationReason}</div>
+            </div>
+          )}
+          {(result.priorityLevel || result.isConfidential) && (
+            <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2 text-[11px] flex flex-wrap items-center gap-2">
+              {result.priorityLevel && (
+                <span>
+                  <strong>Priority:</strong>{' '}
+                  <span className="px-1.5 py-0.5 rounded font-bold border bg-white border-[#CBD5E1]">
+                    {result.priorityLevel}
+                  </span>
+                </span>
+              )}
+              {result.isConfidential && (
+                <span className="px-2 py-0.5 rounded font-bold bg-[#991B1B] text-white text-[10px]">
+                  CONFIDENTIAL • RESTRICTED ACCESS
+                </span>
+              )}
+              {result.priorityExplanation && (
+                <span className="text-[#475569]">{result.priorityExplanation}</span>
+              )}
+            </div>
+          )}
           {result.followUpQuestions && result.followUpQuestions.length > 0 && (
             <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 text-[11px] space-y-1">
               <div className="font-semibold text-[#264839]">Follow-up Details Helpful for Officers:</div>
@@ -819,7 +847,11 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="button"
-              disabled={submittingRoute || !editableDistrict.trim()}
+              disabled={
+                submittingRoute ||
+                !editableDistrict.trim() ||
+                (result.validationStatus !== undefined && result.validationStatus.startsWith('INVALID_'))
+              }
               onClick={async () => {
                 if (!result) return;
                 setSubmittingRoute(true);

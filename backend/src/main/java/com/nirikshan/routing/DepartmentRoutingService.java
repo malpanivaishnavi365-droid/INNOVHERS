@@ -24,6 +24,7 @@ public class DepartmentRoutingService {
     private static final Logger log = LoggerFactory.getLogger(DepartmentRoutingService.class);
 
     public static final String STATUS_ASSIGNED = "ASSIGNED";
+    public static final String STATUS_PENDING_DISTRICT_REVIEW = "PENDING_DISTRICT_REVIEW";
     public static final String STATUS_UNASSIGNED_ESCALATION = "UNASSIGNED_ESCALATION";
     public static final String STATUS_SUBMITTED = "SUBMITTED";
 
@@ -109,15 +110,6 @@ public class DepartmentRoutingService {
                 ? req.assignedByActor().trim()
                 : "system-router";
 
-        List<InspectorProfile> candidates = district.isBlank()
-                ? List.of()
-                : inspectorProfileRepository
-                        .findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(deptCode, district)
-                        .stream()
-                        .filter(p -> state.isBlank() || state.equalsIgnoreCase(p.getState()))
-                        .filter(p -> p.getActiveWorkload() < p.getMaxWorkload())
-                        .toList();
-
         CaseAssignment assignment = new CaseAssignment();
         assignment.setTargetType(req.targetType());
         assignment.setTargetId(req.targetId());
@@ -131,6 +123,52 @@ public class DepartmentRoutingService {
         assignment.setPriority(priority);
         assignment.setAssignedByActor(actor);
         assignment.setActorProvenance(provenance);
+
+        boolean isReviewerFirstDistrict = "REQUEST".equalsIgnoreCase(req.targetType())
+                && ("varanasi".equalsIgnoreCase(district) || "gorakhpur".equalsIgnoreCase(district));
+
+        if (isReviewerFirstDistrict) {
+            assignment.setStatus(STATUS_PENDING_DISTRICT_REVIEW);
+            assignment.setRoutingReason(String.format(
+                    "District reviewer-first policy for %s: complaint routed to District Reviewer first to validate department (%s) and assign an authorized inspector.",
+                    district, deptCode));
+            CaseAssignment saved = caseAssignmentRepository.save(assignment);
+            recordHistory(saved, null, STATUS_PENDING_DISTRICT_REVIEW, null, null, saved.getRoutingReason(), actor);
+
+            notificationService.sendNotification(
+                    "ROLE_DISTRICT_REVIEWER",
+                    district,
+                    state.isBlank() ? "Uttar Pradesh" : state,
+                    "New Complaint for District Review (" + deptCode + ")",
+                    "Grievance " + req.workCodeOrRef() + " in " + district + " requires District Reviewer validation and department/inspector assignment.",
+                    "DISTRICT_REVIEW_REQUIRED",
+                    priority,
+                    "notif-reviewer-first-" + saved.getId()
+            );
+
+            auditService.recordEvent(
+                    actor,
+                    provenance,
+                    district,
+                    state,
+                    "ROUTE_CASE_DISTRICT_REVIEWER_FIRST",
+                    req.targetType(),
+                    req.targetId().toString(),
+                    "route-" + saved.getId(),
+                    "SUCCESS",
+                    saved.getRoutingReason()
+            );
+            return saved;
+        }
+
+        List<InspectorProfile> candidates = district.isBlank()
+                ? List.of()
+                : inspectorProfileRepository
+                        .findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(deptCode, district)
+                        .stream()
+                        .filter(p -> state.isBlank() || state.equalsIgnoreCase(p.getState()))
+                        .filter(p -> p.getActiveWorkload() < p.getMaxWorkload())
+                        .toList();
 
         if (candidates.isEmpty()) {
             assignment.setStatus(STATUS_UNASSIGNED_ESCALATION);

@@ -145,7 +145,10 @@ export const fetchPublicProjectsApi = async (params?: {
 };
 
 export const submitCitizenRequest = async (payload: CreateCitizenRequestPayload): Promise<CitizenRequestCreationResponse> => {
-  const res = await apiClient.post<CitizenRequestCreationResponse>('/public/requests', payload);
+  const citizenToken = sessionStorage.getItem('nirikshan_citizen_token');
+  const res = await apiClient.post<CitizenRequestCreationResponse>('/public/requests', payload, {
+    headers: citizenToken ? { 'X-Citizen-Token': citizenToken } : undefined,
+  });
   return res.data;
 };
 

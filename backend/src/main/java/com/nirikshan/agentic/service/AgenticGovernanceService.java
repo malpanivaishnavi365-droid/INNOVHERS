@@ -3,6 +3,7 @@ package com.nirikshan.agentic.service;
 import com.nirikshan.agentic.entity.*;
 import com.nirikshan.agentic.repository.*;
 import com.nirikshan.audit.AuditService;
+import com.nirikshan.batch.GrievanceBatchService;
 import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
 import com.nirikshan.citizen.entity.CitizenObservation;
 import com.nirikshan.citizen.entity.RequestStatusHistory;
@@ -132,6 +133,8 @@ public class AgenticGovernanceService {
     private final RequestStatusHistoryRepository historyRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private GrievanceBatchService grievanceBatchService;
     private final DepartmentRoutingService departmentRoutingService;
 
     public AgenticGovernanceService(
@@ -524,6 +527,10 @@ public class AgenticGovernanceService {
         req.setModerationStatus(humanReview ? "MANDATORY_HUMAN_REVIEW" : "PENDING_MODERATION");
         req.setEligibilityStatus("NOT_ASSESSED");
         CitizenDevelopmentRequest savedReq = requestRepository.save(req);
+
+        if (grievanceBatchService != null) {
+            grievanceBatchService.enrollComplaint(savedReq);
+        }
 
         PolicyEvaluationRecord pol = new PolicyEvaluationRecord();
         pol.setTargetEntityType("REQUEST");
