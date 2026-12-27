@@ -11,8 +11,11 @@ import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.citizen.repository.CitizenObservationRepository;
 import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
+import com.nirikshan.repository.ProjectRepository;
 import com.nirikshan.routing.CaseAssignment;
 import com.nirikshan.routing.DepartmentRoutingService;
+import com.nirikshan.routing.GrievanceCategoryRegistry;
+import com.nirikshan.routing.GrievanceCategoryRegistryRepository;
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -31,7 +36,9 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -53,7 +60,8 @@ public class AgenticGovernanceService {
     public record DisputeCreateDto(
             @NotBlank String targetType, // REQUEST | OBSERVATION
             @NotBlank String targetReferenceId,
-            @NotBlank @Size(min = 10, max = 2000) String disputeReason
+            @NotBlank @Size(min = 10, max = 2000) String disputeReason,
+            @NotBlank @Size(min = 16, max = 128) String trackingToken
     ) {}
 
     public record PolicyCheckInput(
@@ -110,7 +118,9 @@ public class AgenticGovernanceService {
             String policyReason,
             String citizenName,
             String citizenContact,
-            boolean consentGiven
+            boolean consentGiven,
+            String categoryId,
+            String subcategory
     ) {}
 
     public record ConfirmIntakeResult(
@@ -136,6 +146,9 @@ public class AgenticGovernanceService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private GrievanceBatchService grievanceBatchService;
     private final DepartmentRoutingService departmentRoutingService;
+    private final GrievanceCategoryRegistryRepository categoryRegistryRepository;
+    @Autowired(required = false)
+    private ProjectRepository projectRepository;
 
     public AgenticGovernanceService(
             AgentExecutionLogRepository executionLogRepository,
@@ -149,7 +162,23 @@ public class AgenticGovernanceService {
             AuditService auditService) {
         this(executionLogRepository, policyRepository, slaRepository, disputeRepository,
                 requestRepository, observationRepository, historyRepository,
-                notificationService, auditService, null);
+                notificationService, auditService, null, null);
+    }
+
+    public AgenticGovernanceService(
+            AgentExecutionLogRepository executionLogRepository,
+            PolicyEvaluationRecordRepository policyRepository,
+            SlaPredictionRecordRepository slaRepository,
+            CitizenDisputeRecordRepository disputeRepository,
+            CitizenDevelopmentRequestRepository requestRepository,
+            CitizenObservationRepository observationRepository,
+            RequestStatusHistoryRepository historyRepository,
+            NotificationService notificationService,
+            AuditService auditService,
+            @Autowired(required = false) DepartmentRoutingService departmentRoutingService) {
+        this(executionLogRepository, policyRepository, slaRepository, disputeRepository,
+                requestRepository, observationRepository, historyRepository,
+                notificationService, auditService, departmentRoutingService, null);
     }
 
     @Autowired
@@ -163,7 +192,8 @@ public class AgenticGovernanceService {
             RequestStatusHistoryRepository historyRepository,
             NotificationService notificationService,
             AuditService auditService,
-            @Autowired(required = false) DepartmentRoutingService departmentRoutingService) {
+            DepartmentRoutingService departmentRoutingService,
+            GrievanceCategoryRegistryRepository categoryRegistryRepository) {
         this.executionLogRepository = executionLogRepository;
         this.policyRepository = policyRepository;
         this.slaRepository = slaRepository;
@@ -174,6 +204,7 @@ public class AgenticGovernanceService {
         this.notificationService = notificationService;
         this.auditService = auditService;
         this.departmentRoutingService = departmentRoutingService;
+        this.categoryRegistryRepository = categoryRegistryRepository;
     }
 
     @Transactional
@@ -185,7 +216,18 @@ public class AgenticGovernanceService {
 
         if ("REQUEST".equals(targetType)) {
             CitizenDevelopmentRequest req = requestRepository.findByReferenceId(refId)
-                    .orElseThrow(() -> new IllegalArgumentException("Request reference not found: " + refId));
+                    .orElseThrow(() -> new IllegalArgumentException("Request reference or tracking token is invalid."));
+            if (!MessageDigest.isEqual(
+                    sha256(dto.trackingToken().trim()).getBytes(StandardCharsets.US_ASCII),
+                    req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII))) {
+                throw new AccessDeniedException("Request reference or tracking token is invalid.");
+            }
+            if (!Set.of("CLOSED", "NOT_ELIGIBLE").contains(req.getStatus())) {
+                throw new IllegalStateException("This request is not currently eligible for reopening.");
+            }
+            if (disputeRepository.existsByTargetTypeAndTargetReferenceIdAndStatus(targetType, refId, "OPEN_REOPENED")) {
+                throw new IllegalStateException("An open dispute already exists for this request.");
+            }
             String prev = req.getStatus();
             req.setStatus("UNDER_VERIFICATION");
             requestRepository.save(req);
@@ -201,10 +243,27 @@ public class AgenticGovernanceService {
             h.setReason("Reopened via Citizen Dispute: " + sanitizeText(dto.disputeReason()));
             historyRepository.save(h);
         } else if ("OBSERVATION".equals(targetType)) {
-            CitizenObservation obs = observationRepository.findByReferenceId(refId)
-                    .orElseThrow(() -> new IllegalArgumentException("Observation reference not found: " + refId));
-            obs.setStatus("ROUTED_TO_REVIEWER");
-            observationRepository.save(obs);
+            CitizenObservation observation = observationRepository.findByReferenceId(refId)
+                    .orElseThrow(() -> new IllegalArgumentException("Observation reference or tracking token is invalid."));
+            String storedHash = observation.getTrackingTokenHash();
+            if (storedHash == null || !MessageDigest.isEqual(
+                    sha256(dto.trackingToken().trim()).getBytes(StandardCharsets.US_ASCII),
+                    storedHash.getBytes(StandardCharsets.US_ASCII))) {
+                throw new AccessDeniedException("Observation reference or tracking token is invalid.");
+            }
+            if (!Set.of("CLOSED", "RESOLVED").contains(observation.getStatus().toUpperCase(Locale.ROOT))) {
+                throw new IllegalStateException("This observation is not currently eligible for reopening.");
+            }
+            if (projectRepository == null) {
+                throw new IllegalStateException("Observation dispute jurisdiction lookup is unavailable.");
+            }
+            com.nirikshan.entity.Project project = projectRepository.findById(observation.getProjectId())
+                    .orElseThrow(() -> new IllegalStateException("Observation project could not be resolved."));
+            observation.setStatus("ROUTED_TO_REVIEWER");
+            observation.setModerationStatus("PENDING_MODERATION");
+            observationRepository.save(observation);
+            district = project.getDistrict();
+            state = project.getState();
         } else {
             throw new IllegalArgumentException("Unsupported dispute targetType: " + targetType);
         }
@@ -487,29 +546,57 @@ public class AgenticGovernanceService {
                     existingRef,
                     "EXISTING",
                     "ALREADY_SUBMITTED",
-                    DepartmentRoutingService.resolveDepartmentCode(dto.category()),
+                    "UNRESOLVED",
                     "DUPLICATE_PREVENTED",
-                    dto.humanReviewRequired() || dto.sensitiveCase(),
+                    true,
                     true,
                     "Grievance already submitted and routed for trace " + dto.traceId()
             );
         }
 
         String refId = "GRV-" + Year.now().getValue() + "-" + randomCode(6);
-        String rawToken = "TRK-" + randomCode(8);
+        String rawToken = "TRK-" + randomCode(16);
         String state = (dto.state() != null && !dto.state().isBlank()) ? dto.state().trim() : "Uttar Pradesh";
         String district = dto.district().trim();
         String village = (dto.village() != null && !dto.village().isBlank())
                 ? dto.village().trim()
                 : (dto.block() != null && !dto.block().isBlank() ? dto.block().trim() : district);
-        boolean humanReview = dto.humanReviewRequired() || dto.sensitiveCase()
-                || "MANDATORY_HUMAN_REVIEW".equalsIgnoreCase(dto.policyOutcome());
+        GrievanceCategoryRegistry categoryRule = null;
+        if (categoryRegistryRepository != null && dto.categoryId() != null && !dto.categoryId().isBlank()
+                && dto.subcategory() != null && !dto.subcategory().isBlank()) {
+            categoryRule = categoryRegistryRepository.findByCategoryIdAndActiveTrue(dto.categoryId().trim().toUpperCase())
+                    .filter(rule -> rule.getCategoryName().equalsIgnoreCase(dto.category().trim()))
+                    .filter(rule -> rule.getSubcategory().equalsIgnoreCase(dto.subcategory().trim()))
+                    .filter(rule -> Boolean.TRUE.equals(rule.getDepartment().getActive()))
+                    .orElse(null);
+        }
+        boolean categoryResolved = categoryRule != null;
+        boolean sensitiveText = containsSensitiveSignal(dto.description());
+        boolean registrySensitive = categoryResolved && (categoryRule.isSensitive() || categoryRule.isIdentityHiding());
+        String legacyDepartmentCode = !categoryResolved
+                ? DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(dto.category()).orElse(null)
+                : null;
+        boolean sensitive = !categoryResolved || registrySensitive || sensitiveText;
+        // The public endpoint cannot authenticate the AI confidence or client policy fields.
+        // Keep every submission in the human queue until classification is performed server-side.
+        boolean humanReview = true;
+        String validatedCategory = categoryResolved ? categoryRule.getCategoryName() : dto.category().trim().toUpperCase();
+        String resolvedDepartmentCode = categoryResolved ? categoryRule.getDepartment().getCode()
+                : legacyDepartmentCode;
+        if (sensitiveText && !registrySensitive) {
+            resolvedDepartmentCode = null;
+        }
+        String validatedPriority = categoryResolved ? categoryRule.getDefaultPriority()
+                : (dto.urgency() != null ? dto.urgency() : "MEDIUM");
+        OffsetDateTime submittedAt = OffsetDateTime.now();
 
         CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
         req.setReferenceId(refId);
-        req.setTrackingTokenHash(Integer.toHexString(rawToken.hashCode()));
+        req.setTrackingTokenHash(sha256(rawToken));
         req.setTitle(dto.title().trim());
-        req.setCategory(dto.category().trim().toUpperCase());
+        req.setCategory(validatedCategory);
+        req.setCategoryId(categoryResolved ? categoryRule.getCategoryId() : null);
+        req.setSubcategory(categoryResolved ? categoryRule.getSubcategory() : null);
         req.setState(state);
         req.setDistrict(district);
         req.setBlockTaluka(dto.block());
@@ -523,12 +610,19 @@ public class AgenticGovernanceService {
         req.setCitizenNamePrivate(dto.citizenName());
         req.setCitizenContactPrivate(dto.citizenContact());
         req.setConsentGiven(dto.consentGiven());
+        req.setConfidential(sensitive);
+        req.setAssignedDepartmentCode(resolvedDepartmentCode);
+        req.setPriorityLevel(validatedPriority);
+        req.setCreatedAt(submittedAt);
+        int slaDays = categoryResolved ? categoryRule.getSlaDays() : 7;
+        req.setResponseDeadlineAt(submittedAt.plusDays(slaDays));
+        req.setResolutionTargetAt(submittedAt.plusDays(slaDays));
         req.setStatus(humanReview ? "HUMAN_REVIEW_REQUIRED" : "SUBMITTED");
         req.setModerationStatus(humanReview ? "MANDATORY_HUMAN_REVIEW" : "PENDING_MODERATION");
         req.setEligibilityStatus("NOT_ASSESSED");
         CitizenDevelopmentRequest savedReq = requestRepository.save(req);
 
-        if (grievanceBatchService != null) {
+        if (legacyDepartmentCode != null && !sensitiveText && grievanceBatchService != null) {
             grievanceBatchService.enrollComplaint(savedReq);
         }
 
@@ -536,21 +630,27 @@ public class AgenticGovernanceService {
         pol.setTargetEntityType("REQUEST");
         pol.setTargetEntityId(savedReq.getId());
         pol.setCategory(savedReq.getCategory());
-        pol.setOutcome(dto.policyOutcome() != null ? dto.policyOutcome() : (humanReview ? "MANDATORY_HUMAN_REVIEW" : "ROUTINE_ELIGIBLE"));
-        pol.setConfidence(BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, dto.confidence()))));
-        pol.setConfidenceBand(dto.confidence() >= 0.85 ? "HIGH" : dto.confidence() >= 0.60 ? "MEDIUM" : "LOW");
+        pol.setOutcome("MANDATORY_HUMAN_REVIEW");
+        BigDecimal reportedConfidence = BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, dto.confidence())))
+                .setScale(3, java.math.RoundingMode.HALF_UP);
+        pol.setConfidence(reportedConfidence);
+        pol.setConfidenceBand(reportedConfidence.compareTo(new BigDecimal("0.85")) >= 0
+                ? "HIGH" : (reportedConfidence.compareTo(new BigDecimal("0.60")) >= 0 ? "MEDIUM" : "LOW"));
         pol.setEvidenceCompleteness(BigDecimal.valueOf(0.7));
-        pol.setSensitiveCase(dto.sensitiveCase());
-        pol.setIdentityProtected(true);
+        pol.setSensitiveCase(sensitive);
+        pol.setIdentityProtected(sensitive);
         pol.setHumanReviewRequired(humanReview);
-        pol.setPolicyReason(dto.policyReason() != null && !dto.policyReason().isBlank()
-                ? dto.policyReason()
-                : "Citizen-confirmed multilingual intake evaluated by deterministic safety policy.");
+        pol.setPolicyReason(categoryResolved
+                ? (sensitive ? "Registry policy requires identity-protected human review; client policy fields were ignored."
+                : "Category and department validated against the active registry; public intake remains queued for authorized human review.")
+                : (legacyDepartmentCode != null
+                ? "Known legacy category routed through its existing legacy department workflow; client policy fields were ignored and human review is required."
+                : "Category ID, name, subcategory, or department did not resolve to one active registry row; no department fallback was used and human review is required."));
         policyRepository.save(pol);
 
-        String deptCode = DepartmentRoutingService.resolveDepartmentCode(savedReq.getCategory());
-        String assignmentStatus = "ROUTING_PENDING";
-        if (departmentRoutingService != null) {
+        String deptCode = resolvedDepartmentCode != null ? resolvedDepartmentCode : "UNRESOLVED";
+        String assignmentStatus = "PENDING_HUMAN_REVIEW";
+        if (resolvedDepartmentCode != null && departmentRoutingService != null) {
             CaseAssignment assignment = departmentRoutingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
                     "REQUEST",
                     savedReq.getId(),
@@ -560,10 +660,10 @@ public class AgenticGovernanceService {
                     state,
                     dto.block(),
                     dto.village(),
-                    dto.urgency() != null ? dto.urgency() : "MEDIUM",
+                    validatedPriority,
                     "ai-voice-orchestrator",
                     "AI_SYSTEM"
-            ));
+            ), deptCode);
             assignmentStatus = assignment.getStatus();
             if (assignment.getDepartment() != null) {
                 deptCode = assignment.getDepartment().getCode();
@@ -576,7 +676,7 @@ public class AgenticGovernanceService {
         execLog.setActorType("AI_SYSTEM");
         execLog.setActorId("ai-voice-orchestrator");
         execLog.setModelProvider("nirikshan-agentic");
-        execLog.setConfidence(BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, dto.confidence()))));
+        execLog.setConfidence(reportedConfidence);
         execLog.setDurationMs(1L);
         execLog.setTargetEntityType("REQUEST");
         execLog.setTargetEntityId(refId);
@@ -596,7 +696,8 @@ public class AgenticGovernanceService {
                 refId,
                 dto.traceId(),
                 "SUCCESS",
-                "dept=" + deptCode + ", assignment=" + assignmentStatus + ", humanReview=" + humanReview
+                "categoryId=" + (categoryResolved ? categoryRule.getCategoryId() : "UNRESOLVED")
+                        + ", dept=" + deptCode + ", assignment=" + assignmentStatus + ", humanReview=" + humanReview
         );
 
         notificationService.sendNotification(
@@ -631,4 +732,27 @@ public class AgenticGovernanceService {
         }
         return sb.toString();
     }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static boolean containsSensitiveSignal(String value) {
+        String text = value == null ? "" : value.toLowerCase(Locale.ROOT);
+        return List.of(
+                "bribe", "corruption", "fraud", "threat", "harassment", "sexual", "violence",
+                "child abuse", "minor", "rape", "assault", "blackmail", "self-harm", "suicide",
+                "caste discrimination", "live wire", "electrocution", "confidential medical",
+                "\u0930\u093f\u0936\u094d\u0935\u0924", "\u092d\u094d\u0930\u0937\u094d\u091f\u093e\u091a\u093e\u0930",
+                "\u0927\u092e\u0915\u0940", "\u091b\u0947\u0921\u093c\u091b\u093e\u0921", "\u0939\u093f\u0902\u0938\u093e",
+                "\u092c\u093e\u0932 \u0938\u0941\u0930\u0915\u094d\u0937\u093e", "\u0916\u0941\u0932\u093e \u0924\u093e\u0930",
+                "\u0932\u093e\u091a", "\u091b\u0933", "\u0909\u0918\u0921\u0940 \u0924\u093e\u0930"
+        ).stream().anyMatch(text::contains);
+    }
+
 }

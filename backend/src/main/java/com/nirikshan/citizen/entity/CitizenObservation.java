@@ -27,6 +27,9 @@ public class CitizenObservation {
     @Column(name = "citizen_contact_private", length = 150)
     private String citizenContactPrivate;
 
+    @Column(name = "tracking_token_hash", length = 64)
+    private String trackingTokenHash;
+
     @Column(name = "status", length = 64, nullable = false)
     private String status = "SUBMITTED";
 
@@ -73,6 +76,8 @@ public class CitizenObservation {
     public void setDescription(String description) { this.description = description; }
     public String getCitizenContactPrivate() { return citizenContactPrivate; }
     public void setCitizenContactPrivate(String citizenContactPrivate) { this.citizenContactPrivate = citizenContactPrivate; }
+    public String getTrackingTokenHash() { return trackingTokenHash; }
+    public void setTrackingTokenHash(String trackingTokenHash) { this.trackingTokenHash = trackingTokenHash; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getModerationStatus() { return moderationStatus; }

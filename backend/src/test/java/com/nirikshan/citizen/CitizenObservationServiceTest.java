@@ -20,6 +20,9 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,6 +66,16 @@ class CitizenObservationServiceTest {
         );
 
         assertTrue(resp.referenceId().startsWith("OBS-"));
+        assertNotEquals(resp.referenceId(), resp.trackingToken());
+        assertEquals(24, resp.trackingToken().length());
+        verify(observationRepository).save(argThat(obs -> {
+            try {
+                return obs.getTrackingTokenHash().equals(HexFormat.of().formatHex(
+                        MessageDigest.getInstance("SHA-256").digest(resp.trackingToken().getBytes(StandardCharsets.UTF_8))));
+            } catch (java.security.NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
         assertEquals("ROUTED_TO_REVIEWER", resp.status());
         assertEquals("PENDING_MODERATION", resp.moderationStatus());
         verify(auditService).recordEvent(any(), any(), any(), any(), eq("SUBMIT_GROUND_OBSERVATION"), any(), any(), any(), any(), any());

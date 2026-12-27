@@ -25,6 +25,12 @@ public class CitizenDevelopmentRequest {
     @Column(name = "category", length = 64, nullable = false)
     private String category;
 
+    @Column(name = "category_id", length = 4)
+    private String categoryId;
+
+    @Column(name = "subcategory", length = 255)
+    private String subcategory;
+
     @Column(name = "state", length = 100, nullable = false)
     private String state;
 
@@ -191,6 +197,10 @@ public class CitizenDevelopmentRequest {
     public void setTitle(String title) { this.title = title; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
+    public String getCategoryId() { return categoryId; }
+    public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
+    public String getSubcategory() { return subcategory; }
+    public void setSubcategory(String subcategory) { this.subcategory = subcategory; }
     public String getState() { return state; }
     public void setState(String state) { this.state = state; }
     public String getDistrict() { return district; }

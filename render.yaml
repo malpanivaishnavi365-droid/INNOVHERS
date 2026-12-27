@@ -19,6 +19,8 @@ services:
         value: "0.0.0.0"
       - key: LOG_LEVEL
         value: "info"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
 
   - type: web
     name: nirikshan-backend
@@ -51,14 +53,15 @@ services:
           name: nirikshan-db
           property: password
       - key: AI_SERVICE_BASE_URL
-        fromService:
-          type: web
-          name: nirikshan-ai
-          property: hostport
+        value: "http://nirikshan-ai:8000"
       - key: SPRING_PROFILES_ACTIVE
-        value: "local-demo"
+        value: "prod"
       - key: NIRIKSHAN_SECURITY_MOCK_JWT_ENABLED
-        value: "true"
+        value: "false"
+      - key: NIRIKSHAN_JWT_ISSUER_URI
+        sync: false
+      - key: NIRIKSHAN_JWT_JWK_SET_URI
+        sync: false
 
   - type: web
     name: nirikshan-frontend
@@ -72,7 +75,7 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         value: "https://nirikshan-backend-msx1.onrender.com/api/v1"
-      - key: VITE_AI_BASE_URL
+      - key: VITE_AI_SERVICE_URL
         value: "https://nirikshan-ai-3fag.onrender.com/api/v1"
       - key: VITE_ENABLE_ROLE_SIMULATOR
-        value: "true"
+        value: "false"

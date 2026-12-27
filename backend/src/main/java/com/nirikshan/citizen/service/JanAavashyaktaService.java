@@ -1,6 +1,8 @@
 package com.nirikshan.citizen.service;
 
 import com.nirikshan.audit.AuditService;
+import com.nirikshan.agentic.entity.PolicyEvaluationRecord;
+import com.nirikshan.agentic.repository.PolicyEvaluationRecordRepository;
 import com.nirikshan.batch.GrievanceBatchService;
 import com.nirikshan.citizen.dto.CitizenDtos.*;
 import com.nirikshan.citizen.entity.*;
@@ -49,6 +51,8 @@ public class JanAavashyaktaService {
     private final FileValidationService fileValidationService;
     private final LocalStorageService localStorageService;
     private final AuditService auditService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyEvaluationRecordRepository policyEvaluationRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private GrievanceBatchService grievanceBatchService;
 
@@ -326,6 +330,10 @@ public class JanAavashyaktaService {
     }
 
     private PublicRequestDto toPublicDto(CitizenDevelopmentRequest r, boolean includeAllAttachments) {
+        PolicyEvaluationRecord policy = includeAllAttachments && policyEvaluationRepository != null
+                ? policyEvaluationRepository.findFirstByTargetEntityTypeAndTargetEntityIdOrderByEvaluatedAtDesc(
+                        "REQUEST", r.getId()).orElse(null)
+                : null;
         List<RequestAttachment> rawAttachments = includeAllAttachments
                 ? attachmentRepository.findByRequestId(r.getId())
                 : attachmentRepository.findByRequestIdAndModerationStatus(r.getId(), "APPROVED_FOR_PUBLIC");
@@ -346,6 +354,16 @@ public class JanAavashyaktaService {
                 r.getReferenceId(),
                 r.getTitle(),
                 r.getCategory(),
+                includeAllAttachments ? r.getCategoryId() : null,
+                includeAllAttachments ? r.getSubcategory() : null,
+                includeAllAttachments ? r.getAssignedDepartmentCode() : null,
+                includeAllAttachments ? r.getResponseDeadlineAt() : null,
+                includeAllAttachments && r.isConfidential(),
+                includeAllAttachments ? r.getDuplicateGroupId() : null,
+                policy != null ? policy.getConfidence() : null,
+                policy != null ? policy.getOutcome() : null,
+                policy != null ? policy.getPolicyReason() : null,
+                policy != null ? policy.isHumanReviewRequired() : "HUMAN_REVIEW_REQUIRED".equals(r.getStatus()),
                 r.getState(),
                 r.getDistrict(),
                 r.getBlockTaluka(),

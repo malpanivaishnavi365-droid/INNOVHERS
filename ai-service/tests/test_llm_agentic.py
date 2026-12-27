@@ -44,7 +44,8 @@ class LlmAgenticAcceptanceTests(unittest.TestCase):
         text = "आमच्या गावात पिण्याच्या पाण्याची खूप टंचाई आहे, हातपंप बंद आहे."
         draft, cls, meta, follow_ups = run_intake_with_meta(text, district="Pune")
         self.assertEqual(draft.detectedLanguage, "mr")
-        self.assertEqual(draft.category, "DRINKING_WATER")
+        self.assertEqual(draft.category, "WATER SUPPLY")
+        self.assertEqual(draft.categoryId, "C004")
         self.assertEqual(draft.description, text)
         self.assertTrue(draft.requiresConfirmation)
         self.assertIsNotNone(meta.provider)
@@ -61,7 +62,8 @@ class LlmAgenticAcceptanceTests(unittest.TestCase):
         text = "Main village road near Anandpur has deep potholes affecting 150 families."
         draft, cls, _, _ = run_intake_with_meta(text, district="Anand")
         self.assertEqual(draft.detectedLanguage, "en")
-        self.assertEqual(draft.category, "ROADS")
+        self.assertEqual(draft.category, "ROADS AND INFRASTRUCTURE")
+        self.assertEqual(cls.categoryId, "C001")
         self.assertEqual(draft.estimatedPeopleAffected, 150)
         self.assertTrue(draft.requiresConfirmation)
 
@@ -141,7 +143,8 @@ class LlmAgenticAcceptanceTests(unittest.TestCase):
                 "Village road near school has potholes", district="Pune"
             )
         self.assertNotEqual(cls.category, "ALIEN_SPACE_LASER")
-        self.assertEqual(cls.category, "ROADS")
+        self.assertEqual(cls.category, "ROADS AND INFRASTRUCTURE")
+        self.assertEqual(cls.categoryId, "C001")
         self.assertFalse(meta.schema_validated)
         self.assertIn("Rejected hallucinated LLM category", meta.error or "")
 

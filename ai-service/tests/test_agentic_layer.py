@@ -96,6 +96,8 @@ class TestAgenticLayer(unittest.TestCase):
                 "description": "Handpump dried up near Rampur primary school",
                 "category": "DRINKING_WATER",
                 "district": "Varanasi",
+                "locality": "Rampur",
+                "submissionDate": "2026-12-25",
                 "resolutionSummary": "Forwarded to Jal Nigam",
             }
         ]
@@ -105,6 +107,7 @@ class TestAgenticLayer(unittest.TestCase):
             "Varanasi",
             None,
             history,
+            location="Rampur, Varanasi",
         )
         self.assertEqual(len(cases), 1)
         self.assertTrue(dup.hasPotentialDuplicates)

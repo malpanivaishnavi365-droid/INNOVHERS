@@ -15,8 +15,10 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(res.classification.category, "DRINKING_WATER")
-        self.assertEqual(res.draft.category, "DRINKING_WATER")
+        self.assertEqual(res.classification.category, "WATER SUPPLY")
+        self.assertEqual(res.classification.categoryId, "C004")
+        self.assertEqual(res.draft.category, "WATER SUPPLY")
+        self.assertEqual(res.draft.categoryId, "C004")
         self.assertEqual(res.draft.district, "Sambhajinagar")
         self.assertEqual(res.draft.state, "Maharashtra")
         self.assertIsNone(res.draft.villageName)
@@ -37,7 +39,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                     CitizenIntakeRequest(text=txt, preferredLanguage="mr")
                 )
             )
-            self.assertEqual(res.classification.category, "DRINKING_WATER", msg=txt)
+            self.assertEqual(res.classification.category, "WATER SUPPLY", msg=txt)
+            self.assertEqual(res.classification.categoryId, "C004", msg=txt)
 
     def test_hindi_water_complaints(self):
         for txt in [
@@ -50,7 +53,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                     CitizenIntakeRequest(text=txt, preferredLanguage="hi")
                 )
             )
-            self.assertEqual(res.classification.category, "DRINKING_WATER", msg=txt)
+            self.assertEqual(res.classification.category, "WATER SUPPLY", msg=txt)
+            self.assertEqual(res.classification.categoryId, "C004", msg=txt)
 
     def test_english_water_complaints(self):
         for txt in [
@@ -63,7 +67,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                     CitizenIntakeRequest(text=txt, preferredLanguage="en")
                 )
             )
-            self.assertEqual(res.classification.category, "DRINKING_WATER", msg=txt)
+            self.assertEqual(res.classification.category, "WATER SUPPLY", msg=txt)
+            self.assertEqual(res.classification.categoryId, "C004", msg=txt)
 
     def test_sambhajinagar_aliases_recognized(self):
         for txt in [
@@ -88,7 +93,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(res.classification.category, "DRINKING_WATER")
+        self.assertEqual(res.classification.category, "WATER SUPPLY")
+        self.assertEqual(res.classification.categoryId, "C004")
         self.assertEqual(res.draft.villageName, "Lasur")
         self.assertEqual(res.draft.block, "Gangapur")
         self.assertEqual(res.draft.district, "Sambhajinagar")
@@ -103,7 +109,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(res.classification.category, "DRINKING_WATER")
+        self.assertEqual(res.classification.category, "WATER SUPPLY")
+        self.assertEqual(res.classification.categoryId, "C004")
         self.assertIsNone(res.draft.district)
         self.assertEqual(
             sorted(res.gisValidation.matchingDistricts), ["Gorakhpur", "Varanasi"]
@@ -121,7 +128,8 @@ class WaterAndSambhajinagarTests(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(res.classification.category, "DRINKING_WATER")
+        self.assertEqual(res.classification.category, "WATER SUPPLY")
+        self.assertEqual(res.classification.categoryId, "C004")
         self.assertEqual(res.draft.district, "Unknownpur")
         self.assertEqual(
             res.gisValidation.locationVerification.district, "PENDING_VERIFICATION"

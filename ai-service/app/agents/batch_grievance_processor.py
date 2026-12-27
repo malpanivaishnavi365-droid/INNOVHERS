@@ -86,7 +86,13 @@ def process_grievance_batch(req: BatchGrievanceRequest) -> BatchGrievanceRespons
         )
 
         # Preserve explicit valid category if intake returned OTHER
-        resolved_cat = classification.category
+        registry_category = classification.category
+        resolved_cat = {
+            "WATER SUPPLY": "DRINKING_WATER",
+            "ROADS AND INFRASTRUCTURE": "ROADS",
+            "PUBLIC HEALTH SERVICES": "HEALTH",
+            "STREET LIGHTING AND ELECTRICITY": "ENERGY",
+        }.get(registry_category.upper(), registry_category)
         if resolved_cat == "OTHER" and rec.category and rec.category.upper() not in {"OTHER", ""}:
             resolved_cat = rec.category.upper()
 
@@ -101,7 +107,9 @@ def process_grievance_batch(req: BatchGrievanceRequest) -> BatchGrievanceRespons
             PolicyEvaluationRequest(
                 workflowType="JAN_AAVASHYAKTA",
                 targetEntityType="REQUEST",
-                category=resolved_cat,
+                category=registry_category,
+                categoryId=classification.categoryId,
+                subcategory=classification.subcategory,
                 text=combined_text,
                 confidence=classification.confidence,
             )
@@ -143,7 +151,18 @@ def process_grievance_batch(req: BatchGrievanceRequest) -> BatchGrievanceRespons
         if dup_code:
             dup_groups_seen.add(dup_code)
 
-        dept = draft.recommendedDepartmentCode or "COMMUNITY_BUILDINGS"
+        # Preserve only explicit legacy department routes. Category-master synthetic
+        # department IDs are resolved by the registry-backed backend flow; unknown
+        # results remain visible as unresolved instead of being sent to buildings.
+        legacy_departments = {
+            "DRINKING_WATER": "WATER",
+            "ROADS": "ROADS_CIVIL",
+            "EDUCATION": "EDUCATION",
+            "HEALTH": "HEALTH",
+            "ENERGY": "ELECTRICAL",
+            "COMMUNITY_BUILDINGS": "COMMUNITY_BUILDINGS",
+        }
+        dept = legacy_departments.get(resolved_cat, "UNRESOLVED")
         summary = (
             f"[{priority}] {resolved_cat} ({validation_status}) -> Dept {dept}"
             + (f" | Duplicate group {dup_code}" if dup_code else "")

@@ -77,19 +77,14 @@ class VoiceToActionGovernanceTest {
                 "trace-unconfirmed", false, "Water issue", "DRINKING_WATER",
                 "Handpump broken", "Varanasi", "Uttar Pradesh", "Pindra", "Baragaon",
                 "HIGH", "hi", "AUD-1", "Transcript", 0.9, false, false,
-                "ROUTINE_ELIGIBLE", "Routine", null, null, true
+                "ROUTINE_ELIGIBLE", "Routine", null, null, true, null, null
         );
         assertThrows(IllegalArgumentException.class, () -> governanceService.confirmVoiceIntakeAndRoute(dto));
     }
 
     @Test
-    @DisplayName("Confirmed sensitive voice intake routes to WATER, forces HUMAN_REVIEW_REQUIRED, and is idempotent on retry")
+    @DisplayName("Unmapped sensitive voice intake remains private and unassigned for human review")
     void testConfirmVoiceIntakeRoutesAndIsIdempotent() {
-        Department waterDept = new Department();
-        waterDept.setId(UUID.randomUUID());
-        waterDept.setCode("WATER");
-        waterDept.setName("Water");
-
         when(executionLogRepository.findFirstByTraceIdAndAgentName("trace-voice-01", "VoiceToActionOrchestrator"))
                 .thenReturn(Optional.empty());
         when(requestRepository.save(any())).thenAnswer(inv -> {
@@ -97,24 +92,17 @@ class VoiceToActionGovernanceTest {
             if (r.getId() == null) r.setId(UUID.randomUUID());
             return r;
         });
-        when(departmentRepository.findByCodeIgnoreCase("WATER")).thenReturn(Optional.of(waterDept));
-        when(caseAssignmentRepository.save(any())).thenAnswer(inv -> {
-            CaseAssignment a = inv.getArgument(0);
-            if (a.getId() == null) a.setId(UUID.randomUUID());
-            return a;
-        });
-
         var dto = new AgenticGovernanceService.ConfirmIntakeDto(
                 "trace-voice-01", true, "Bribe demanded for water connection", "DRINKING_WATER",
                 "Bribe demanded near Baragaon", "Varanasi", "Uttar Pradesh", "Pindra", "Baragaon",
                 "HIGH", "mr", "AUD-MR-01", "पाण्यासाठी लाच मागितली", 0.88, true, true,
-                "MANDATORY_HUMAN_REVIEW", "Sensitive keyword detected", null, null, true
+                "MANDATORY_HUMAN_REVIEW", "Sensitive keyword detected", null, null, true, null, null
         );
 
         var res = governanceService.confirmVoiceIntakeAndRoute(dto);
         assertEquals("HUMAN_REVIEW_REQUIRED", res.status());
-        assertEquals("WATER", res.departmentCode());
-        assertEquals("PENDING_DISTRICT_REVIEW", res.assignmentStatus());
+        assertEquals("UNRESOLVED", res.departmentCode());
+        assertEquals("PENDING_HUMAN_REVIEW", res.assignmentStatus());
         assertTrue(res.humanReviewRequired());
         assertFalse(res.duplicateSubmission());
         verify(executionLogRepository, times(1)).save(any(AgentExecutionLog.class));

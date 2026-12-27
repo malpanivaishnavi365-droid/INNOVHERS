@@ -6,6 +6,7 @@ import {
   ObservationCreationResponse,
   ObservationTrackingItem,
 } from '../api/citizen';
+import { submitCitizenDispute } from '../api/agentic';
 import { fetchPublicProjectsList, PublicProjectDetailDto } from '../data/publicProjects';
 
 interface CitizenObservationsPageProps {
@@ -30,6 +31,9 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<ObservationCreationResponse | null>(null);
+  const [ownershipToken, setOwnershipToken] = useState('');
+  const [disputeReason, setDisputeReason] = useState('');
+  const [disputeMessage, setDisputeMessage] = useState<string | null>(null);
 
   const [trackRef, setTrackRef] = useState('');
   const [tracked, setTracked] = useState<ObservationTrackingItem | null>(null);
@@ -61,6 +65,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
         citizenContactPrivate: contact || undefined,
       });
       setCreated(res);
+      setOwnershipToken(res.trackingToken);
       setDescription('');
       setContact('');
     } catch (err: any) {
@@ -113,6 +118,8 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
                 <span>Observation Routed for Review</span>
               </div>
               <div>Reference ID: <strong className="font-mono">{created.referenceId}</strong></div>
+              <div>Private ownership token: <strong className="font-mono break-all">{created.trackingToken}</strong></div>
+              <div className="text-[11px] font-semibold">Save this token. It is needed to reopen a closed observation and cannot be recovered later.</div>
               <div className="text-[11px]">{created.disclaimer}</div>
             </div>
           )}
@@ -213,6 +220,41 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
                 <div className="text-[11px] text-[#5B635D]">
                   Submitted: {new Date(tracked.submittedAt).toLocaleString()}
                 </div>
+              </div>
+            )}
+            {tracked && ['CLOSED', 'RESOLVED'].includes(tracked.status.toUpperCase()) && (
+              <div className="border border-[#E5E1D7] rounded-xl p-3 space-y-2">
+                <div className="font-semibold">Dispute this closed observation</div>
+                <input
+                  value={ownershipToken}
+                  onChange={(e) => setOwnershipToken(e.target.value)}
+                  placeholder="Private ownership token"
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
+                />
+                <textarea
+                  value={disputeReason}
+                  onChange={(e) => setDisputeReason(e.target.value)}
+                  placeholder="Explain why the observation should be reopened (10–2000 characters)"
+                  className="w-full min-h-20 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                />
+                <button
+                  type="button"
+                  disabled={ownershipToken.trim().length < 16 || disputeReason.trim().length < 10}
+                  onClick={async () => {
+                    setDisputeMessage(null);
+                    try {
+                      const result = await submitCitizenDispute('OBSERVATION', tracked.referenceId, disputeReason, ownershipToken.trim());
+                      setDisputeMessage(`Dispute ${result.disputeReferenceId} recorded; observation returned to reviewer queue.`);
+                      setDisputeReason('');
+                    } catch {
+                      setDisputeMessage('Unable to submit dispute. Check the ownership token and try again later.');
+                    }
+                  }}
+                  className="px-4 py-2 bg-[#315B48] text-white rounded-lg font-bold disabled:opacity-50"
+                >
+                  Submit Dispute
+                </button>
+                {disputeMessage && <div className="text-[11px] text-[#264839]">{disputeMessage}</div>}
               </div>
             )}
           </div>

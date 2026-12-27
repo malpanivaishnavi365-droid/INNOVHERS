@@ -29,6 +29,7 @@ class ExtractedCitizenDraft(BaseModel):
     normalizedText: Optional[str] = None
     title: str
     category: str
+    categoryId: Optional[str] = None
     subcategory: str
     description: str
     locationText: Optional[str] = None
@@ -59,6 +60,7 @@ class ExtractedCitizenDraft(BaseModel):
 
 class ClassificationOutput(BaseModel):
     category: str
+    categoryId: Optional[str] = None
     subcategory: str
     responsibleDepartmentCandidate: str
     confidence: float
@@ -88,6 +90,8 @@ class DuplicateGroupResult(BaseModel):
 class PolicyEvaluationRequest(BaseModel):
     workflowType: str
     category: str
+    categoryId: Optional[str] = None
+    subcategory: Optional[str] = None
     text: str
     confidence: float = Field(..., ge=0.0, le=1.0)
     evidenceCompleteness: float = Field(default=0.5, ge=0.0, le=1.0)

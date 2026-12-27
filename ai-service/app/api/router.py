@@ -4,6 +4,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Query, status
 from app.agents.gis_validator import validate_gis_location
 from app.agents.intake_classifier import (
+    build_intake_validation_diagnostic,
     generate_grounded_explanations,
     get_intake_engine_mode,
     run_intake_with_meta,
@@ -156,6 +157,7 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         schema_validated=intake_meta.schema_validated,
         retries=intake_meta.retries,
         error=intake_meta.error,
+        validation_diagnostic=build_intake_validation_diagnostic(request.text, draft),
     )
 
     t2 = SpanTimer()
@@ -184,7 +186,14 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
             follow_ups.append(gis_validation.uncertaintyReason)
 
     similar_cases, dup_result = run_rag_and_duplicate_agents(
-        request.text, draft.category, gis_validation.verifiedDistrict or request.district, draft.relatedProjectCode, combined_records
+        request.text,
+        draft.category,
+        gis_validation.verifiedDistrict or request.district,
+        draft.relatedProjectCode,
+        combined_records,
+        category_id=draft.categoryId,
+        subcategory=draft.subcategory,
+        location=", ".join(filter(None, [draft.village, draft.block, draft.district])),
     )
     record_agent_span(
         trace_id,
@@ -200,6 +209,8 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         PolicyEvaluationRequest(
             workflowType=draft.workflowType,
             category=draft.category,
+            categoryId=draft.categoryId,
+            subcategory=draft.subcategory,
             text=request.text,
             confidence=classification.confidence,
             evidenceCompleteness=0.7 if not draft.missingInformation else 0.4,
@@ -243,12 +254,12 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         r for r in DATASET_REGISTRY.history_records
         if str(r.get("category") or "").upper() == draft.category.upper()
     ]
-    rule = DATASET_REGISTRY.get_rule(draft.category)
+    rule = DATASET_REGISTRY.get_rule(draft.categoryId) if draft.categoryId else None
     sla_pred = run_sla_prediction(
         SlaPredictionRequest(
             referenceId=trace_id,
             ageHours=0.0,
-            slaDeadlineHours=float(rule.sla_days * 24 if rule else 168),
+            slaDeadlineHours=float(rule.sla_days * 24 if rule else 0),
             departmentPendingCount=len(dup_result.relatedReferences),
             historicalSampleCount=len(hist_matches),
         )

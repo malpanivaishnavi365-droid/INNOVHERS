@@ -28,12 +28,14 @@ class TestComplaintValidationAndPriority(unittest.TestCase):
     def test_short_valid_water_complaint(self):
         res = self._run("Water problem")
         self.assertEqual(res.validationStatus, "VALID")
-        self.assertEqual(res.classification.category, "DRINKING_WATER")
+        self.assertEqual(res.classification.category, "WATER SUPPLY")
+        self.assertEqual(res.classification.categoryId, "C004")
+        self.assertEqual(res.classification.subcategory, "Irregular water supply")
 
     def test_valid_marathi_and_hindi_complaints(self):
         mr = self._run("आमच्या गावात पिण्याचे पाणी नाही", "mr")
         self.assertEqual(mr.validationStatus, "VALID")
-        self.assertEqual(mr.classification.category, "DRINKING_WATER")
+        self.assertEqual(mr.classification.categoryId, "C004")
 
         hi = self._run("हमारे स्कूल के पास सड़क टूटी है", "hi")
         self.assertEqual(hi.validationStatus, "VALID")

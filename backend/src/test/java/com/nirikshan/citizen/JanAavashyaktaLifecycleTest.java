@@ -18,6 +18,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -136,7 +139,7 @@ class JanAavashyaktaLifecycleTest {
         CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
         req.setId(UUID.randomUUID());
         req.setReferenceId("GRV-2026-VER01");
-        req.setTrackingTokenHash(Integer.toHexString("TRK-SECRET1".hashCode()));
+        req.setTrackingTokenHash(sha256("TRK-SECRET1"));
         req.setCategory("DRINKING_WATER");
         req.setDistrict("Sambhajinagar");
         req.setState("Maharashtra");
@@ -164,12 +167,24 @@ class JanAavashyaktaLifecycleTest {
         assertNotNull(closed.getClosedAt());
     }
 
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Test
     @DisplayName("Citizen photo upload validates MIME/size, saves file with optional GPS, and rejects empty files")
     void testCitizenPhotoUploadValidation() throws Exception {
         CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
         req.setId(UUID.randomUUID());
         req.setReferenceId("GRV-2026-PHO01");
+        String trackingToken = "TRK-OWNER-PHOTO-123456789";
+        req.setTrackingTokenHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(trackingToken.getBytes(StandardCharsets.UTF_8))));
         when(requestRepository.findByReferenceId("GRV-2026-PHO01")).thenReturn(Optional.of(req));
         when(photoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -177,12 +192,14 @@ class JanAavashyaktaLifecycleTest {
                 requestRepository, photoRepository, tempUploads.toString());
 
         MockMultipartFile validJpg = new MockMultipartFile("file", "pipe.jpg", "image/jpeg", new byte[]{1, 2, 3, 4});
-        CitizenComplaintPhoto saved = photoService.uploadPhoto("GRV-2026-PHO01", validJpg, "citizen-1", null, null, null, null);
+        CitizenComplaintPhoto saved = photoService.uploadPhoto("GRV-2026-PHO01", trackingToken, validJpg, "citizen-1", null, null, null, null);
         assertFalse(saved.isGpsAvailable());
         assertEquals(4L, saved.getFileSizeBytes());
 
         MockMultipartFile badType = new MockMultipartFile("file", "script.txt", "text/plain", new byte[]{1, 2});
         assertThrows(IllegalArgumentException.class, () ->
-                photoService.uploadPhoto("GRV-2026-PHO01", badType, "citizen-1", null, null, null, null));
+                photoService.uploadPhoto("GRV-2026-PHO01", trackingToken, badType, "citizen-1", null, null, null, null));
+        assertThrows(AccessDeniedException.class, () ->
+                photoService.uploadPhoto("GRV-2026-PHO01", "TRK-WRONG", validJpg, "citizen-1", null, null, null, null));
     }
 }

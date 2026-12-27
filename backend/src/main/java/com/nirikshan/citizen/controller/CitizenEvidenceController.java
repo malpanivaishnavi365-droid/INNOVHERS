@@ -39,6 +39,7 @@ public class CitizenEvidenceController {
     @PostMapping(value = "/public/citizen/requests/{referenceId}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadCitizenPhoto(
             @PathVariable String referenceId,
+            @RequestHeader("X-Citizen-Tracking-Token") String trackingToken,
             @RequestPart("file") MultipartFile file,
             @RequestParam(value = "uploadedBy", required = false) String uploadedBy,
             @RequestParam(value = "latitude", required = false) Double latitude,
@@ -47,7 +48,7 @@ public class CitizenEvidenceController {
             @RequestParam(value = "capturedAt", required = false) String capturedAt) {
         try {
             CitizenComplaintPhoto saved = photoService.uploadPhoto(
-                    referenceId, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAt);
+                    referenceId, trackingToken, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAt);
             return ResponseEntity.status(HttpStatus.CREATED).body(new PhotoMetaDto(
                     saved.getId(),
                     saved.getFileName(),
@@ -61,6 +62,8 @@ public class CitizenEvidenceController {
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Invalid request ownership proof."));
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Failed to store photo evidence."));
         }
@@ -79,9 +82,12 @@ public class CitizenEvidenceController {
     }
 
     @GetMapping("/public/citizen/requests/{referenceId}/photos/{photoId}/content")
-    public ResponseEntity<byte[]> getPhotoContent(@PathVariable String referenceId, @PathVariable UUID photoId) {
+    public ResponseEntity<byte[]> getPhotoContent(
+            @PathVariable String referenceId,
+            @PathVariable UUID photoId,
+            @RequestHeader("X-Citizen-Tracking-Token") String trackingToken) {
         try {
-            CitizenComplaintPhoto photo = photoService.getPhoto(photoId);
+            CitizenComplaintPhoto photo = photoService.getPhotoForRequest(referenceId, photoId, trackingToken);
             byte[] bytes = photoService.loadPhotoBytes(photo);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_TYPE, photo.getContentType())

@@ -318,7 +318,8 @@ public class GrievanceBatchService {
         }
         // Fallback deterministic routing for urgent complaint so it never waits 7 days
         routeRequestToInspector(req, item, req.getCategory(), req.getPriorityLevel(), req.isConfidential(),
-                "Immediate urgent complaint routing (bypassed 7-day wait).");
+                "Immediate urgent complaint routing (bypassed 7-day wait).",
+                DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(req.getCategory()).orElse(null));
     }
 
     private void applyAiResultAndRoute(CitizenDevelopmentRequest req, GrievanceBatchItem item, Map<String, Object> res) {
@@ -326,7 +327,8 @@ public class GrievanceBatchService {
         String aiValidation = String.valueOf(res.getOrDefault("validationStatus", "VALID"));
         String aiPriority = String.valueOf(res.getOrDefault("priority", req.getPriorityLevel()));
         boolean sensitive = Boolean.parseBoolean(String.valueOf(res.getOrDefault("sensitive", req.isConfidential())));
-        String dept = String.valueOf(res.getOrDefault("recommendedDepartment", "COMMUNITY_BUILDINGS"));
+        String requestedDept = String.valueOf(res.getOrDefault("recommendedDepartment", ""));
+        String dept = DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(requestedDept).orElse("UNRESOLVED");
         String dupGroupCode = res.get("duplicateGroupCode") != null ? String.valueOf(res.get("duplicateGroupCode")) : null;
         String summary = String.valueOf(res.getOrDefault("summary", ""));
 
@@ -345,7 +347,7 @@ public class GrievanceBatchService {
         req.setValidationStatus(aiValidation);
         req.setPriorityLevel(aiPriority);
         req.setConfidential(sensitive);
-        req.setAssignedDepartmentCode(dept);
+        req.setAssignedDepartmentCode("UNRESOLVED".equals(dept) ? null : dept);
         req.setAiVerificationSummary(summary);
 
         if (dupGroupCode != null && !dupGroupCode.isBlank()) {
@@ -391,7 +393,17 @@ public class GrievanceBatchService {
             return;
         }
 
-        routeRequestToInspector(req, item, req.getCategory(), aiPriority, false, summary);
+        if ("UNRESOLVED".equals(dept)) {
+            recordStatusTransition(req, "UNDER_REVIEW", "AI_POLICY_GATE",
+                    "AI did not resolve a supported legacy department; retained for authorized human routing.");
+            item.setRoutingStatus("HUMAN_REVIEW_REQUIRED");
+            item.setRoutingReason("Department was not resolved; no fallback route was applied.");
+            itemRepository.save(item);
+            requestRepository.save(req);
+            return;
+        }
+
+        routeRequestToInspector(req, item, req.getCategory(), aiPriority, false, summary, dept);
     }
 
     private void routeRequestToInspector(
@@ -400,8 +412,17 @@ public class GrievanceBatchService {
             String category,
             String priority,
             boolean sensitive,
-            String summary) {
+            String summary,
+            String validatedDepartmentCode) {
         if (departmentRoutingService == null || sensitive) {
+            return;
+        }
+        String departmentCode = DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(validatedDepartmentCode)
+                .orElse(null);
+        if (departmentCode == null) {
+            item.setRoutingStatus("HUMAN_REVIEW_REQUIRED");
+            item.setRoutingReason("No supported department code resolved; no fallback route was applied.");
+            itemRepository.save(item);
             return;
         }
         CaseAssignment assignment = departmentRoutingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
@@ -416,7 +437,7 @@ public class GrievanceBatchService {
                 priority,
                 "ai-batch-orchestrator",
                 "AI_SYSTEM"
-        ));
+        ), departmentCode);
 
         item.setRoutedInspectorRef(assignment.getInspectorActorRef());
         item.setRoutingStatus(assignment.getStatus());
@@ -425,7 +446,7 @@ public class GrievanceBatchService {
 
         String deptCode = assignment.getDepartment() != null
                 ? assignment.getDepartment().getCode()
-                : DepartmentRoutingService.resolveDepartmentCode(category);
+                : departmentCode;
         if (DepartmentRoutingService.STATUS_ASSIGNED.equals(assignment.getStatus())) {
             req.setAssignedDepartmentCode(deptCode);
             req.setAssignedAuthorityRef(assignment.getInspectorActorRef());

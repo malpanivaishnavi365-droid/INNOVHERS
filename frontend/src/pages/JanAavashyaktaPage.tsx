@@ -223,7 +223,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
           if (photoEvidence.gpsAccuracyMeters != null) fd.append('gpsAccuracyMeters', String(photoEvidence.gpsAccuracyMeters));
           fd.append('capturedAt', photoEvidence.capturedAt);
           await apiClient.post(`/public/citizen/requests/${result.referenceId}/photos`, fd, {
-            headers: { 'Content-Type': 'multipart/form-data' },
+            headers: {
+              'Content-Type': 'multipart/form-data',
+              'X-Citizen-Tracking-Token': result.trackingToken,
+            },
           });
           setPhotoUploadNotice('Site photo evidence uploaded and saved securely.');
           setPhotoEvidence(null);
@@ -888,6 +891,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 </span>
               </div>
               <div className="font-bold text-sm text-[#343A35]">{trackedRequest.title}</div>
+              <div className="rounded-lg bg-white border border-[#E5E1D7] p-3 text-[11px] space-y-1">
+                <div><strong>Category:</strong> {trackedRequest.categoryId || 'Pending classification'}{trackedRequest.subcategory ? ` · ${trackedRequest.subcategory}` : ''}</div>
+                <div><strong>Department:</strong> {trackedRequest.assignedDepartmentCode || 'Pending human routing'}</div>
+                <div><strong>Response deadline:</strong> {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
+                {trackedRequest.confidential && <div className="font-bold text-[#874532]">Identity protected · confidential review</div>}
+              </div>
               <div className="text-[#5B635D]">
                 Moderation: <strong>{trackedRequest.moderationStatus}</strong> • Eligibility: <strong>{trackedRequest.eligibilityStatus}</strong>
               </div>
@@ -918,7 +927,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                     onClick={async () => {
                       setDisputeMsg(null);
                       try {
-                        const res = await submitCitizenDispute('REQUEST', trackedRequest.referenceId, disputeReason);
+                        const res = await submitCitizenDispute('REQUEST', trackedRequest.referenceId, disputeReason, trackToken.trim());
                         setDisputeMsg(`Dispute ${res.disputeReferenceId} recorded; case reopened for authorized review.`);
                         setDisputeReason('');
                       } catch {

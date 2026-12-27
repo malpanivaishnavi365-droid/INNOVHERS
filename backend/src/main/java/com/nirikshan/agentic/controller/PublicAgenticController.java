@@ -6,7 +6,10 @@ import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeDto;
 import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.DisputeCreateDto;
 import com.nirikshan.agentic.service.AgenticGovernanceService.SanitizedTraceDto;
+import com.nirikshan.agentic.service.PublicDisputeRateLimiter;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,14 +26,24 @@ import java.util.Map;
 public class PublicAgenticController {
 
     private final AgenticGovernanceService service;
+    private final PublicDisputeRateLimiter disputeRateLimiter;
 
-    public PublicAgenticController(AgenticGovernanceService service) {
+    public PublicAgenticController(AgenticGovernanceService service, PublicDisputeRateLimiter disputeRateLimiter) {
         this.service = service;
+        this.disputeRateLimiter = disputeRateLimiter;
     }
 
     @PostMapping("/disputes")
-    public ResponseEntity<CitizenDisputeRecord> submitDispute(@Valid @RequestBody DisputeCreateDto dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.submitDisputeAndReopen(dto));
+    public ResponseEntity<CitizenDisputeRecord> submitDispute(
+            @Valid @RequestBody DisputeCreateDto dto, HttpServletRequest request) {
+        if (!disputeRateLimiter.allow(request.getRemoteAddr(), dto.targetReferenceId())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.submitDisputeAndReopen(dto));
+        } catch (IllegalStateException | DataIntegrityViolationException conflict) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
     }
 
     @PostMapping("/confirm-intake")

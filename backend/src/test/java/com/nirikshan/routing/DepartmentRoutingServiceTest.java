@@ -50,6 +50,99 @@ class DepartmentRoutingServiceTest {
     }
 
     @Test
+    @DisplayName("D001 remains stored as D001 while routing to a legacy ROADS_CIVIL inspector")
+    void testD001UsesLegacyRoadsSpecializationWithoutChangingStoredDepartment() {
+        Department d001 = new Department();
+        d001.setId(UUID.randomUUID());
+        d001.setCode("D001");
+        d001.setName("Public Works Department");
+        d001.setActive(true);
+
+        InspectorProfile roadsInspector = new InspectorProfile();
+        roadsInspector.setId(UUID.randomUUID());
+        roadsInspector.setActorRef("insp-roads-sambhajinagar");
+        roadsInspector.setSpecialization("ROADS_CIVIL");
+        roadsInspector.setDistrict("Sambhajinagar");
+        roadsInspector.setState("Maharashtra");
+        roadsInspector.setAvailable(true);
+        roadsInspector.setActiveWorkload(0);
+        roadsInspector.setMaxWorkload(10);
+
+        when(departmentRepository.findByCodeIgnoreCase("D001")).thenReturn(Optional.of(d001));
+        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(
+                "ROADS_CIVIL", "Sambhajinagar")).thenReturn(List.of(roadsInspector));
+
+        CaseAssignment result = routingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
+                "REQUEST", UUID.randomUUID(), "REQ-C001", "C001",
+                "Sambhajinagar", "Maharashtra", null, null, "HIGH",
+                "ai-router", "AI_SYSTEM"
+        ), "D001");
+
+        assertEquals("ASSIGNED", result.getStatus());
+        assertEquals("D001", result.getDepartment().getCode());
+        assertEquals("ROADS_CIVIL", result.getInspector().getSpecialization());
+        assertEquals(1, roadsInspector.getActiveWorkload());
+        assertEquals(0.830, routingService.computeAssignmentScore(roadsInspector, "D001", null, null), 0.0001);
+    }
+
+    @Test
+    @DisplayName("Legacy ROADS_CIVIL routing continues to work")
+    void testLegacyRoadsCivilRoutingStillWorks() {
+        Department legacyRoads = new Department();
+        legacyRoads.setId(UUID.randomUUID());
+        legacyRoads.setCode("ROADS_CIVIL");
+        legacyRoads.setActive(true);
+
+        InspectorProfile roadsInspector = new InspectorProfile();
+        roadsInspector.setId(UUID.randomUUID());
+        roadsInspector.setActorRef("insp-roads-pune");
+        roadsInspector.setSpecialization("ROADS_CIVIL");
+        roadsInspector.setDistrict("Pune");
+        roadsInspector.setState("Maharashtra");
+        roadsInspector.setAvailable(true);
+        roadsInspector.setActiveWorkload(0);
+        roadsInspector.setMaxWorkload(10);
+
+        when(departmentRepository.findByCodeIgnoreCase("ROADS_CIVIL")).thenReturn(Optional.of(legacyRoads));
+        when(inspectorProfileRepository.findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(
+                "ROADS_CIVIL", "Pune")).thenReturn(List.of(roadsInspector));
+
+        CaseAssignment result = routingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
+                "REQUEST", UUID.randomUUID(), "REQ-ROADS", "ROADS",
+                "Pune", "Maharashtra", null, null, "MEDIUM",
+                "ai-router", "AI_SYSTEM"
+        ), "ROADS_CIVIL");
+
+        assertEquals("ASSIGNED", result.getStatus());
+        assertEquals("ROADS_CIVIL", result.getDepartment().getCode());
+        assertEquals("insp-roads-pune", result.getInspectorActorRef());
+    }
+
+    @Test
+    @DisplayName("C001 and D001 are authoritative, while unknown synthetic codes fail safely")
+    void testSyntheticDepartmentResolutionIsNarrow() {
+        assertEquals("D001", DepartmentRoutingService.resolveDepartmentCode("C001"));
+        assertEquals("D001", DepartmentRoutingService.resolveSupportedLegacyDepartmentCode("D001").orElseThrow());
+        assertTrue(DepartmentRoutingService.resolveSupportedLegacyDepartmentCode("D002").isEmpty());
+        assertTrue(DepartmentRoutingService.resolveSupportedLegacyDepartmentCode("D020").isEmpty());
+        assertTrue(DepartmentRoutingService.resolveSupportedLegacyDepartmentCode("D999").isEmpty());
+
+        when(departmentRepository.findByCodeIgnoreCase("D999")).thenReturn(Optional.empty());
+
+        CaseAssignment result = routingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
+                "REQUEST", UUID.randomUUID(), "REQ-UNKNOWN", "C999",
+                "Sambhajinagar", "Maharashtra", null, null, "MEDIUM",
+                "ai-router", "AI_SYSTEM"
+        ), "D999");
+
+        assertEquals(DepartmentRoutingService.STATUS_UNASSIGNED_ESCALATION, result.getStatus());
+        assertNull(result.getInspector());
+        assertNull(result.getInspectorActorRef());
+        verify(inspectorProfileRepository, never())
+                .findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(any(), any());
+    }
+
+    @Test
     @DisplayName("Water complaint routes strictly to WATER inspector in matching district and block")
     void testWaterComplaintRoutesToWaterInspector() {
         Department waterDept = new Department();

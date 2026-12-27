@@ -12,6 +12,11 @@ _KEY_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z]{16,})")
 
 # Bounded in-memory sanitized trace ring buffer for read-only observability
 _SANITIZED_TRACES: Deque[Dict[str, Any]] = deque(maxlen=200)
+_VALIDATION_OUTCOMES = {
+    "VALID", "INVALID_SPAM", "INVALID_TEST", "INVALID_GIBBERISH",
+    "INSUFFICIENT_INFORMATION", "NEEDS_HUMAN_REVIEW",
+}
+_SPAM_PATTERN_IDS = {"URL_OR_DOMAIN", "PROMOTIONAL_PHRASE", "REPEATED_CHARACTER_RUN"}
 
 
 def sanitize_text(text: Optional[str]) -> Optional[str]:
@@ -21,6 +26,23 @@ def sanitize_text(text: Optional[str]) -> Optional[str]:
     cleaned = _EMAIL_RE.sub("[REDACTED_EMAIL]", cleaned)
     cleaned = _KEY_RE.sub("[REDACTED_KEY]", cleaned)
     return cleaned[:240]
+
+
+def _sanitize_validation_diagnostic(diagnostic: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not isinstance(diagnostic, dict):
+        return None
+    outcome = diagnostic.get("validationOutcome")
+    language = diagnostic.get("resolvedLanguage")
+    category_id = diagnostic.get("resolvedCategoryId")
+    pattern_id = diagnostic.get("spamPatternId")
+    safe_category_id = category_id if isinstance(category_id, str) and re.fullmatch(r"C\d{3}", category_id) else None
+    return {
+        "validationOutcome": outcome if outcome in _VALIDATION_OUTCOMES else "UNKNOWN",
+        "spamPatternId": pattern_id if pattern_id in _SPAM_PATTERN_IDS else None,
+        "resolvedLanguage": language if language in {"en", "hi", "mr"} else "unknown",
+        "resolvedCategoryId": safe_category_id,
+        "categoryMasterResolved": diagnostic.get("categoryMasterResolved") is True and safe_category_id is not None,
+    }
 
 
 def record_agent_span(
@@ -41,6 +63,7 @@ def record_agent_span(
     policy_outcome: Optional[str] = None,
     retries: int = 0,
     error: Optional[str] = None,
+    validation_diagnostic: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     span = {
         "spanId": str(uuid.uuid4()),
@@ -62,6 +85,7 @@ def record_agent_span(
         "retries": retries,
         "error": sanitize_text(error),
         "outputSummary": sanitize_text(output_summary),
+        "validationDiagnostic": _sanitize_validation_diagnostic(validation_diagnostic),
         "langfuseConfigured": bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")),
     }
     _SANITIZED_TRACES.appendleft(span)

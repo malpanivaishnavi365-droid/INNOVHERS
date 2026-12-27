@@ -93,6 +93,59 @@ _CATEGORY_CANONICAL_ALIASES = {
     "DRINKING_WATER_SUPPLY": "DRINKING_WATER",
 }
 
+# Deterministic, explainable phrases for selecting one exact Category Master row.
+# Department, SLA, flags, and category names always come from the CSV row itself.
+_MASTER_ROW_HINTS = {
+    "C001": ("pothole", "potholes", "damaged road", "road damage", "खड्डा", "गड्ढा"),
+    "C002": ("footpath", "sidewalk", "pavement damage"),
+    "C003": ("pipeline leakage", "pipe leak", "water pipe burst", "पाइप लीकेज", "नळ गळती"),
+    "C004": ("irregular water supply", "water shortage", "no water", "water supply problem", "water problem", "pani ki kami", "pani ki samasya", "peyjal ki samasya", "paanyachi kamtarta", "panyachi kamtarta", "pani tanchai", "पाण्याची कमतरता", "पाणीटंचाई", "टंचाई", "पिण्याच्या पाण्याची समस्या", "पानी की कमी", "पानी की समस्या", "पेयजल की समस्या", "पाणी नाही", "पानी नहीं"),
+    "C005": ("water quality", "dirty water", "contaminated water", "bad smell in water", "दूषित पाणी", "गंदा पानी"),
+    "C006": ("missed waste collection", "garbage collection", "waste pickup", "कचरा गोळा", "कचरा नहीं उठा"),
+    "C007": ("open dumping", "litter", "garbage dumped", "कचरा फेंका"),
+    "C008": ("blocked drainage", "blocked drain", "drain is blocked", "नाली बंद", "नाला जाम"),
+    "C009": ("streetlight not working", "street light not working", "streetlight broken", "स्ट्रीट लाइट बंद"),
+    "C010": ("exposed wire", "live wire", "electrical hazard", "sparking wire", "खुला तार", "उघडी तार"),
+    "C011": ("public health centre facility", "health centre facility", "clinic facility issue", "दवाखाना सुविधा"),
+    "C012": ("unsafe public sanitation", "public toilet unsafe", "sanitation hazard"),
+    "C013": ("delayed certificate", "certificate delay", "delayed land record service"),
+    "C014": ("land record correction", "correct land record", "भूमि रिकॉर्ड सुधार"),
+    "C015": ("gram panchayat service", "panchayat service issue", "ग्राम पंचायत सेवा"),
+    "C016": ("public park", "park maintenance", "public space maintenance", "उद्यान रखरखाव"),
+    "C017": ("women safety", "women harassment", "woman threatened", "महिला सुरक्षा", "महिला उत्पीड़न"),
+    "C018": ("child safety", "child protection", "child threatened", "बाल सुरक्षा", "बच्चे की सुरक्षा"),
+    "C019": ("welfare scheme delay", "scheme application delay", "social welfare scheme"),
+    "C020": ("government school infrastructure", "school infrastructure", "school building", "school roof", "classroom repair", "broken classroom", "सरकारी स्कूल"),
+    "C021": ("bus stop", "public transport facility", "bus service"),
+    "C022": ("agricultural extension", "agriculture extension service", "कृषि विस्तार सेवा"),
+    "C023": ("irrigation support", "canal maintenance", "irrigation canal", "सिंचाई नहर"),
+    "C024": ("veterinary service", "animal husbandry", "livestock veterinary", "पशु चिकित्सा"),
+    "C025": ("ration shop", "ration service", "public distribution ration", "राशन दुकान"),
+    "C026": ("immediate public safety", "public safety threat", "threat to public", "धमकी", "सार्वजनिक सुरक्षा खतरा"),
+    "C027": ("localised flooding", "localized flooding", "storm damage", "गांव में बाढ़", "गावात पूर"),
+    "C028": ("wrong department", "routed to wrong department", "wrong office"),
+    "C029": ("repeated unresolved", "repeated unresolved civic issue", "same issue unresolved"),
+    "C030": ("confidential medical access", "confidential medical service", "private medical access concern"),
+}
+
+
+def _resolve_category_master_row(text: str):
+    normalized = " ".join((text or "").casefold().split())
+    matches = []
+    for category_id, phrases in _MASTER_ROW_HINTS.items():
+        rule = DATASET_REGISTRY.get_rule(category_id)
+        if rule is None:
+            continue
+        score = max((len(phrase.split()) * 2 + 1 for phrase in phrases if phrase.casefold() in normalized), default=0)
+        if score:
+            matches.append((score, rule))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: item[0], reverse=True)
+    if len(matches) > 1 and matches[0][0] == matches[1][0]:
+        return None
+    return matches[0][1]
+
 
 def clean_multilingual_text(text: str) -> str:
     cleaned = re.sub(r"\s+", " ", (text or "").strip())
@@ -167,6 +220,13 @@ def _deterministic_intake(
             best_sub = sub
             best_dept = dept
 
+    master_match = _resolve_category_master_row(lower)
+    if master_match is not None:
+        best_cat = master_match.category
+        best_sub = master_match.subcategory
+        best_dept = master_match.responsible_department
+        best_hits = max(best_hits, 1)
+
     confidence = min(0.94, 0.48 + best_hits * 0.14 + (0.10 if len(text.strip()) >= 30 else 0.0))
 
     urgency = "MEDIUM"
@@ -204,7 +264,8 @@ def _deterministic_intake(
         "en": f"Prepared a structured draft classified under {best_cat.replace('_', ' ')}. Please review and confirm before submission.",
     }
 
-    rule = DATASET_REGISTRY.get_rule(best_cat)
+    rule = DATASET_REGISTRY.get_exact_rule(best_cat, best_sub)
+    category_id = rule.category_id if rule else None
     if rule:
         best_sub = rule.subcategory or best_sub
         best_dept = rule.responsible_department or best_dept
@@ -212,7 +273,7 @@ def _deterministic_intake(
     ext_dist, ext_block, ext_village, loc_entities = extract_location_entities(text, explicit_district=district)
     village_candidates = extract_village_candidates(text)
     village_ambiguous = len(village_candidates) > 1
-    dept_code = map_category_to_department_code(best_cat)
+    dept_code = rule.responsible_department_id if rule else None
     normalized_text = " ".join((text or "").split())
 
     if village_ambiguous:
@@ -243,6 +304,7 @@ def _deterministic_intake(
         normalizedText=normalized_text,
         title=clean_title,
         category=best_cat,
+        categoryId=category_id,
         subcategory=best_sub,
         description=text.strip(),
         locationText=", ".join([p for p in [ext_village, ext_block, ext_dist] if p]) or None,
@@ -270,6 +332,7 @@ def _deterministic_intake(
 
     classification = ClassificationOutput(
         category=best_cat,
+        categoryId=category_id,
         subcategory=best_sub,
         responsibleDepartmentCandidate=best_dept,
         confidence=round(confidence, 3),
@@ -315,9 +378,10 @@ def run_intake_with_meta(
         meta.error = f"Rejected hallucinated LLM category '{parsed.category}'; reverted to validated deterministic category '{base_cls.category}'."
         return base_draft, base_cls, meta, base_follow_ups
 
-    rule = DATASET_REGISTRY.get_rule(normalized_cat) or DATASET_REGISTRY.get_rule(parsed.category.strip().upper())
-    final_sub = rule.subcategory if rule and rule.subcategory else parsed.subcategory
-    final_dept = rule.responsible_department if rule and rule.responsible_department else base_cls.responsibleDepartmentCandidate
+    rule = DATASET_REGISTRY.get_exact_rule(normalized_cat, parsed.subcategory)
+    final_sub = rule.subcategory if rule else parsed.subcategory
+    final_dept = rule.responsible_department if rule else "Human review required: no exact category/subcategory row."
+    category_id = rule.category_id if rule else None
 
     follow_ups = list(parsed.followUpQuestions or base_follow_ups)
     if not district and not parsed.locationText and not follow_ups:
@@ -340,6 +404,7 @@ def run_intake_with_meta(
         normalizedText=" ".join(text.split()),
         title=parsed.title,
         category=normalized_cat,
+        categoryId=category_id,
         subcategory=final_sub,
         description=text.strip(),
         locationText=parsed.locationText or base_draft.locationText,
@@ -353,7 +418,7 @@ def run_intake_with_meta(
         villageCandidates=base_draft.villageCandidates,
         locationEntities=base_draft.locationEntities,
         locationVerification=base_draft.locationVerification,
-        recommendedDepartmentCode=map_category_to_department_code(normalized_cat),
+        recommendedDepartmentCode=rule.responsible_department_id if rule else None,
         relatedProjectCode=base_draft.relatedProjectCode,
         urgency=parsed.urgency,
         estimatedPeopleAffected=base_draft.estimatedPeopleAffected,
@@ -369,6 +434,7 @@ def run_intake_with_meta(
     )
     classification = ClassificationOutput(
         category=normalized_cat,
+        categoryId=category_id,
         subcategory=final_sub,
         responsibleDepartmentCandidate=final_dept,
         confidence=round(float(parsed.confidence), 3),
@@ -389,12 +455,21 @@ _TEST_PHRASES = {
 }
 
 _SPAM_PATTERNS = (
-    re.compile(r"(https?://|www\.)", re.IGNORECASE),
-    re.compile(r"\b(buy now|click here|free money|lottery|win prize|casino|promo|discount)\b", re.IGNORECASE),
-    re.compile(r"(.)\1{5,}"),
+    ("URL_OR_DOMAIN", re.compile(r"(https?://|www\.)", re.IGNORECASE)),
+    ("PROMOTIONAL_PHRASE", re.compile(r"\b(buy now|click here|free money|lottery|win prize|casino|promo|discount)\b", re.IGNORECASE)),
+    ("REPEATED_CHARACTER_RUN", re.compile(r"(.)\1{5,}")),
 )
 
 _KEYBOARD_MASH_TOKENS = {"asdf", "asdfgh", "qwerty", "zxcv", "zxcvbn", "qazwsx", "hjkl", "lkjhgf", "poiuy"}
+
+
+def identify_spam_pattern_id(text: str) -> Optional[str]:
+    """Return a stable rule ID without retaining or logging the complaint text."""
+    cleaned = " ".join((text or "").strip().split())
+    for pattern_id, pattern in _SPAM_PATTERNS:
+        if pattern.search(cleaned):
+            return pattern_id
+    return None
 
 
 def validate_complaint_input(text: str, language: str, category: str) -> Tuple[str, str]:
@@ -406,7 +481,7 @@ def validate_complaint_input(text: str, language: str, category: str) -> Tuple[s
     lower = cleaned.lower()
     alpha_tokens = re.findall(r"[a-zA-Z\u0900-\u097F]+", lower)
 
-    if any(p.search(cleaned) for p in _SPAM_PATTERNS):
+    if identify_spam_pattern_id(cleaned) is not None:
         return (
             "INVALID_SPAM",
             "Input appears to be promotional/repetitive spam rather than a civic grievance. Please describe your public issue clearly.",
@@ -455,6 +530,24 @@ def validate_complaint_input(text: str, language: str, category: str) -> Tuple[s
         )
 
     return ("VALID", "Complaint passed multilingual semantic intake validation.")
+
+
+def build_intake_validation_diagnostic(text: str, draft: ExtractedCitizenDraft) -> Dict[str, object]:
+    """Build a privacy-safe intake diagnostic containing no user-authored text."""
+    category_id = draft.categoryId
+    rule = DATASET_REGISTRY.get_rule(category_id) if category_id else None
+    category_resolved = bool(
+        rule
+        and rule.category.casefold() == draft.category.casefold()
+        and rule.subcategory.casefold() == draft.subcategory.casefold()
+    )
+    return {
+        "validationOutcome": draft.validationStatus,
+        "spamPatternId": identify_spam_pattern_id(text),
+        "resolvedLanguage": draft.detectedLanguage,
+        "resolvedCategoryId": category_id,
+        "categoryMasterResolved": category_resolved,
+    }
 
 
 def classify_structured_priority(

@@ -18,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 @Service
 public class CitizenPhotoEvidenceService {
@@ -41,6 +42,7 @@ public class CitizenPhotoEvidenceService {
     @Transactional
     public CitizenComplaintPhoto uploadPhoto(
             String referenceId,
+            String trackingToken,
             MultipartFile file,
             String uploadedBy,
             Double latitude,
@@ -61,6 +63,7 @@ public class CitizenPhotoEvidenceService {
 
         CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
                 .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
+        verifyOwnership(req, trackingToken);
 
         byte[] bytes = file.getBytes();
         String checksum = sha256(bytes);
@@ -109,9 +112,23 @@ public class CitizenPhotoEvidenceService {
     }
 
     @Transactional(readOnly = true)
-    public CitizenComplaintPhoto getPhoto(UUID photoId) {
-        return photoRepository.findById(photoId)
-                .orElseThrow(() -> new IllegalArgumentException("Photo not found: " + photoId));
+    public CitizenComplaintPhoto getPhotoForRequest(String referenceId, UUID photoId, String trackingToken) {
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Photo not found."));
+        verifyOwnership(req, trackingToken);
+        return photoRepository.findByIdAndRequestId(photoId, req.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Photo not found."));
+    }
+
+    private static void verifyOwnership(CitizenDevelopmentRequest req, String token) {
+        if (token == null || token.isBlank()) {
+            throw new org.springframework.security.access.AccessDeniedException("Invalid request ownership proof.");
+        }
+        byte[] expected = req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII);
+        byte[] actual = sha256(token.trim()).getBytes(StandardCharsets.US_ASCII);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            throw new org.springframework.security.access.AccessDeniedException("Invalid request ownership proof.");
+        }
     }
 
     public byte[] loadPhotoBytes(CitizenComplaintPhoto photo) throws IOException {
@@ -132,5 +149,9 @@ public class CitizenPhotoEvidenceService {
         } catch (Exception e) {
             throw new IllegalStateException("SHA-256 failure", e);
         }
+    }
+
+    private static String sha256(String value) {
+        return sha256(value.getBytes(StandardCharsets.UTF_8));
     }
 }

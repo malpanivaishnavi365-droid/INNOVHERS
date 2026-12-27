@@ -862,6 +862,8 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                     citizenConfirmed: true,
                     title: editableTitle,
                     category: result.classification.category,
+                    categoryId: result.classification.categoryId || result.draft.categoryId || undefined,
+                    subcategory: result.classification.subcategory,
                     description: editableDesc,
                     district: editableDistrict.trim(),
                     block: editableBlock.trim() || undefined,

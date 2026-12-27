@@ -116,7 +116,7 @@ class AgenticEndToEndWorkflowTest {
                 "trace-e2e-1", true, "Broken handpump in Lasur", "DRINKING_WATER",
                 "Drinking water handpump broken near school", "Sambhajinagar", "Maharashtra",
                 "Gangapur", "Lasur", "HIGH", "hi", "AUD-E2E-1", "Transcript",
-                0.91, false, false, "ROUTINE_ELIGIBLE", "Routine water complaint", null, null, true
+                0.91, false, false, "ROUTINE_ELIGIBLE", "Routine water complaint", null, null, true, null, null
         ));
         assertEquals("WATER", intakeResult.departmentCode());
         assertEquals("ASSIGNED", intakeResult.assignmentStatus());

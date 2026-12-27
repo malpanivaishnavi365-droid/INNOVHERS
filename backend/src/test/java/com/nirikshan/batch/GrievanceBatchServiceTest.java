@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -180,7 +181,7 @@ class GrievanceBatchServiceTest {
             return g;
         });
 
-        when(departmentRoutingService.routeAndAssign(any())).thenAnswer(inv -> {
+        when(departmentRoutingService.routeAndAssign(any(), anyString())).thenAnswer(inv -> {
             DepartmentRoutingService.RoutingRequest rr = inv.getArgument(0);
             Department dept = new Department();
             dept.setCode("ROADS".equals(rr.category()) ? "ROADS_CIVIL" : "WATER");
@@ -258,7 +259,7 @@ class GrievanceBatchServiceTest {
 
         // Retry succeeds
         mockServer.reset();
-        when(departmentRoutingService.routeAndAssign(any())).thenAnswer(inv -> {
+        when(departmentRoutingService.routeAndAssign(any(), anyString())).thenAnswer(inv -> {
             Department dept = new Department();
             dept.setCode("WATER");
             CaseAssignment ca = new CaseAssignment();

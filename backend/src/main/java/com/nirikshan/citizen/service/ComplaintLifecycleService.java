@@ -20,6 +20,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -336,8 +338,10 @@ public class ComplaintLifecycleService {
             }
         }
         if (!authorized && trackingToken != null && !trackingToken.isBlank()) {
-            String expectedHash = Integer.toHexString(trackingToken.trim().hashCode());
-            if (expectedHash.equals(req.getTrackingTokenHash())) {
+            byte[] submittedHash = sha256(trackingToken.trim());
+            byte[] storedHash = req.getTrackingTokenHash() != null
+                    ? req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII) : new byte[0];
+            if (MessageDigest.isEqual(submittedHash, storedHash)) {
                 authorized = true;
             }
         }
@@ -398,12 +402,27 @@ public class ComplaintLifecycleService {
         List<CitizenDevelopmentRequest> approaching = requestRepository
                 .findByResponseDeadlineAtBetweenAndStatusNotIn(now, now.plusHours(24), excluded);
         for (CitizenDevelopmentRequest req : approaching) {
-            notificationService.sendNotification(
-                    "ROLE_DISTRICT_REVIEWER", req.getDistrict(), req.getState(),
-                    "Response Deadline Approaching: " + req.getReferenceId(),
-                    "7-day government response deadline is within 24 hours for " + req.getReferenceId() + ".",
-                    "RESPONSE_DEADLINE_APPROACHING", req.getPriorityLevel(),
-                    "sla-warn-24h-" + req.getReferenceId());
+            String warningKey = "sla-warn-24h-" + req.getReferenceId();
+            if (!escalationRepository.existsByIdempotencyKey(warningKey)) {
+                ComplaintEscalation warning = new ComplaintEscalation();
+                warning.setRequestId(req.getId());
+                warning.setEscalationLevel("DEADLINE_WARNING");
+                warning.setEscalatedFromRole(req.getAssignedDepartmentCode() != null
+                        ? req.getAssignedDepartmentCode() : "DEPARTMENT");
+                warning.setEscalatedToRole("ROLE_DISTRICT_REVIEWER");
+                warning.setDistrict(req.getDistrict());
+                warning.setState(req.getState());
+                warning.setReason("Category response deadline is within 24 hours.");
+                warning.setIdempotencyKey(warningKey);
+                escalationRepository.save(warning);
+                notificationService.sendNotification(
+                        "ROLE_DISTRICT_REVIEWER", req.getDistrict(), req.getState(),
+                        "Response Deadline Approaching: " + req.getReferenceId(),
+                        warning.getReason(), "RESPONSE_DEADLINE_APPROACHING", req.getPriorityLevel(), warningKey);
+                auditService.recordEvent("sla-scheduler", "SYSTEM_SCHEDULER", req.getDistrict(), req.getState(),
+                        "SLA_DEADLINE_WARNING", "CitizenDevelopmentRequest", req.getReferenceId(),
+                        warningKey, "WARNING", warning.getReason());
+            }
         }
 
         // 2. Overdue complaints: District Reviewer first, then State Risk Analyst (never Ministry Admin automatically)
@@ -420,7 +439,7 @@ public class ComplaintLifecycleService {
                 esc.setEscalatedToRole("ROLE_DISTRICT_REVIEWER");
                 esc.setDistrict(req.getDistrict());
                 esc.setState(req.getState());
-                esc.setReason("7-day initial government response SLA breached (" + overdueHours + "h overdue).");
+                esc.setReason("Category response SLA breached (" + overdueHours + "h overdue).");
                 esc.setIdempotencyKey(distKey);
                 escalationRepository.save(esc);
                 escalatedCount++;
@@ -442,7 +461,7 @@ public class ComplaintLifecycleService {
                     esc.setEscalatedToRole("ROLE_RISK_ANALYST");
                     esc.setDistrict(req.getDistrict());
                     esc.setState(req.getState());
-                    esc.setReason("Unresolved district overdue complaint escalated to State Risk Analyst (" + overdueHours + "h overdue).");
+                    esc.setReason("Unresolved category-SLA breach escalated to State Risk Analyst (" + overdueHours + "h overdue).");
                     esc.setIdempotencyKey(stateKey);
                     escalationRepository.save(esc);
                     escalatedCount++;
@@ -524,6 +543,15 @@ public class ComplaintLifecycleService {
         h.setChangedByRole(role);
         h.setReason(reason);
         historyRepository.save(h);
+    }
+
+    private byte[] sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.US_ASCII);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable.", e);
+        }
     }
 
     private static Set<String> tokenize(String s) {

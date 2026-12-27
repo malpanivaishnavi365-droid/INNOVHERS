@@ -1,7 +1,9 @@
 import hashlib
 import math
+import os
 import re
 from collections import Counter
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from app.schemas.agentic import DuplicateGroupResult, RagSimilarCase
 
@@ -18,6 +20,10 @@ _CONCEPT_ALIASES = {
     "सभागृह": "hall", "भवन": "hall", "सामुदायिक": "community",
     "सोलर": "solar", "दिवा": "light", "वीज": "electricity", "बिजली": "electricity",
     "अपूर्ण": "incomplete", "अधूरा": "incomplete", "बंद": "locked", "ताला": "locked",
+    "पानी": "water", "पाणी": "water", "गळती": "leakage", "रिसाव": "leakage", "लीकेज": "leakage",
+    "सड़क": "road", "सड़क": "road", "रस्ता": "road", "खड्डा": "pothole", "गड्ढा": "pothole",
+    "कचरा": "waste", "सफाई": "sanitation", "नाली": "drain", "दिवा": "light", "लाईट": "light",
+    "तार": "wire", "वायर": "wire", "महिला": "women", "बच्चा": "child", "बालक": "child", "धमकी": "threat",
 }
 
 
@@ -81,6 +87,31 @@ def cosine_similarity_384d(v1: List[float], v2: List[float]) -> float:
     return max(0.0, min(1.0, dot))
 
 
+def _parse_date(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _same_location(query_location: str, record: Dict[str, Any], district: Optional[str]) -> bool:
+    query_parts = {part.strip().casefold() for part in query_location.split(",") if part.strip()}
+    rec_parts = {
+        str(record.get(key)).strip().casefold()
+        for key in ("locality", "broad_location_locality", "village", "taluka", "broad_location_taluka")
+        if record.get(key)
+    }
+    # A district-only match is useful RAG context but too broad to group incidents.
+    if query_parts & rec_parts:
+        return True
+    record_district = str(record.get("district") or "").strip().casefold()
+    return bool(district and record_district and district.strip().casefold() == record_district
+                and not query_parts and not rec_parts)
+
+
 class VectorCaseIndex:
     """In-memory 384d vector index for authorized historical case memory."""
 
@@ -109,6 +140,12 @@ def run_rag_and_duplicate_agents(
     related_project_code: Optional[str],
     existing_records: List[Dict[str, Any]],
     top_k: int = 3,
+    *,
+    category_id: Optional[str] = None,
+    subcategory: Optional[str] = None,
+    location: Optional[str] = None,
+    submission_time: Optional[datetime] = None,
+    duplicate_window_days: Optional[int] = None,
 ) -> Tuple[List[RagSimilarCase], DuplicateGroupResult]:
     if not existing_records:
         return [], DuplicateGroupResult(
@@ -118,30 +155,57 @@ def run_rag_and_duplicate_agents(
         )
 
     VECTOR_INDEX.upsert_many(existing_records)
+    try:
+        window_days = duplicate_window_days or int(os.getenv("NIRIKSHAN_DUPLICATE_WINDOW_DAYS", "365"))
+    except ValueError:
+        window_days = 365
+    window_days = max(1, min(window_days, 3650))
+    submitted_at = submission_time or datetime.now(timezone.utc)
+    if submitted_at.tzinfo is None:
+        submitted_at = submitted_at.replace(tzinfo=timezone.utc)
+    submitted_at = submitted_at.astimezone(timezone.utc)
+    query_location = location or district or ""
     q_lex = _tokenize(query_text)
-    q_vec384 = embed_text_384d(f"{query_text} {category} {district or ''}")
-    scored: List[Tuple[float, float, Dict[str, Any]]] = []
+    q_vec384 = embed_text_384d(f"{query_text} {category} {subcategory or ''} {query_location}")
+    scored: List[Tuple[float, float, Dict[str, Any], bool, float]] = []
 
     for rec in existing_records:
         rec_text = f"{rec.get('title', '')} {rec.get('description', '')}"
         lex_sim = _cosine_similarity(q_lex, _tokenize(rec_text))
-        vec_sim = cosine_similarity_384d(q_vec384, embed_text_384d(f"{rec_text} {rec.get('category', '')} {rec.get('district', '')}"))
-        sem = 0.55 * vec_sim + 0.45 * lex_sim
-
-        bonus = 0.0
-        if district and rec.get("district") and str(rec["district"]).strip().lower() == district.strip().lower():
-            bonus += 0.12
-        if category and rec.get("category") and str(rec["category"]).strip().upper() == category.strip().upper():
-            bonus += 0.12
-        if related_project_code and rec.get("relatedProjectCode") == related_project_code:
-            bonus += 0.18
-        total_sim = min(1.0, sem * 0.78 + bonus)
+        rec_category = str(rec.get("category") or "").strip().casefold()
+        rec_category_id = str(rec.get("categoryId") or "").strip().upper()
+        rec_subcategory = str(rec.get("subcategory") or "").strip().casefold()
+        same_category = (
+            category_id.strip().upper() == rec_category_id
+            if category_id and rec_category_id
+            else bool(category and rec_category == category.strip().casefold())
+        )
+        same_subcategory = bool(subcategory and rec_subcategory
+                                and subcategory.strip().casefold() == rec_subcategory)
+        location_match = _same_location(query_location, rec, district)
+        rec_time = _parse_date(rec.get("submissionDate") or rec.get("submission_date") or rec.get("submittedAt"))
+        within_window = bool(rec_time and abs((submitted_at - rec_time).total_seconds()) <= window_days * 86400)
+        rec_context = (
+            f"{rec_text} {rec.get('category', '')} {rec.get('subcategory', '')} {rec.get('district', '')} "
+            f"{rec.get('locality', '')} {rec.get('broad_location_locality', '')}"
+        )
+        vec_sim = cosine_similarity_384d(q_vec384, embed_text_384d(rec_context))
+        semantic = 0.60 * vec_sim + 0.40 * lex_sim
+        context_score = (0.08 if same_category else 0.0) + (0.08 if same_subcategory else 0.0)
+        context_score += (0.06 if location_match else 0.0)
+        context_score += (0.08 if related_project_code and rec.get("relatedProjectCode") == related_project_code else 0.0)
+        total_sim = min(1.0, semantic * 0.80 + context_score)
+        duplicate_score = min(1.0, semantic * 0.72 + (0.10 if same_category else 0.0)
+                              + (0.08 if same_subcategory else 0.0) + (0.10 if location_match else 0.0))
+        duplicate_eligible = same_category and location_match and within_window
+        if subcategory and rec_subcategory:
+            duplicate_eligible = duplicate_eligible and same_subcategory
         if total_sim >= 0.20:
-            scored.append((total_sim, vec_sim, rec))
+            scored.append((total_sim, vec_sim, rec, duplicate_eligible, duplicate_score))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     top_cases: List[RagSimilarCase] = []
-    for sim, vec_sim, rec in scored[:top_k]:
+    for sim, vec_sim, rec, _duplicate_eligible, _duplicate_score in scored[:top_k]:
         top_cases.append(
             RagSimilarCase(
                 referenceId=str(rec.get("referenceId") or rec.get("id") or "UNKNOWN"),
@@ -156,7 +220,11 @@ def run_rag_and_duplicate_agents(
             )
         )
 
-    dup_refs = [c.referenceId for c in top_cases if c.similarityScore >= 0.55]
+    dup_refs = [
+        str(rec.get("referenceId") or rec.get("id"))
+        for _sim, _vec, rec, eligible, duplicate_score in scored
+        if eligible and duplicate_score >= 0.72 and (rec.get("referenceId") or rec.get("id"))
+    ][:top_k]
     if dup_refs:
         dup_result = DuplicateGroupResult(
             hasPotentialDuplicates=True,

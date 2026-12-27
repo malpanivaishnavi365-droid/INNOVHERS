@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface CitizenComplaintPhotoRepository extends JpaRepository<CitizenComplaintPhoto, UUID> {
     List<CitizenComplaintPhoto> findByRequestIdOrderByCreatedAtDesc(UUID requestId);
+    java.util.Optional<CitizenComplaintPhoto> findByIdAndRequestId(UUID id, UUID requestId);
 }

@@ -50,6 +50,16 @@ export interface PublicRequestItem {
   referenceId: string;
   title: string;
   category: string;
+  categoryId?: string | null;
+  subcategory?: string | null;
+  assignedDepartmentCode?: string | null;
+  responseDeadlineAt?: string | null;
+  confidential?: boolean;
+  duplicateGroupId?: string | null;
+  aiConfidence?: number | null;
+  policyOutcome?: string | null;
+  policyReason?: string | null;
+  humanReviewRequired?: boolean;
   state: string;
   district: string;
   blockTaluka?: string | null;

@@ -154,6 +154,9 @@ class HackFusionDatasetRegistry:
                         "sensitive": _parse_bool(row.get("sensitive")),
                         "identityHiding": _parse_bool(row.get("identity_hiding")),
                         "sourceType": (row.get("data_origin") or "SYNTHETIC_DEMO").strip(),
+                        "submissionDate": (row.get("submission_date") or row.get("submitted_at") or "").strip() or None,
+                        "locality": locality or None,
+                        "taluka": taluka or None,
                     })
             self.loaded_files.append(str(hist_path))
         else:
@@ -190,6 +193,17 @@ class HackFusionDatasetRegistry:
                 if r.category == norm and r.subcategory.lower() == sub_norm:
                     return r
         return self.category_rules.get(norm)
+
+    def get_exact_rule(self, category: str, subcategory: str) -> Optional[CategoryMasterRule]:
+        """Return one exact category/subcategory row; never collapse sibling policies."""
+        category_norm = (category or "").strip().casefold()
+        subcategory_norm = (subcategory or "").strip().casefold()
+        matches = [
+            row for row in self.category_rows
+            if row.category.casefold() == category_norm
+            and row.subcategory.casefold() == subcategory_norm
+        ]
+        return matches[0] if len(matches) == 1 else None
 
     def valid_categories(self) -> set[str]:
         return set(self.category_rules.keys()) | set(_BUILTIN_ALLOWED_CATEGORIES)

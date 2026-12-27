@@ -20,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.security.SecureRandom;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.Year;
 import java.util.Set;
+import java.util.HexFormat;
 import java.util.UUID;
 
 /**
@@ -72,7 +75,9 @@ public class CitizenObservationService {
         }
 
         CitizenObservation obs = new CitizenObservation();
+        String trackingToken = generateRandomCode(24);
         obs.setReferenceId("OBS-" + Year.now().getValue() + "-" + generateRandomCode(10));
+        obs.setTrackingTokenHash(sha256(trackingToken));
         obs.setProjectId(project.getId());
         obs.setObservationCategory(cat);
         obs.setDescription(dto.description().trim());
@@ -88,7 +93,7 @@ public class CitizenObservationService {
 
         return new ObservationCreationResponse(
                 saved.getReferenceId(),
-                saved.getReferenceId(),
+                trackingToken,
                 saved.getStatus(),
                 saved.getModerationStatus(),
                 "Observation routed privately to the authorized District Reviewer queue for factual verification. Raw submissions are not published as verified facts."
@@ -206,5 +211,14 @@ public class CitizenObservationService {
             sb.append(ALPHANUM.charAt(RANDOM.nextInt(ALPHANUM.length())));
         }
         return sb.toString();
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable.", e);
+        }
     }
 }

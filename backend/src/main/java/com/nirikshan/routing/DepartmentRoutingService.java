@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -27,6 +28,22 @@ public class DepartmentRoutingService {
     public static final String STATUS_PENDING_DISTRICT_REVIEW = "PENDING_DISTRICT_REVIEW";
     public static final String STATUS_UNASSIGNED_ESCALATION = "UNASSIGNED_ESCALATION";
     public static final String STATUS_SUBMITTED = "SUBMITTED";
+
+    /**
+     * Explicit compatibility mapping used only for inspector specialization lookup.
+     * The registry department and persisted case assignment remain D001.
+     */
+    private static final Map<String, String> INSPECTOR_SPECIALIZATION_BY_DEPARTMENT = Map.of(
+            "D001", "ROADS_CIVIL"
+    );
+
+    private static Optional<String> resolveInspectorSpecialization(String departmentCode) {
+        String normalized = departmentCode.trim().toUpperCase(Locale.ROOT);
+        String mapped = INSPECTOR_SPECIALIZATION_BY_DEPARTMENT.get(normalized);
+        if (mapped != null) return Optional.of(mapped);
+        if (normalized.matches("D\\d{3}")) return Optional.empty();
+        return Optional.of(normalized);
+    }
 
     public record RoutingRequest(
             String targetType,
@@ -86,6 +103,7 @@ public class DepartmentRoutingService {
         }
         String norm = category.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         return switch (norm) {
+            case "C001" -> "D001";
             case "WATER", "DRINKING_WATER", "WATER_SUPPLY", "SANITATION_WATER", "HANDPUMP", "TUBEWELL" -> "WATER";
             case "HEALTH", "HEALTH_INFRASTRUCTURE", "HEALTHCARE", "HOSPITAL", "CLINIC" -> "HEALTH";
             case "ROADS", "ROADS_CIVIL", "ROADS_AND_CIVIL_WORKS", "CIVIL_WORKS", "ROADS_BRIDGES", "DRAINAGE" -> "ROADS_CIVIL";
@@ -95,10 +113,35 @@ public class DepartmentRoutingService {
         };
     }
 
+    public static Optional<String> resolveSupportedLegacyDepartmentCode(String category) {
+        if (category == null || category.isBlank()) return Optional.empty();
+        String norm = category.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        return switch (norm) {
+            case "C001", "D001" -> Optional.of("D001");
+            case "WATER", "DRINKING_WATER", "WATER_SUPPLY", "SANITATION_WATER", "HANDPUMP", "TUBEWELL" -> Optional.of("WATER");
+            case "HEALTH", "HEALTH_INFRASTRUCTURE", "HEALTHCARE", "HOSPITAL", "CLINIC" -> Optional.of("HEALTH");
+            case "ROADS", "ROADS_CIVIL", "ROADS_AND_CIVIL_WORKS", "CIVIL_WORKS", "ROADS_BRIDGES", "DRAINAGE" -> Optional.of("ROADS_CIVIL");
+            case "EDUCATION", "EDUCATION_INFRASTRUCTURE", "SCHOOL", "CLASSROOM", "LIBRARY" -> Optional.of("EDUCATION");
+            case "ELECTRICAL", "ELECTRICAL_INFRASTRUCTURE", "ENERGY", "SOLAR", "SOLAR_LIGHTING", "STREET_LIGHT" -> Optional.of("ELECTRICAL");
+            case "COMMUNITY_BUILDINGS", "COMMUNITY_INFRASTRUCTURE" -> Optional.of("COMMUNITY_BUILDINGS");
+            default -> Optional.empty();
+        };
+    }
+
     @Transactional
     public CaseAssignment routeAndAssign(RoutingRequest req) {
-        String deptCode = resolveDepartmentCodeForCategory(req.category());
-        Department dept = departmentRepository.findByCodeIgnoreCase(deptCode).orElse(null);
+        return routeAndAssign(req, resolveDepartmentCodeForCategory(req.category()));
+    }
+
+    @Transactional
+    public CaseAssignment routeAndAssign(RoutingRequest req, String validatedDepartmentCode) {
+        if (validatedDepartmentCode == null || validatedDepartmentCode.isBlank()) {
+            throw new IllegalArgumentException("A validated department code is required for routing.");
+        }
+        String deptCode = validatedDepartmentCode.trim().toUpperCase(Locale.ROOT);
+        Department dept = departmentRepository.findByCodeIgnoreCase(deptCode)
+                .filter(found -> Boolean.TRUE.equals(found.getActive()))
+                .orElse(null);
 
         String district = req.district() != null ? req.district().trim() : "";
         String state = req.state() != null ? req.state().trim() : "";
@@ -161,10 +204,11 @@ public class DepartmentRoutingService {
             return saved;
         }
 
-        List<InspectorProfile> candidates = district.isBlank()
+        String inspectorSpecialization = resolveInspectorSpecialization(deptCode).orElse(null);
+        List<InspectorProfile> candidates = district.isBlank() || inspectorSpecialization == null
                 ? List.of()
                 : inspectorProfileRepository
-                        .findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(deptCode, district)
+                        .findBySpecializationIgnoreCaseAndDistrictIgnoreCaseAndAvailableTrue(inspectorSpecialization, district)
                         .stream()
                         .filter(p -> state.isBlank() || state.equalsIgnoreCase(p.getState()))
                         .filter(p -> p.getActiveWorkload() < p.getMaxWorkload())
@@ -211,7 +255,8 @@ public class DepartmentRoutingService {
                         .thenComparing(InspectorProfile::getActorRef, Comparator.reverseOrder()))
                 .orElseThrow();
 
-        double dScore = deptCode.equalsIgnoreCase(selected.getSpecialization()) ? 1.0 : 0.0;
+        String selectedSpecialization = resolveInspectorSpecialization(deptCode).orElse(deptCode);
+        double dScore = selectedSpecialization.equalsIgnoreCase(selected.getSpecialization()) ? 1.0 : 0.0;
         double jScore = normalizedJurisdictionScore(selected, req.blockTehsil(), req.villageTown());
         double wScore = normalizedWorkloadScore(selected);
         double aScore = Boolean.TRUE.equals(selected.getAvailable()) ? 1.0 : 0.0;
@@ -274,7 +319,8 @@ public class DepartmentRoutingService {
      * Assignment suitability score: S = 0.35*D + 0.30*J + 0.20*W + 0.15*A
      */
     public double computeAssignmentScore(InspectorProfile p, String deptCode, String block, String village) {
-        double d = deptCode.equalsIgnoreCase(p.getSpecialization()) ? 1.0 : 0.0;
+        String specialization = resolveInspectorSpecialization(deptCode).orElse(deptCode);
+        double d = specialization.equalsIgnoreCase(p.getSpecialization()) ? 1.0 : 0.0;
         double j = normalizedJurisdictionScore(p, block, village);
         double w = normalizedWorkloadScore(p);
         double a = Boolean.TRUE.equals(p.getAvailable()) ? 1.0 : 0.0;

@@ -15,7 +15,7 @@ spring:
           jwk-set-uri: ${NIRIKSHAN_JWT_JWK_SET_URI:}
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/nirikshan_db}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:nirikshan_db}}
     username: ${SPRING_DATASOURCE_USERNAME:nirikshan_admin}
     password: ${SPRING_DATASOURCE_PASSWORD:nirikshan_secret}
     driver-class-name: org.postgresql.Driver
@@ -47,6 +47,7 @@ nirikshan:
     base-path: ${EVIDENCE_VAULT_PATH:/var/nirikshan/evidence}
     token-ttl-minutes: 5
   security:
+    mock-jwt-enabled: ${NIRIKSHAN_SECURITY_MOCK_JWT_ENABLED:false}
     jwt:
       audience: ${NIRIKSHAN_JWT_AUDIENCE:nirikshan-api}
       roles-claim-path: ${NIRIKSHAN_JWT_ROLES_CLAIM_PATH:roles}

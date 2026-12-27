@@ -131,6 +131,16 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
               </div>
               <div className="font-bold text-sm">{r.title}</div>
               <div className="text-[#5B635D]">{r.villageLocality}, {r.district}, {r.state}</div>
+              <div className="grid gap-1 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] p-3 text-[11px]">
+                <div><strong>AI category:</strong> {r.categoryId || 'Unresolved'}{r.subcategory ? ` · ${r.subcategory}` : ''}</div>
+                <div><strong>Department:</strong> {r.assignedDepartmentCode || 'Pending human routing'}</div>
+                <div><strong>Response deadline:</strong> {r.responseDeadlineAt ? new Date(r.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
+                <div><strong>Confidence:</strong> {r.aiConfidence == null ? 'Unavailable' : `${Math.round(r.aiConfidence * 100)}%`}</div>
+                <div><strong>Policy:</strong> {r.policyOutcome || 'Human review pending'}{r.humanReviewRequired ? ' · Human approval required' : ''}</div>
+                {r.policyReason && <div className="text-[#5B635D]">{r.policyReason}</div>}
+                {r.duplicateGroupId && <div><strong>Duplicate group:</strong> {r.duplicateGroupId}</div>}
+                {r.confidential && <div className="font-bold text-[#874532]">Identity protected · confidential review</div>}
+              </div>
               <div className="flex flex-wrap gap-2 pt-2">
                 <button
                   onClick={() => handleRequestAction(r.id, 'INITIAL_REVIEW', 'APPROVED_FOR_PUBLIC')}

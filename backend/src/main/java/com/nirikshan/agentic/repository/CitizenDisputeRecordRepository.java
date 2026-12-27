@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface CitizenDisputeRecordRepository extends JpaRepository<CitizenDisputeRecord, UUID> {
     List<CitizenDisputeRecord> findByRoutedToDistrictIgnoreCaseOrderByCreatedAtDesc(String district);
     List<CitizenDisputeRecord> findAllByOrderByCreatedAtDesc();
+    boolean existsByTargetTypeAndTargetReferenceIdAndStatus(String targetType, String targetReferenceId, String status);
 }

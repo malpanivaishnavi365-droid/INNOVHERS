@@ -20,6 +20,7 @@ export interface CitizenIntakeDraft {
   detectedLanguage: 'mr' | 'hi' | 'en';
   title: string;
   category: string;
+  categoryId?: string | null;
   subcategory: string;
   description: string;
   locationText?: string | null;
@@ -49,6 +50,7 @@ export interface CitizenIntakeResult {
   draft: CitizenIntakeDraft;
   classification: {
     category: string;
+    categoryId?: string | null;
     subcategory: string;
     responsibleDepartmentCandidate: string;
     confidence: number;
@@ -282,12 +284,14 @@ export const runCitizenAiIntake = async (
 export const submitCitizenDispute = async (
   targetType: 'REQUEST' | 'OBSERVATION',
   targetReferenceId: string,
-  disputeReason: string
+  disputeReason: string,
+  trackingToken: string
 ): Promise<CitizenDisputeItem> => {
   const res = await apiClient.post<CitizenDisputeItem>('/public/agentic/disputes', {
     targetType,
     targetReferenceId,
     disputeReason,
+    trackingToken,
   });
   return res.data;
 };
@@ -367,6 +371,8 @@ export const confirmVoiceIntakeAndRoute = async (payload: {
   citizenConfirmed: boolean;
   title: string;
   category: string;
+  categoryId?: string;
+  subcategory?: string;
   description: string;
   district: string;
   state?: string;

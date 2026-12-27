@@ -28,7 +28,34 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
 
 def evaluate_policy_gate(req: PolicyEvaluationRequest) -> PolicyEvaluationOutput:
     lower = req.text.lower()
-    master_rule = DATASET_REGISTRY.get_rule(req.category)
+    master_rule = DATASET_REGISTRY.get_exact_rule(req.category, req.subcategory) if req.subcategory else None
+    if req.categoryId:
+        by_id = DATASET_REGISTRY.get_rule(req.categoryId)
+        if (by_id is None or not req.subcategory
+                or by_id.subcategory.casefold() != req.subcategory.strip().casefold()
+                or by_id.category.casefold() != req.category.strip().casefold()):
+            return PolicyEvaluationOutput(
+                sensitiveCase=True,
+                identityProtected=True,
+                confidenceBand="LOW",
+                outcome="MANDATORY_HUMAN_REVIEW",
+                humanReviewRequired=True,
+                autoClosePermitted=False,
+                autoRejectPermitted=False,
+                policyReason="Category ID, category name, and subcategory do not resolve to one exact Category Master row; routed to human review.",
+            )
+        master_rule = by_id
+    elif master_rule is None:
+        return PolicyEvaluationOutput(
+            sensitiveCase=True,
+            identityProtected=True,
+            confidenceBand="LOW",
+            outcome="MANDATORY_HUMAN_REVIEW",
+            humanReviewRequired=True,
+            autoClosePermitted=False,
+            autoRejectPermitted=False,
+            policyReason="Category and subcategory do not resolve to one exact Category Master row; routed to human review.",
+        )
     sensitive = any(term in lower for term in _SENSITIVE_TERMS) or (
         bool(master_rule and master_rule.sensitive_flag)
     )
