@@ -3,6 +3,7 @@ package com.nirikshan.routing;
 import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService;
+import com.nirikshan.routing.coordination.DepartmentDependencyRepository;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService.CoordinationSummaryDto;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService.HandoffResultDto;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +44,9 @@ class DepartmentCoordinationIntegrationTest {
 
     @Autowired
     private DepartmentCoordinationService coordinationService;
+
+    @Autowired
+    private DepartmentDependencyRepository dependencyRepository;
 
     @Autowired
     private CitizenDevelopmentRequestRepository requestRepository;
@@ -171,5 +176,73 @@ class DepartmentCoordinationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.toDepartmentCode").value("ROADS_CIVIL"));
+    }
+
+    @Test
+    void enforcesPerTaskDeadlinesPrerequisiteBlockingParallelTasksAndClosureGate() {
+        CitizenDevelopmentRequest req = seedRequest("Nanded", "WATER");
+        OffsetDateTime roadDue = OffsetDateTime.now().plusDays(4);
+        OffsetDateTime lightDue = OffsetDateTime.now().plusDays(2);
+
+        // Register WATER (PRIMARY) + ELECTRICAL (parallel, no prerequisite)
+        coordinationService.registerDependencies(
+                req.getReferenceId(), "WATER", List.of("ELECTRICAL"),
+                "Inspect damaged streetlight in parallel", lightDue, null,
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        // Register ROADS_CIVIL (waits on WATER)
+        CoordinationSummaryDto summary = coordinationService.registerDependencies(
+                req.getReferenceId(), "WATER", List.of("ROADS_CIVIL"),
+                "Road repairs must wait until leak is fixed", roadDue, "WATER",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+
+        var elec = summary.dependencies().stream()
+                .filter(d -> "ELECTRICAL".equals(d.departmentCode())).findFirst().orElseThrow();
+        var roads = summary.dependencies().stream()
+                .filter(d -> "ROADS_CIVIL".equals(d.departmentCode())).findFirst().orElseThrow();
+        assertThat(elec.blockedByPrerequisite()).isFalse();
+        assertThat(elec.executionState()).isEqualTo("READY");
+        assertThat(elec.dueAt()).isNotNull();
+        assertThat(roads.blockedByPrerequisite()).isTrue();
+        assertThat(roads.executionState()).isEqualTo("WAITING_ON_PREREQUISITE");
+        assertThat(roads.dependsOnDepartmentCode()).isEqualTo("WATER");
+
+        // Road task cannot start or complete before WATER completes
+        assertThatThrownBy(() -> coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ROADS_CIVIL", "IN_PROGRESS",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        )).isInstanceOf(IllegalStateException.class);
+
+        // Grievance closure gate blocks closing while WATER/ELECTRICAL/ROADS_CIVIL remain incomplete
+        assertThatThrownBy(() -> DepartmentCoordinationService.assertCanCloseGrievance(
+                dependencyRepository, req.getId(), req.getReferenceId()
+        )).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ROADS_CIVIL");
+
+        // Parallel ELECTRICAL can start and complete immediately
+        coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ELECTRICAL", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+
+        // Completing WATER unblocks ROADS_CIVIL
+        CoordinationSummaryDto afterWater = coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "WATER", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        var roadsUnblocked = afterWater.dependencies().stream()
+                .filter(d -> "ROADS_CIVIL".equals(d.departmentCode())).findFirst().orElseThrow();
+        assertThat(roadsUnblocked.blockedByPrerequisite()).isFalse();
+        assertThat(roadsUnblocked.executionState()).isEqualTo("READY");
+
+        // Now ROADS_CIVIL can complete, after which closure gate allows closing
+        coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ROADS_CIVIL", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        DepartmentCoordinationService.assertCanCloseGrievance(
+                dependencyRepository, req.getId(), req.getReferenceId()
+        );
     }
 }

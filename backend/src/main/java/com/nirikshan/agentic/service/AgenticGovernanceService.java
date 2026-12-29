@@ -20,6 +20,8 @@ import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
+import com.nirikshan.routing.coordination.DepartmentDependencyRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -332,6 +334,9 @@ public class AgenticGovernanceService {
         return saved;
     }
 
+    @Autowired(required = false)
+    private DepartmentDependencyRepository departmentDependencyRepository;
+
     @Transactional
     public ResolutionConfirmResult confirmCitizenResolution(String referenceId, ResolutionConfirmDto dto) {
         String refId = referenceId == null ? "" : referenceId.trim();
@@ -342,6 +347,9 @@ public class AgenticGovernanceService {
                 req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII))) {
             throw new AccessDeniedException("Complaint reference or tracking token is invalid.");
         }
+        DepartmentCoordinationService.assertCanCloseGrievance(
+                departmentDependencyRepository, req.getId(), req.getReferenceId()
+        );
 
         String prevStatus = req.getStatus();
         OffsetDateTime confirmedAt = OffsetDateTime.now();

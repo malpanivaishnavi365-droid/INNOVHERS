@@ -10,9 +10,12 @@ import com.nirikshan.citizen.repository.*;
 import com.nirikshan.evidence.FileValidationService;
 import com.nirikshan.evidence.LocalStorageService;
 import com.nirikshan.routing.DepartmentRoutingService;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
+import com.nirikshan.routing.coordination.DepartmentDependencyRepository;
 import com.nirikshan.security.ProjectSecurityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -369,6 +372,9 @@ public class JanAavashyaktaService {
                 .map(r -> toPublicDto(r, true));
     }
 
+    @Autowired(required = false)
+    private DepartmentDependencyRepository departmentDependencyRepository;
+
     @Transactional
     public PublicRequestDto reviewRequest(
             UUID requestId, ProjectSecurityService.UserGeographicScope scope,
@@ -377,6 +383,11 @@ public class JanAavashyaktaService {
         String nextStatus = dto.newStatus().trim().toUpperCase();
         if (!ALLOWED_STATUSES.contains(nextStatus)) {
             throw new IllegalArgumentException("Unsupported request status: " + nextStatus);
+        }
+        if ("CLOSED".equals(nextStatus) || "RESOLVED".equals(nextStatus)) {
+            DepartmentCoordinationService.assertCanCloseGrievance(
+                    departmentDependencyRepository, req.getId(), req.getReferenceId()
+            );
         }
 
         String prevStatus = req.getStatus();

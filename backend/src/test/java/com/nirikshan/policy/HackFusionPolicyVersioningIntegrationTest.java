@@ -4,6 +4,7 @@ import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.policy.dto.PolicyDtos.*;
 import com.nirikshan.policy.service.LivePolicyService;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,10 +36,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class HackFusionPolicyVersioningIntegrationTest {
 
-    private static final Path POLICY_ZIP_ROOT = Path.of(
-            "C:", "Users", "malpa", ".gemini", "antigravity", "brain",
-            "83db7698-84d6-4278-9890-f4a67aeba7a4", "scratch", "hackfusion_policy_updates"
-    );
+    private static Path resolvePolicyUpdatesRoot() {
+        String prop = System.getProperty("hackfusion.policy.updates.dir");
+        if (prop != null && !prop.isBlank()) {
+            return Path.of(prop.trim());
+        }
+        String env = System.getenv("HACKFUSION_POLICY_UPDATES_DIR");
+        if (env != null && !env.isBlank()) {
+            return Path.of(env.trim());
+        }
+        Path bundled = Path.of("src", "test", "resources", "hackfusion_policy_updates");
+        if (Files.isDirectory(bundled)) {
+            return bundled;
+        }
+        return Path.of("hackfusion_policy_updates");
+    }
+
+    private static final Path POLICY_ZIP_ROOT = resolvePolicyUpdatesRoot();
 
     @Autowired
     private LivePolicyService policyService;
@@ -51,6 +65,15 @@ class HackFusionPolicyVersioningIntegrationTest {
 
     @Test
     void fullHackFusionPolicyLifecycleV1ToV2InvalidV3V3V4RollbackAndConcurrency() throws Exception {
+        Assumptions.assumeTrue(
+                Files.isDirectory(POLICY_ZIP_ROOT.resolve("V2"))
+                        && Files.isDirectory(POLICY_ZIP_ROOT.resolve("V3"))
+                        && Files.isDirectory(POLICY_ZIP_ROOT.resolve("V4"))
+                        && Files.isDirectory(POLICY_ZIP_ROOT.resolve("invalid_V3")),
+                "Skipping HackFusion V2-V4 lifecycle test: supply V2/V3/V4/invalid_V3 CSV fixtures via "
+                        + "-Dhackfusion.policy.updates.dir=<path>, HACKFUSION_POLICY_UPDATES_DIR, or "
+                        + "backend/src/test/resources/hackfusion_policy_updates."
+        );
         LocalDate demoDate = LocalDate.of(2026, 12, 29);
         OffsetDateTime demoSubmittedAt = demoDate.atStartOfDay().atOffset(ZoneOffset.UTC);
 

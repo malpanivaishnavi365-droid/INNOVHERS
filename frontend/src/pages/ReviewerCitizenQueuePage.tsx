@@ -13,6 +13,7 @@ import {
   executeDepartmentHandoff,
   fetchCoordinationSummary,
   registerDepartmentDependencies,
+  updateDepartmentDependencyStatus,
 } from '../api/coordination';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
@@ -28,6 +29,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [handoffDept, setHandoffDept] = useState('ROADS_CIVIL');
   const [handoffReason, setHandoffReason] = useState('');
   const [supportingDept, setSupportingDept] = useState('WATER');
+  const [supportingDueDate, setSupportingDueDate] = useState('');
+  const [supportingPrereq, setSupportingPrereq] = useState('');
 
   const loadQueue = async () => {
     setLoading(true);
@@ -133,11 +136,28 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         primaryDepartmentCode: coordSummary.primaryDepartmentCode || undefined,
         supportingDepartmentCodes: [supportingDept],
         reason: `Supporting coordination requested for ${supportingDept}`,
+        dueAt: supportingDueDate ? new Date(`${supportingDueDate}T23:59:00Z`).toISOString() : undefined,
+        dependsOnDepartmentCode: supportingPrereq || undefined,
       });
       setCoordSummary(updated);
+      setSupportingDueDate('');
+      setSupportingPrereq('');
       setFeedback(`Added supporting department ${supportingDept} to ${coordSummary.referenceId}.`);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add supporting department.');
+    }
+  };
+
+  const handleUpdateDepStatus = async (departmentCode: string, status: string) => {
+    if (!coordSummary) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const updated = await updateDepartmentDependencyStatus(coordSummary.referenceId, departmentCode, status);
+      setCoordSummary(updated);
+      setFeedback(`Updated task ${departmentCode} to ${status}.`);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || `Unable to update task ${departmentCode}.`);
     }
   };
 
@@ -404,18 +424,60 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   ) : (
                     <ul className="divide-y divide-[#D9E2E3] border border-[#D9E2E3] rounded-[6px] text-sm">
                       {coordSummary.dependencies.map((d) => (
-                        <li key={d.id} className="p-2.5 flex items-center justify-between gap-2">
-                          <span>
-                            <strong>{d.departmentCode}</strong> ({d.dependencyRole}) — {d.dependencyReason}
-                          </span>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-[4px] bg-[#F0F4F8] text-[#334E68]">
-                            {d.status}
-                          </span>
+                        <li key={d.id} className="p-3 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <strong>{d.departmentCode}</strong> ({d.dependencyRole}) — {d.dependencyReason}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {d.executionState === 'WAITING_ON_PREREQUISITE' ? (
+                                <span className="text-xs font-semibold px-2 py-0.5 rounded-[4px] bg-[#FEF3C7] text-[#B45309]">
+                                  Waiting on {d.dependsOnDepartmentCode}
+                                </span>
+                              ) : d.executionState === 'READY' ? (
+                                <span className="text-xs font-semibold px-2 py-0.5 rounded-[4px] bg-[#E6FAF7] text-[#0F6E6A]">
+                                  Ready now
+                                </span>
+                              ) : null}
+                              <span className="text-xs font-medium px-2 py-0.5 rounded-[4px] bg-[#F0F4F8] text-[#334E68]">
+                                {d.status}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#486581]">
+                            <span>
+                              Owner: <strong>{d.assignedAuthorityRef || d.departmentCode}</strong>
+                              {d.dueAt ? ` • Due: ${new Date(d.dueAt).toLocaleDateString()}` : ' • Due: Not set'}
+                              {d.dependsOnDepartmentCode ? ` • Depends on: ${d.dependsOnDepartmentCode}` : ' • Runs in parallel'}
+                            </span>
+                            {d.status !== 'COMPLETED' && (
+                              <div className="flex gap-1.5">
+                                {d.status !== 'IN_PROGRESS' && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(d.blockedByPrerequisite)}
+                                    onClick={() => handleUpdateDepStatus(d.departmentCode, 'IN_PROGRESS')}
+                                    className="px-2 py-0.5 rounded border border-[#D9E2E3] bg-white text-[#102A43] disabled:opacity-50"
+                                  >
+                                    Start
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={Boolean(d.blockedByPrerequisite)}
+                                  onClick={() => handleUpdateDepStatus(d.departmentCode, 'COMPLETED')}
+                                  className="px-2 py-0.5 rounded bg-[#0F6E6A] text-white disabled:opacity-50"
+                                >
+                                  Complete
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </li>
                       ))}
                     </ul>
                   )}
-                  <div className="flex gap-2 pt-2">
+                  <div className="flex flex-wrap gap-2 pt-2">
                     <select
                       value={supportingDept}
                       onChange={(e) => setSupportingDept(e.target.value)}
@@ -429,6 +491,26 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                       <option value="D001">D001 (Public Works)</option>
                       <option value="D002">D002 (Water Supply)</option>
                     </select>
+                    <select
+                      value={supportingPrereq}
+                      onChange={(e) => setSupportingPrereq(e.target.value)}
+                      className="civic-input px-3 py-1.5 text-sm"
+                      aria-label="Wait on prerequisite department"
+                    >
+                      <option value="">Runs in parallel (no prerequisite)</option>
+                      {coordSummary.dependencies.map((d) => (
+                        <option key={d.id} value={d.departmentCode}>
+                          Waits on {d.departmentCode}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      value={supportingDueDate}
+                      onChange={(e) => setSupportingDueDate(e.target.value)}
+                      aria-label="Task deadline"
+                      className="civic-input px-3 py-1.5 text-sm"
+                    />
                     <button
                       type="button"
                       onClick={handleAddSupportingDept}

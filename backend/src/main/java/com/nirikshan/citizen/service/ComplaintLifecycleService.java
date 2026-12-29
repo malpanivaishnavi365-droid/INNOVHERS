@@ -14,6 +14,8 @@ import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
 import com.nirikshan.routing.CaseAssignment;
 import com.nirikshan.routing.DepartmentRoutingService;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
+import com.nirikshan.routing.coordination.DepartmentDependencyRepository;
 import com.nirikshan.security.ProjectSecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
@@ -40,6 +42,9 @@ public class ComplaintLifecycleService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final CitizenAuthService citizenAuthService;
+    @Autowired(required = false)
+    private DepartmentDependencyRepository departmentDependencyRepository;
+
     private final DepartmentRoutingService departmentRoutingService;
 
     @Autowired
@@ -354,6 +359,9 @@ public class ComplaintLifecycleService {
         req.setCitizenVerifiedAt(now);
 
         if (confirmed) {
+            DepartmentCoordinationService.assertCanCloseGrievance(
+                    departmentDependencyRepository, req.getId(), req.getReferenceId()
+            );
             req.setStatus("CLOSED");
             req.setClosedAt(now);
             req.setCitizenVerificationStatus("CONFIRMED");

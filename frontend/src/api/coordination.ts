@@ -10,6 +10,10 @@ export interface DepartmentDependencyItem {
   createdBy: string;
   createdAt: string;
   resolvedAt?: string | null;
+  dueAt?: string | null;
+  dependsOnDepartmentCode?: string | null;
+  blockedByPrerequisite?: boolean;
+  executionState?: 'READY' | 'WAITING_ON_PREREQUISITE' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED' | string;
 }
 
 export interface DepartmentHandoffItem {
@@ -55,7 +59,13 @@ export const fetchCoordinationSummary = async (referenceId: string): Promise<Coo
 
 export const registerDepartmentDependencies = async (
   referenceId: string,
-  payload: { primaryDepartmentCode?: string; supportingDepartmentCodes: string[]; reason: string }
+  payload: {
+    primaryDepartmentCode?: string;
+    supportingDepartmentCodes: string[];
+    reason: string;
+    dueAt?: string;
+    dependsOnDepartmentCode?: string;
+  }
 ): Promise<CoordinationSummary> => {
   const res = await apiClient.post<CoordinationSummary>(
     `/routing/coordination/${encodeURIComponent(referenceId)}/dependencies`,
@@ -78,11 +88,12 @@ export const executeDepartmentHandoff = async (
 export const updateDepartmentDependencyStatus = async (
   referenceId: string,
   departmentCode: string,
-  status: string
+  status: string,
+  options?: { dueAt?: string; dependsOnDepartmentCode?: string }
 ): Promise<CoordinationSummary> => {
   const res = await apiClient.patch<CoordinationSummary>(
     `/routing/coordination/${encodeURIComponent(referenceId)}/dependencies/${encodeURIComponent(departmentCode)}`,
-    { status }
+    { status, ...options }
   );
   return res.data;
 };

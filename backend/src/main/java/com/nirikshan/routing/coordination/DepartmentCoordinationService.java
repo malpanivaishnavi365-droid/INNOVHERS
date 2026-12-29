@@ -38,7 +38,11 @@ public class DepartmentCoordinationService {
             String dependencyReason,
             String createdBy,
             OffsetDateTime createdAt,
-            OffsetDateTime resolvedAt
+            OffsetDateTime resolvedAt,
+            OffsetDateTime dueAt,
+            String dependsOnDepartmentCode,
+            boolean blockedByPrerequisite,
+            String executionState
     ) {}
 
     public record HandoffDto(
@@ -120,6 +124,23 @@ public class DepartmentCoordinationService {
             String actorId,
             String actorRole,
             String actorDistrict) {
+        return registerDependencies(
+                referenceId, primaryDepartmentCode, supportingDepartmentCodes, reason,
+                null, null, actorId, actorRole, actorDistrict
+        );
+    }
+
+    @Transactional
+    public CoordinationSummaryDto registerDependencies(
+            String referenceId,
+            String primaryDepartmentCode,
+            List<String> supportingDepartmentCodes,
+            String reason,
+            OffsetDateTime dueAt,
+            String dependsOnDepartmentCode,
+            String actorId,
+            String actorRole,
+            String actorDistrict) {
         CitizenDevelopmentRequest req = loadRequestAndCheckJurisdiction(referenceId, actorRole, actorDistrict, true);
         String safeReason = sanitizeTextOrReject(reason, "COORDINATION_REASON", referenceId, actorId, actorRole);
 
@@ -130,18 +151,40 @@ public class DepartmentCoordinationService {
             upsertDependency(req, primaryCode, "PRIMARY", "IN_PROGRESS", safeReason, actorId);
         }
 
+        String normalizedPrereq = normalizeCode(dependsOnDepartmentCode);
+        if (normalizedPrereq != null && !normalizedPrereq.isBlank()) {
+            validateActiveDepartment(normalizedPrereq);
+        } else {
+            normalizedPrereq = null;
+        }
+
         if (supportingDepartmentCodes != null) {
             for (String rawSup : supportingDepartmentCodes) {
                 String supCode = normalizeCode(rawSup);
                 if (supCode == null || supCode.isBlank() || supCode.equalsIgnoreCase(primaryCode)) continue;
                 Department supDept = validateActiveDepartment(supCode);
-                upsertDependency(req, supDept.getCode(), "SUPPORTING", "PENDING", safeReason, actorId);
+                if (normalizedPrereq != null && normalizedPrereq.equalsIgnoreCase(supDept.getCode())) {
+                    throw new IllegalArgumentException("Department task " + supDept.getCode() + " cannot depend on itself.");
+                }
+                if (normalizedPrereq != null && createsPrerequisiteCycle(req.getId(), supDept.getCode(), normalizedPrereq)) {
+                    throw new IllegalArgumentException(
+                            "Circular task dependency detected: " + supDept.getCode() + " cannot wait on " + normalizedPrereq + ".");
+                }
+                DepartmentDependency savedDep = upsertDependency(req, supDept.getCode(), "SUPPORTING", "PENDING", safeReason, actorId);
+                if (dueAt != null) {
+                    savedDep.setDueAt(dueAt);
+                }
+                if (normalizedPrereq != null) {
+                    savedDep.setDependsOnDepartmentCode(normalizedPrereq);
+                }
+                dependencyRepository.save(savedDep);
                 notificationService.sendNotification(
                         "ROLE_DISTRICT_REVIEWER",
                         req.getDistrict(),
                         req.getState(),
                         "Supporting Department Added (" + supDept.getCode() + "): " + req.getReferenceId(),
-                        "Grievance " + req.getReferenceId() + " requires supporting coordination from " + supDept.getName() + ".",
+                        "Grievance " + req.getReferenceId() + " requires supporting coordination from " + supDept.getName()
+                                + (normalizedPrereq != null ? " (waiting on " + normalizedPrereq + ")." : "."),
                         "DEPARTMENT_DEPENDENCY_ADDED",
                         req.getPriorityLevel(),
                         "notif-dep-" + req.getId() + "-" + supDept.getCode()
@@ -166,6 +209,19 @@ public class DepartmentCoordinationService {
             String actorId,
             String actorRole,
             String actorDistrict) {
+        return updateDependencyStatus(referenceId, departmentCode, newStatus, null, null, actorId, actorRole, actorDistrict);
+    }
+
+    @Transactional
+    public CoordinationSummaryDto updateDependencyStatus(
+            String referenceId,
+            String departmentCode,
+            String newStatus,
+            OffsetDateTime dueAt,
+            String dependsOnDepartmentCode,
+            String actorId,
+            String actorRole,
+            String actorDistrict) {
         CitizenDevelopmentRequest req = loadRequestAndCheckJurisdiction(referenceId, actorRole, actorDistrict, false);
         String normStatus = newStatus != null ? newStatus.trim().toUpperCase(Locale.ROOT) : "";
         if (!VALID_DEPENDENCY_STATUSES.contains(normStatus)) {
@@ -174,6 +230,42 @@ public class DepartmentCoordinationService {
         DepartmentDependency dep = dependencyRepository
                 .findByRequestIdAndDepartmentCodeIgnoreCase(req.getId(), departmentCode.trim())
                 .orElseThrow(() -> new IllegalArgumentException("Dependency not found for department: " + departmentCode));
+
+        if (dependsOnDepartmentCode != null) {
+            String normalizedPrereq = normalizeCode(dependsOnDepartmentCode);
+            if (normalizedPrereq != null && !normalizedPrereq.isBlank()) {
+                if (normalizedPrereq.equalsIgnoreCase(dep.getDepartmentCode())) {
+                    throw new IllegalArgumentException("Department task " + dep.getDepartmentCode() + " cannot depend on itself.");
+                }
+                validateActiveDepartment(normalizedPrereq);
+                if (createsPrerequisiteCycle(req.getId(), dep.getDepartmentCode(), normalizedPrereq)) {
+                    throw new IllegalArgumentException(
+                            "Circular task dependency detected: " + dep.getDepartmentCode() + " cannot wait on " + normalizedPrereq + ".");
+                }
+                dep.setDependsOnDepartmentCode(normalizedPrereq);
+            } else {
+                dep.setDependsOnDepartmentCode(null);
+            }
+        }
+        if (dueAt != null) {
+            dep.setDueAt(dueAt);
+        }
+
+        // Enforce task prerequisite gate: waiting tasks cannot start or complete until prerequisite completes
+        String prereqCode = normalizeCode(dep.getDependsOnDepartmentCode());
+        if (prereqCode != null && !prereqCode.isBlank()
+                && ("IN_PROGRESS".equals(normStatus) || "COMPLETED".equals(normStatus))) {
+            boolean prereqDone = dependencyRepository
+                    .findByRequestIdAndDepartmentCodeIgnoreCase(req.getId(), prereqCode)
+                    .map(p -> "COMPLETED".equalsIgnoreCase(p.getStatus()))
+                    .orElse(true);
+            if (!prereqDone) {
+                throw new IllegalStateException(
+                        "Task " + dep.getDepartmentCode() + " must wait until prerequisite department "
+                                + prereqCode + " is COMPLETED."
+                );
+            }
+        }
 
         dep.setStatus(normStatus);
         if ("COMPLETED".equals(normStatus)) {
@@ -462,7 +554,7 @@ public class DepartmentCoordinationService {
         );
     }
 
-    private void upsertDependency(
+    private DepartmentDependency upsertDependency(
             CitizenDevelopmentRequest req,
             String deptCode,
             String role,
@@ -480,7 +572,47 @@ public class DepartmentCoordinationService {
         dep.setDependencyReason(reason);
         if (dep.getCreatedBy() == null) dep.setCreatedBy(actorId);
         if ("COMPLETED".equals(status)) dep.setResolvedAt(OffsetDateTime.now());
-        dependencyRepository.save(dep);
+        return dependencyRepository.save(dep);
+    }
+
+    /**
+     * Checks whether adding taskCode -> prereqCode creates a cycle in the linked task graph.
+     */
+    private boolean createsPrerequisiteCycle(UUID requestId, String taskCode, String prereqCode) {
+        Set<String> visited = new HashSet<>();
+        String current = normalizeCode(prereqCode);
+        while (current != null && !current.isBlank()) {
+            if (current.equalsIgnoreCase(taskCode)) return true;
+            if (!visited.add(current)) return true;
+            Optional<DepartmentDependency> next = dependencyRepository
+                    .findByRequestIdAndDepartmentCodeIgnoreCase(requestId, current);
+            current = next.map(d -> normalizeCode(d.getDependsOnDepartmentCode())).orElse(null);
+        }
+        return false;
+    }
+
+    /**
+     * Reusable Extension 03 closure gate: returns department codes whose required tasks
+     * are not yet COMPLETED for the given grievance.
+     */
+    public static List<String> findIncompleteDependencyDepartments(
+            DepartmentDependencyRepository repo, UUID requestId) {
+        if (repo == null || requestId == null) return List.of();
+        return repo.findByRequestIdOrderByCreatedAtAsc(requestId).stream()
+                .filter(d -> !"COMPLETED".equalsIgnoreCase(d.getStatus()))
+                .map(DepartmentDependency::getDepartmentCode)
+                .toList();
+    }
+
+    public static void assertCanCloseGrievance(
+            DepartmentDependencyRepository repo, UUID requestId, String referenceId) {
+        List<String> incomplete = findIncompleteDependencyDepartments(repo, requestId);
+        if (!incomplete.isEmpty()) {
+            throw new IllegalStateException(
+                    "Grievance " + referenceId + " cannot be closed while required department tasks are incomplete: "
+                            + String.join(", ", incomplete)
+            );
+        }
     }
 
     private CitizenDevelopmentRequest loadRequestAndCheckJurisdiction(
@@ -544,12 +676,35 @@ public class DepartmentCoordinationService {
     }
 
     private CoordinationSummaryDto buildSummary(CitizenDevelopmentRequest req) {
-        List<DependencyDto> deps = dependencyRepository.findByRequestIdOrderByCreatedAtAsc(req.getId()).stream()
-                .map(d -> new DependencyDto(
-                        d.getId(), d.getDepartmentCode(), d.getDependencyRole(), d.getStatus(),
-                        d.getAssignedAuthorityRef(), d.getDependencyReason(), d.getCreatedBy(),
-                        d.getCreatedAt(), d.getResolvedAt()
-                )).toList();
+        List<DepartmentDependency> rawDeps = dependencyRepository.findByRequestIdOrderByCreatedAtAsc(req.getId());
+        Map<String, String> statusByDept = new HashMap<>();
+        for (DepartmentDependency d : rawDeps) {
+            if (d.getDepartmentCode() != null) {
+                statusByDept.put(normalizeCode(d.getDepartmentCode()), d.getStatus());
+            }
+        }
+        List<DependencyDto> deps = rawDeps.stream()
+                .map(d -> {
+                    String prereq = normalizeCode(d.getDependsOnDepartmentCode());
+                    boolean waiting = prereq != null && !prereq.isBlank()
+                            && !"COMPLETED".equalsIgnoreCase(d.getStatus())
+                            && !"COMPLETED".equalsIgnoreCase(statusByDept.getOrDefault(prereq, "COMPLETED"));
+                    String execState = "COMPLETED".equalsIgnoreCase(d.getStatus())
+                            ? "COMPLETED"
+                            : waiting
+                            ? "WAITING_ON_PREREQUISITE"
+                            : "BLOCKED".equalsIgnoreCase(d.getStatus())
+                            ? "BLOCKED"
+                            : "IN_PROGRESS".equalsIgnoreCase(d.getStatus())
+                            ? "IN_PROGRESS"
+                            : "READY";
+                    return new DependencyDto(
+                            d.getId(), d.getDepartmentCode(), d.getDependencyRole(), d.getStatus(),
+                            d.getAssignedAuthorityRef(), d.getDependencyReason(), d.getCreatedBy(),
+                            d.getCreatedAt(), d.getResolvedAt(), d.getDueAt(),
+                            d.getDependsOnDepartmentCode(), waiting, execState
+                    );
+                }).toList();
         List<HandoffDto> handoffs = handoffRepository.findByRequestIdOrderByHopNumberAscCreatedAtAsc(req.getId()).stream()
                 .map(h -> new HandoffDto(
                         h.getId(), h.getHopNumber(), h.getFromDepartmentCode(), h.getToDepartmentCode(),

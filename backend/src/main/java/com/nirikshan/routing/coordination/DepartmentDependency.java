@@ -42,6 +42,12 @@ public class DepartmentDependency {
     @Column(name = "resolved_at")
     private OffsetDateTime resolvedAt;
 
+    @Column(name = "due_at")
+    private OffsetDateTime dueAt;
+
+    @Column(name = "depends_on_department_code", length = 64)
+    private String dependsOnDepartmentCode;
+
     @PrePersist
     public void prePersist() {
         if (id == null) id = UUID.randomUUID();
@@ -71,4 +77,8 @@ public class DepartmentDependency {
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
     public OffsetDateTime getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(OffsetDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+    public OffsetDateTime getDueAt() { return dueAt; }
+    public void setDueAt(OffsetDateTime dueAt) { this.dueAt = dueAt; }
+    public String getDependsOnDepartmentCode() { return dependsOnDepartmentCode; }
+    public void setDependsOnDepartmentCode(String dependsOnDepartmentCode) { this.dependsOnDepartmentCode = dependsOnDepartmentCode; }
 }
