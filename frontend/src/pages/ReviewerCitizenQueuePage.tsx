@@ -25,6 +25,12 @@ import {
   fetchPendingAttentionFollowups,
   runFollowupMonitorCheck,
 } from '../api/silentAndOffline';
+import {
+  EscalationTimelineDto,
+  fetchHumanInterventionCases,
+  fetchSimulatedClockDemo,
+  runMissedDeadlineCheck,
+} from '../api/escalations';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
@@ -35,6 +41,9 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [pendingFollowups, setPendingFollowups] = useState<CitizenFollowupItem[]>([]);
   const [followupBusy, setFollowupBusy] = useState(false);
+  const [humanInterventionCases, setHumanInterventionCases] = useState<EscalationTimelineDto[]>([]);
+  const [simClockDemo, setSimClockDemo] = useState<any | null>(null);
+  const [escBusy, setEscBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [coordSummary, setCoordSummary] = useState<CoordinationSummary | null>(null);
@@ -59,6 +68,12 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         setPendingFollowups(fu);
       } catch {
         setPendingFollowups([]);
+      }
+      try {
+        const hi = await fetchHumanInterventionCases();
+        setHumanInterventionCases(hi);
+      } catch {
+        setHumanInterventionCases([]);
       }
     } catch (err: any) {
       const status = err?.response?.status;
@@ -409,6 +424,123 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                     )}
                     {f.citizenResponseText && (
                       <div className="text-xs text-[#15803D]">Latest citizen reply: {f.citizenResponseText}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Extension 07: Escalation Hierarchy & Human Intervention */}
+          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D9E2E3] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#102A43]">
+                  Escalation Hierarchy &amp; Human Intervention ({humanInterventionCases.length})
+                </h2>
+                <p className="text-sm text-[#486581]">
+                  Duty Officer → Supervisor → Senior Officer → HUMAN_INTERVENTION_REQUIRED. Preserves original grievance ID, age, and all deadlines.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={escBusy}
+                  onClick={async () => {
+                    setEscBusy(true);
+                    setError(null);
+                    try {
+                      const res = await runMissedDeadlineCheck();
+                      setFeedback(`Missed-deadline escalation check completed: ${res.escalatedCount} case(s) escalated.`);
+                      await loadQueue();
+                    } catch (err: any) {
+                      setError(err?.response?.data?.message || 'Escalation check failed.');
+                    } finally {
+                      setEscBusy(false);
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium disabled:opacity-50"
+                >
+                  Run Missed-Deadline Check
+                </button>
+                <button
+                  type="button"
+                  disabled={escBusy}
+                  onClick={async () => {
+                    setEscBusy(true);
+                    setError(null);
+                    try {
+                      const res = await fetchSimulatedClockDemo();
+                      setSimClockDemo(res);
+                    } catch (err: any) {
+                      setError(err?.response?.data?.message || 'Unable to run simulated clock demo.');
+                    } finally {
+                      setEscBusy(false);
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-sm font-medium"
+                >
+                  Run Simulated-Clock Demo
+                </button>
+              </div>
+            </div>
+
+            {simClockDemo && (
+              <div className="p-4 bg-[#F7F9F8] border-b border-[#D9E2E3] space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#102A43]">
+                    SYNTHETIC_DEMO_DATA — Simulated Clock Escalation ({simClockDemo.grievanceId})
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#FEE2E2] text-[#B91C1C] font-semibold">
+                    {simClockDemo.finalStatus}
+                  </span>
+                </div>
+                <div className="divide-y divide-[#D9E2E3] bg-white border border-[#D9E2E3] rounded">
+                  {(simClockDemo.timeline || []).map((st: any) => (
+                    <div key={st.step} className="p-2.5 flex flex-wrap justify-between gap-2">
+                      <div>
+                        <strong>Step {st.step}:</strong> {st.event}
+                        {st.previousLevel && ` (${st.previousLevel} → ${st.newLevel})`}
+                        {st.newOwner && ` • Owner: ${st.newOwner}`}
+                      </div>
+                      <span className="font-mono text-[#486581]">{st.simulatedClock}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {humanInterventionCases.length === 0 ? (
+              <div className="p-5 text-sm text-[#486581]">
+                No grievances currently flagged for HUMAN_INTERVENTION_REQUIRED.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#D9E2E3]">
+                {humanInterventionCases.map((c) => (
+                  <div key={c.requestId} className="p-4 space-y-1.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-[#102A43]">{c.referenceId}</span>
+                        <span className="px-2 py-0.5 rounded bg-[#FEE2E2] text-[#B91C1C] text-xs font-semibold">
+                          {c.currentEscalationTier}
+                        </span>
+                        <span className="text-xs text-[#486581]">Owner: {c.currentOwnerRef || 'Unassigned'}</span>
+                      </div>
+                      <span className="text-xs text-[#486581]">
+                        Created: {new Date(c.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {c.humanInterventionReason && (
+                      <div className="text-xs text-[#B91C1C]">{c.humanInterventionReason}</div>
+                    )}
+                    {c.events.length > 0 && (
+                      <div className="text-xs text-[#334E68] space-y-0.5 pt-1">
+                        {c.events.map((ev) => (
+                          <div key={ev.id}>
+                            • {ev.previousLevel} → {ev.newLevel} ({ev.triggerType}) • Notification: {ev.notificationStatus}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 ))}

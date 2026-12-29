@@ -217,6 +217,18 @@ public class CitizenDevelopmentRequest {
     @Column(name = "followup_attention_reason", columnDefinition = "TEXT")
     private String followupAttentionReason;
 
+    @Column(name = "current_escalation_tier", length = 48, nullable = false)
+    private String currentEscalationTier = "DUTY_OFFICER";
+
+    @Column(name = "escalation_owner_ref", length = 128)
+    private String escalationOwnerRef;
+
+    @Column(name = "escalation_owner_role", length = 64)
+    private String escalationOwnerRole;
+
+    @Column(name = "human_intervention_reason", columnDefinition = "TEXT")
+    private String humanInterventionReason;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
@@ -368,4 +380,12 @@ public class CitizenDevelopmentRequest {
     public void setFollowupAttentionRequired(boolean followupAttentionRequired) { this.followupAttentionRequired = followupAttentionRequired; }
     public String getFollowupAttentionReason() { return followupAttentionReason; }
     public void setFollowupAttentionReason(String followupAttentionReason) { this.followupAttentionReason = followupAttentionReason; }
+    public String getCurrentEscalationTier() { return currentEscalationTier; }
+    public void setCurrentEscalationTier(String currentEscalationTier) { this.currentEscalationTier = currentEscalationTier; }
+    public String getEscalationOwnerRef() { return escalationOwnerRef; }
+    public void setEscalationOwnerRef(String escalationOwnerRef) { this.escalationOwnerRef = escalationOwnerRef; }
+    public String getEscalationOwnerRole() { return escalationOwnerRole; }
+    public void setEscalationOwnerRole(String escalationOwnerRole) { this.escalationOwnerRole = escalationOwnerRole; }
+    public String getHumanInterventionReason() { return humanInterventionReason; }
+    public void setHumanInterventionReason(String humanInterventionReason) { this.humanInterventionReason = humanInterventionReason; }
 }

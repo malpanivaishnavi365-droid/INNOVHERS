@@ -6,6 +6,11 @@ import {
   fetchCitizenFollowups,
   submitCitizenFollowupReply,
 } from '../api/silentAndOffline';
+import {
+  EscalationTimelineDto,
+  disputeAndReopenComplaint,
+  fetchCitizenEscalationTimeline,
+} from '../api/escalations';
 
 const CITIZEN_TOKEN_KEY = 'nirikshan_citizen_token';
 
@@ -60,6 +65,8 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
   const [followupsByRef, setFollowupsByRef] = useState<Record<string, CitizenFollowupItem[]>>({});
   const [replyTextByRef, setReplyTextByRef] = useState<Record<string, string>>({});
   const [replyBusyRef, setReplyBusyRef] = useState<string | null>(null);
+  const [escalationByRef, setEscalationByRef] = useState<Record<string, EscalationTimelineDto>>({});
+  const [disputeBusyRef, setDisputeBusyRef] = useState<string | null>(null);
 
   const loadCitizenData = async (tok: string) => {
     try {
@@ -448,9 +455,100 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Not Resolved (Reopen)</span>
                       </button>
+                      <button
+                        type="button"
+                        disabled={disputeBusyRef === c.referenceId}
+                        onClick={async () => {
+                          if (!token) return;
+                          setDisputeBusyRef(c.referenceId);
+                          try {
+                            const reason = (verifyRemarks[c.referenceId] || '').trim() || 'Citizen disputed resolution; issue persists.';
+                            const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null);
+                            setEscalationByRef((p) => ({ ...p, [c.referenceId]: tl }));
+                            await loadCitizenData(token);
+                          } finally {
+                            setDisputeBusyRef(null);
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-[#102A43] text-white rounded font-semibold disabled:opacity-50"
+                      >
+                        {disputeBusyRef === c.referenceId ? 'Reopening...' : 'Dispute & Escalate'}
+                      </button>
                     </div>
                   </div>
                 )}
+                {c.status === 'CLOSED' && (
+                  <div className="pt-1 flex flex-wrap items-center gap-2">
+                    <input
+                      value={verifyRemarks[c.referenceId] || ''}
+                      onChange={(e) => setVerifyRemarks((p) => ({ ...p, [c.referenceId]: e.target.value }))}
+                      placeholder="Reason to dispute closed resolution..."
+                      className="flex-1 bg-white border border-[#CBD5E1] rounded px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={disputeBusyRef === c.referenceId}
+                      onClick={async () => {
+                        if (!token) return;
+                        setDisputeBusyRef(c.referenceId);
+                        try {
+                          const reason = (verifyRemarks[c.referenceId] || '').trim() || 'Citizen disputed closed resolution.';
+                          const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null);
+                          setEscalationByRef((p) => ({ ...p, [c.referenceId]: tl }));
+                          await loadCitizenData(token);
+                        } finally {
+                          setDisputeBusyRef(null);
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-[#102A43] text-white rounded font-semibold disabled:opacity-50"
+                    >
+                      {disputeBusyRef === c.referenceId ? 'Reopening...' : 'Dispute & Reopen Same ID'}
+                    </button>
+                  </div>
+                )}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!token) return;
+                      if (escalationByRef[c.referenceId]) {
+                        setEscalationByRef((p) => {
+                          const next = { ...p };
+                          delete next[c.referenceId];
+                          return next;
+                        });
+                        return;
+                      }
+                      try {
+                        const tl = await fetchCitizenEscalationTimeline(c.referenceId, token, null);
+                        setEscalationByRef((p) => ({ ...p, [c.referenceId]: tl }));
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="text-[11px] text-[#0F6E6A] underline font-medium"
+                  >
+                    {escalationByRef[c.referenceId] ? 'Hide Escalation Timeline' : 'View Escalation & Deadline Timeline'}
+                  </button>
+                  {escalationByRef[c.referenceId] && (
+                    <div className="mt-2 bg-white border border-[#D9E2E3] rounded p-2.5 space-y-1.5 text-[11px]">
+                      <div className="font-semibold text-[#102A43]">
+                        Tier: {escalationByRef[c.referenceId].currentEscalationTier} • Status: {escalationByRef[c.referenceId].status}
+                        {escalationByRef[c.referenceId].humanInterventionRequired ? ' • HUMAN INTERVENTION REQUIRED' : ''}
+                      </div>
+                      {escalationByRef[c.referenceId].events.length === 0 ? (
+                        <div className="text-[#64748B]">No escalations recorded yet (Duty Officer tier).</div>
+                      ) : (
+                        escalationByRef[c.referenceId].events.map((ev) => (
+                          <div key={ev.id} className="border-t border-[#E8EEEF] pt-1 text-[#334E68]">
+                            <strong>{ev.previousLevel} → {ev.newLevel}</strong> ({ev.triggerType}) • {ev.triggerReason}
+                            {ev.newDeadline && ` • Next Deadline: ${new Date(ev.newDeadline).toLocaleString()}`}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
           </div>
