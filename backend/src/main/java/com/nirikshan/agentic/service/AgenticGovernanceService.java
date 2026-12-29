@@ -153,6 +153,8 @@ public class AgenticGovernanceService {
     private RagVectorPersistenceService ragVectorService;
     @Autowired(required = false)
     private SimulatedDepartmentNotificationService simulatedDeptNotificationService;
+    @Autowired(required = false)
+    private com.nirikshan.policy.service.LivePolicyService livePolicyService;
 
     public record ResolutionConfirmDto(
             @NotBlank @Size(min = 16, max = 128) String trackingToken,
@@ -708,6 +710,19 @@ public class AgenticGovernanceService {
                 : (dto.urgency() != null ? dto.urgency() : "MEDIUM");
         OffsetDateTime submittedAt = OffsetDateTime.now();
 
+        var liveDecisionOpt = (livePolicyService != null && dto.categoryId() != null && !dto.categoryId().isBlank())
+                ? livePolicyService.tryEvaluateEffectivePolicy(dto.categoryId(), dto.block(), submittedAt.toLocalDate(), null)
+                : java.util.Optional.<com.nirikshan.policy.dto.PolicyDtos.EffectivePolicyDecision>empty();
+        if (liveDecisionOpt.isPresent()) {
+            var liveDecision = liveDecisionOpt.get();
+            if (!sensitiveText || registrySensitive) {
+                resolvedDepartmentCode = liveDecision.departmentId();
+            }
+            if (liveDecision.sensitive() || liveDecision.identityHiding()) {
+                sensitive = true;
+            }
+        }
+
         CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
         req.setReferenceId(refId);
         req.setTrackingTokenHash(sha256(rawToken));
@@ -732,7 +747,14 @@ public class AgenticGovernanceService {
         req.setAssignedDepartmentCode(resolvedDepartmentCode);
         req.setPriorityLevel(validatedPriority);
         req.setCreatedAt(submittedAt);
-        int slaDays = categoryResolved ? categoryRule.getSlaDays() : 7;
+        int slaDays = liveDecisionOpt.map(com.nirikshan.policy.dto.PolicyDtos.EffectivePolicyDecision::slaDays)
+                .orElse(categoryResolved ? categoryRule.getSlaDays() : 7);
+        liveDecisionOpt.ifPresent(d -> {
+            req.setPolicyVersionId(d.policyVersionId());
+            req.setAssignedAuthorityRef(d.dutyOfficer());
+            req.setEvidenceMode(d.evidenceMode());
+            req.setEscalationHoursSpec(d.escalationHours());
+        });
         req.setResponseDeadlineAt(submittedAt.plusDays(slaDays));
         req.setResolutionTargetAt(submittedAt.plusDays(slaDays));
         req.setStatus(humanReview ? "HUMAN_REVIEW_REQUIRED" : "SUBMITTED");

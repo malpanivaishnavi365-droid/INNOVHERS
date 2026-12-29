@@ -393,7 +393,7 @@ public class HackFusionDatasetIngestionService {
     }
 
     /** RFC-4180 compliant CSV parser supporting quoted commas, escaped quotes, and multiline cells. */
-    static List<Map<String, String>> parseCsv(String content) {
+    public static List<Map<String, String>> parseCsv(String content) {
         List<List<String>> table = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder cell = new StringBuilder();

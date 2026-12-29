@@ -64,6 +64,8 @@ public class JanAavashyaktaService {
     private GrievanceBatchService grievanceBatchService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DepartmentRoutingService departmentRoutingService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.policy.service.LivePolicyService livePolicyService;
 
     public JanAavashyaktaService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -96,6 +98,9 @@ public class JanAavashyaktaService {
         entity.setTrackingTokenHash(sha256(rawTrackingToken));
         entity.setTitle(dto.title().trim());
         entity.setCategory(dto.category().trim().toUpperCase());
+        entity.setCategoryId(trimOrNull(dto.categoryId()));
+        entity.setSubcategory(trimOrNull(dto.subcategory()));
+        entity.setIntakeAnswersJson(trimOrNull(dto.answersJson()));
         entity.setState(dto.state().trim());
         entity.setDistrict(dto.district().trim());
         entity.setBlockTaluka(trimOrNull(dto.blockTaluka()));
@@ -133,12 +138,42 @@ public class JanAavashyaktaService {
             grievanceBatchService.enrollComplaint(saved);
         }
 
-        Optional<String> resolvedDept = DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(saved.getCategory());
+        var liveDecisionOpt = livePolicyService != null
+                ? livePolicyService.tryEvaluateEffectivePolicy(
+                        saved.getCategoryId() != null ? saved.getCategoryId() : saved.getCategory(),
+                        saved.getBlockTaluka(),
+                        saved.getCreatedAt() != null ? saved.getCreatedAt().toLocalDate() : java.time.LocalDate.now(),
+                        saved.getIntakeAnswersJson())
+                : Optional.<com.nirikshan.policy.dto.PolicyDtos.EffectivePolicyDecision>empty();
+
+        Optional<String> resolvedDept = liveDecisionOpt
+                .map(com.nirikshan.policy.dto.PolicyDtos.EffectivePolicyDecision::departmentId);
+        if (resolvedDept.isEmpty()) {
+            resolvedDept = DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(saved.getCategory());
+        }
         if (resolvedDept.isPresent()) {
             String deptCode = resolvedDept.get();
             saved.setAssignedDepartmentCode(deptCode);
             if (saved.getPriorityLevel() == null || saved.getPriorityLevel().isBlank()) {
                 saved.setPriorityLevel("MEDIUM");
+            }
+            if (liveDecisionOpt.isPresent()) {
+                var d = liveDecisionOpt.get();
+                saved.setPolicyVersionId(d.policyVersionId());
+                saved.setAssignedAuthorityRef(d.dutyOfficer());
+                saved.setEvidenceMode(d.evidenceMode());
+                saved.setEscalationHoursSpec(d.escalationHours());
+                if (d.missingOrInvalidFields() != null && !d.missingOrInvalidFields().isEmpty()) {
+                    saved.setMissingOrInvalidFields(String.join("|", d.missingOrInvalidFields()));
+                }
+                if (d.sensitive() || d.identityHiding()) {
+                    saved.setConfidential(true);
+                    saved.setStatus("HUMAN_REVIEW_REQUIRED");
+                    saved.setModerationStatus("MANDATORY_HUMAN_REVIEW");
+                }
+                OffsetDateTime base = saved.getCreatedAt() != null ? saved.getCreatedAt() : OffsetDateTime.now();
+                saved.setResponseDeadlineAt(base.plusDays(d.slaDays()));
+                saved.setResolutionTargetAt(base.plusDays(d.slaDays()));
             }
             if (saved.getResponseDeadlineAt() == null) {
                 OffsetDateTime now = OffsetDateTime.now();

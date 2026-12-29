@@ -1,5 +1,6 @@
 package com.nirikshan.citizen.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -83,8 +84,22 @@ public final class CitizenDtos {
             @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
             @Size(max = 150) String citizenNamePrivate,
             @Size(max = 150) String citizenContactPrivate,
-            @AssertTrue(message = "Privacy and consent declaration must be accepted.") boolean consentGiven
-    ) {}
+            @AssertTrue(message = "Privacy and consent declaration must be accepted.") boolean consentGiven,
+            @Size(max = 16) String categoryId,
+            @Size(max = 255) String subcategory,
+            @JsonAlias("answers_json") @Size(max = 8000) String answersJson
+    ) {
+        public CreateCitizenRequestDto(
+                String title, String category, String state, String district,
+                String blockTaluka, String gramPanchayat, String villageLocality,
+                String description, String reasonForNeed, Integer estimatedPeopleAffected,
+                BigDecimal latitude, BigDecimal longitude, String citizenNamePrivate,
+                String citizenContactPrivate, boolean consentGiven) {
+            this(title, category, state, district, blockTaluka, gramPanchayat, villageLocality,
+                    description, reasonForNeed, estimatedPeopleAffected, latitude, longitude,
+                    citizenNamePrivate, citizenContactPrivate, consentGiven, null, null, null);
+        }
+    }
 
     public record CitizenRequestCreationResponse(
             String referenceId,

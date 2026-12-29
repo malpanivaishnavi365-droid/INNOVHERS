@@ -46,6 +46,6 @@ class HackFusionDatasetIngestionIntegrationTest {
         // Verify department_directory metadata enrichment (mock_webhook_id)
         String mockWebhook = jdbcTemplate.queryForObject(
                 "SELECT mock_webhook_id FROM departments WHERE code = 'D001'", String.class);
-        assertThat(mockWebhook).isEqualTo("WH-D001");
+        assertThat(mockWebhook).isEqualTo("MOCK-WEBHOOK-D001");
     }
 }

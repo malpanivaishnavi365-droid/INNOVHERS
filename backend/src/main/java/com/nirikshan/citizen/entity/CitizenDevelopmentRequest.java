@@ -1,6 +1,8 @@
 package com.nirikshan.citizen.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -172,6 +174,34 @@ public class CitizenDevelopmentRequest {
     @Column(name = "routed_inspector_ref", length = 128)
     private String routedInspectorRef;
 
+    @Column(name = "policy_version_id", length = 64)
+    private String policyVersionId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "intake_answers_json", columnDefinition = "jsonb")
+    private String intakeAnswersJson;
+
+    @Column(name = "missing_or_invalid_fields", columnDefinition = "TEXT")
+    private String missingOrInvalidFields;
+
+    @Column(name = "evidence_mode", length = 32)
+    private String evidenceMode;
+
+    @Column(name = "escalation_hours_spec", length = 32)
+    private String escalationHoursSpec;
+
+    @Column(name = "escalation_level", nullable = false)
+    private int escalationLevel = 0;
+
+    @Column(name = "escalation_timer_started_at")
+    private OffsetDateTime escalationTimerStartedAt;
+
+    @Column(name = "escalation_deadline_at")
+    private OffsetDateTime escalationDeadlineAt;
+
+    @Column(name = "human_intervention_flagged", nullable = false)
+    private boolean humanInterventionFlagged = false;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
@@ -295,4 +325,22 @@ public class CitizenDevelopmentRequest {
     public void setAiVerificationSummary(String aiVerificationSummary) { this.aiVerificationSummary = aiVerificationSummary; }
     public String getRoutedInspectorRef() { return routedInspectorRef; }
     public void setRoutedInspectorRef(String routedInspectorRef) { this.routedInspectorRef = routedInspectorRef; }
+    public String getPolicyVersionId() { return policyVersionId; }
+    public void setPolicyVersionId(String policyVersionId) { this.policyVersionId = policyVersionId; }
+    public String getIntakeAnswersJson() { return intakeAnswersJson; }
+    public void setIntakeAnswersJson(String intakeAnswersJson) { this.intakeAnswersJson = intakeAnswersJson; }
+    public String getMissingOrInvalidFields() { return missingOrInvalidFields; }
+    public void setMissingOrInvalidFields(String missingOrInvalidFields) { this.missingOrInvalidFields = missingOrInvalidFields; }
+    public String getEvidenceMode() { return evidenceMode; }
+    public void setEvidenceMode(String evidenceMode) { this.evidenceMode = evidenceMode; }
+    public String getEscalationHoursSpec() { return escalationHoursSpec; }
+    public void setEscalationHoursSpec(String escalationHoursSpec) { this.escalationHoursSpec = escalationHoursSpec; }
+    public int getEscalationLevel() { return escalationLevel; }
+    public void setEscalationLevel(int escalationLevel) { this.escalationLevel = escalationLevel; }
+    public OffsetDateTime getEscalationTimerStartedAt() { return escalationTimerStartedAt; }
+    public void setEscalationTimerStartedAt(OffsetDateTime escalationTimerStartedAt) { this.escalationTimerStartedAt = escalationTimerStartedAt; }
+    public OffsetDateTime getEscalationDeadlineAt() { return escalationDeadlineAt; }
+    public void setEscalationDeadlineAt(OffsetDateTime escalationDeadlineAt) { this.escalationDeadlineAt = escalationDeadlineAt; }
+    public boolean isHumanInterventionFlagged() { return humanInterventionFlagged; }
+    public void setHumanInterventionFlagged(boolean humanInterventionFlagged) { this.humanInterventionFlagged = humanInterventionFlagged; }
 }
