@@ -50,6 +50,30 @@ public class CitizenComplaintPhoto {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "evidence_phase", length = 24, nullable = false)
+    private String evidencePhase = "BEFORE";
+
+    @Column(name = "perceptual_hash", length = 32)
+    private String perceptualHash;
+
+    @Column(name = "crop_signature", length = 128)
+    private String cropSignature;
+
+    @Column(name = "blur_score")
+    private Double blurScore;
+
+    @Column(name = "brightness_score")
+    private Double brightnessScore;
+
+    @Column(name = "image_width")
+    private Integer imageWidth;
+
+    @Column(name = "image_height")
+    private Integer imageHeight;
+
+    @Column(name = "exif_timestamp_present", nullable = false)
+    private boolean exifTimestampPresent = false;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
@@ -84,4 +108,20 @@ public class CitizenComplaintPhoto {
     public void setCapturedAt(OffsetDateTime capturedAt) { this.capturedAt = capturedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+    public String getEvidencePhase() { return evidencePhase; }
+    public void setEvidencePhase(String evidencePhase) { this.evidencePhase = evidencePhase; }
+    public String getPerceptualHash() { return perceptualHash; }
+    public void setPerceptualHash(String perceptualHash) { this.perceptualHash = perceptualHash; }
+    public String getCropSignature() { return cropSignature; }
+    public void setCropSignature(String cropSignature) { this.cropSignature = cropSignature; }
+    public Double getBlurScore() { return blurScore; }
+    public void setBlurScore(Double blurScore) { this.blurScore = blurScore; }
+    public Double getBrightnessScore() { return brightnessScore; }
+    public void setBrightnessScore(Double brightnessScore) { this.brightnessScore = brightnessScore; }
+    public Integer getImageWidth() { return imageWidth; }
+    public void setImageWidth(Integer imageWidth) { this.imageWidth = imageWidth; }
+    public Integer getImageHeight() { return imageHeight; }
+    public void setImageHeight(Integer imageHeight) { this.imageHeight = imageHeight; }
+    public boolean isExifTimestampPresent() { return exifTimestampPresent; }
+    public void setExifTimestampPresent(boolean exifTimestampPresent) { this.exifTimestampPresent = exifTimestampPresent; }
 }

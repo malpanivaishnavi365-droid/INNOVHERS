@@ -14,6 +14,11 @@ import {
   fetchCoordinationSummary,
   registerDepartmentDependencies,
 } from '../api/coordination';
+import {
+  EvidenceAssessmentItem,
+  fetchRequestEvidenceAssessments,
+  submitEvidenceReviewDecision,
+} from '../api/evidence';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
@@ -28,6 +33,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [handoffDept, setHandoffDept] = useState('ROADS_CIVIL');
   const [handoffReason, setHandoffReason] = useState('');
   const [supportingDept, setSupportingDept] = useState('WATER');
+  const [evidenceRef, setEvidenceRef] = useState<string | null>(null);
+  const [evidenceAssessments, setEvidenceAssessments] = useState<EvidenceAssessmentItem[]>([]);
 
   const loadQueue = async () => {
     setLoading(true);
@@ -138,6 +145,32 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       setFeedback(`Added supporting department ${supportingDept} to ${coordSummary.referenceId}.`);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add supporting department.');
+    }
+  };
+
+  const handleOpenEvidence = async (referenceId: string) => {
+    setError(null);
+    setEvidenceRef(referenceId);
+    try {
+      const list = await fetchRequestEvidenceAssessments(referenceId);
+      setEvidenceAssessments(list);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load field evidence assessments.');
+    }
+  };
+
+  const handleEvidenceDecision = async (
+    assessmentId: string,
+    decision: 'APPROVED' | 'REJECTED' | 'ADDITIONAL_EVIDENCE_REQUESTED'
+  ) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await submitEvidenceReviewDecision(assessmentId, decision, `Reviewer decision: ${decision}`);
+      setFeedback(`Recorded evidence decision: ${decision}.`);
+      if (evidenceRef) await handleOpenEvidence(evidenceRef);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to record evidence review decision.');
     }
   };
 
@@ -346,6 +379,13 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                                 <GitFork className="h-3.5 w-3.5" />
                                 <span>Coordinate</span>
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEvidence(r.referenceId)}
+                                className="px-3 py-1.5 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] text-sm font-medium"
+                              >
+                                Evidence
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -485,6 +525,72 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   )}
                 </form>
               </div>
+            </section>
+          )}
+
+          {evidenceRef && (
+            <section className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#D9E2E3] pb-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-[#102A43]">Field evidence &amp; anti-spoofing review: {evidenceRef}</h2>
+                  <p className="text-sm text-[#486581]">
+                    Automated before/after comparisons require authorized human reviewer confirmation.
+                  </p>
+                </div>
+                <button type="button" onClick={() => setEvidenceRef(null)} className="text-sm text-[#486581] hover:text-[#102A43]">
+                  Close
+                </button>
+              </div>
+              {evidenceAssessments.length === 0 ? (
+                <div className="text-sm text-[#486581]">No before/after evidence assessments recorded yet for {evidenceRef}.</div>
+              ) : (
+                <div className="space-y-3">
+                  {evidenceAssessments.map((ev) => (
+                    <div key={ev.id} className="border border-[#D9E2E3] rounded-[8px] p-4 space-y-2 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#102A43]">
+                          Status: {ev.overallStatus} • Decision: {ev.reviewerDecision}
+                        </span>
+                        <span className="text-xs text-[#486581]">{new Date(ev.createdAt).toLocaleString()}</span>
+                      </div>
+                      <div className="text-[#334E68]">{ev.visualChangeSummary}</div>
+                      <div className="text-xs text-[#486581]">
+                        Duplicate: {ev.duplicateReuseStatus} • Cropped: {ev.croppedCopyStatus} • Location: {ev.locationConsistencyStatus} • Timestamp: {ev.timestampConsistencyStatus} • Quality: {ev.imageQualityStatus}
+                      </div>
+                      <div className="text-[#102A43]">{ev.explanation}</div>
+                      {ev.concernChecks.length > 0 && (
+                        <div className="text-xs text-[#B91C1C]">Concerns: {ev.concernChecks.join(' | ')}</div>
+                      )}
+                      {ev.missingMetadata.length > 0 && (
+                        <div className="text-xs text-[#B45309]">Missing metadata: {ev.missingMetadata.join(' | ')}</div>
+                      )}
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEvidenceDecision(ev.id, 'APPROVED')}
+                          className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-xs font-medium"
+                        >
+                          Approve evidence
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEvidenceDecision(ev.id, 'ADDITIONAL_EVIDENCE_REQUESTED')}
+                          className="px-3 py-1.5 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-xs font-medium"
+                        >
+                          Request additional photo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEvidenceDecision(ev.id, 'REJECTED')}
+                          className="px-3 py-1.5 rounded-[6px] border border-[#B91C1C]/40 text-[#B91C1C] text-xs font-medium"
+                        >
+                          Reject evidence
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           )}
         </div>

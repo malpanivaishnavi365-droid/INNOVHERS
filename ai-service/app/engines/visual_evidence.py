@@ -625,3 +625,243 @@ def evaluate_visual_evidence(
         humanVerificationRecommendation=recommendation,
         findings=findings,
     )
+
+
+def _has_informative_phash(phash: str) -> bool:
+    if not is_valid_phash(phash):
+        return False
+    bits = bin(int(phash.strip().lower(), 16)).count("1")
+    return 4 <= bits <= 60
+
+
+def compare_before_after_evidence(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Extension 04: Before-vs-After Field Verification & Anti-Spoofing Comparison
+    built directly inside VisualEvidenceConsistencyEngine.
+
+    Safety invariants:
+      - Missing GPS, missing timestamp, or blurry/dark images are NEVER treated as fraud.
+      - Never claims AI has conclusively proved a repair happened.
+      - Doubtful or inconsistent evidence is always routed to human review.
+    """
+    before_photos: List[Dict[str, Any]] = payload.get("beforePhotos") or []
+    after_photo: Optional[Dict[str, Any]] = payload.get("afterPhoto")
+    other_photos: List[Dict[str, Any]] = payload.get("otherComplaintPhotos") or []
+    complaint_lat = payload.get("complaintLatitude")
+    complaint_lon = payload.get("complaintLongitude")
+    complaint_submitted = parse_and_normalize_timestamp(payload.get("complaintSubmittedAt"))
+
+    matched_checks: List[str] = []
+    concern_checks: List[str] = []
+    missing_metadata: List[str] = []
+
+    if not after_photo:
+        missing_metadata.append("AFTER photograph not submitted")
+        return {
+            "overallStatus": "INSUFFICIENT_EVIDENCE",
+            "visualComparisonStatus": "INSUFFICIENT_EVIDENCE",
+            "duplicateReuseStatus": "NOT_EVALUATED",
+            "croppedCopyStatus": "NOT_EVALUATED",
+            "locationConsistencyStatus": "LOCATION_UNAVAILABLE",
+            "timestampConsistencyStatus": "TIMESTAMP_MISSING",
+            "imageQualityStatus": "INSUFFICIENT_EVIDENCE",
+            "visualChangeSummary": "No AFTER photograph was provided for comparison.",
+            "matchedChecks": matched_checks,
+            "concernChecks": concern_checks,
+            "missingMetadata": missing_metadata,
+            "explanation": "Additional AFTER photograph evidence is required before comparison can be completed.",
+            "additionalEvidenceRequested": True,
+            "humanReviewRequired": True,
+        }
+
+    after_sha = (after_photo.get("sha256") or "").strip().lower()
+    after_phash = (after_photo.get("perceptualHash") or "").strip().lower()
+    after_lat = after_photo.get("latitude")
+    after_lon = after_photo.get("longitude")
+    after_ts = parse_and_normalize_timestamp(after_photo.get("capturedAt"))
+    after_blur = after_photo.get("blurScore")
+    after_brightness = after_photo.get("brightnessScore")
+
+    # 1. Image Clarity / Quality Check
+    image_quality_status = "QUALITY_ACCEPTABLE"
+    if after_blur is not None and float(after_blur) < 4.0:
+        image_quality_status = "UNCLEAR_PHOTO_QUALITY"
+        concern_checks.append(f"AFTER photo appears too blurry for reliable visual inspection (clarity={float(after_blur):.2f}).")
+    if after_brightness is not None:
+        b = float(after_brightness)
+        if b < 35.0:
+            image_quality_status = "UNCLEAR_PHOTO_QUALITY"
+            concern_checks.append(f"AFTER photo appears too dark for clear verification (brightness={b:.1f}/255).")
+        elif b > 235.0:
+            image_quality_status = "UNCLEAR_PHOTO_QUALITY"
+            concern_checks.append(f"AFTER photo appears overexposed (brightness={b:.1f}/255).")
+    if image_quality_status == "QUALITY_ACCEPTABLE":
+        matched_checks.append("AFTER photo clarity and lighting are acceptable for inspection.")
+
+    # 2. Reused / Duplicate Photo Detection (against BEFORE & other complaints)
+    duplicate_reuse_status = "NO_REUSE_DETECTED"
+    cropped_copy_status = "NO_CROPPED_COPY_DETECTED"
+    reference_pool = [(p, "BEFORE") for p in before_photos] + [(p, "OTHER_COMPLAINT") for p in other_photos]
+
+    for ref, source_label in reference_pool:
+        ref_sha = (ref.get("sha256") or "").strip().lower()
+        ref_phash = (ref.get("perceptualHash") or "").strip().lower()
+        ref_crop_sig = ref.get("cropSignature") or ""
+        ref_name = ref.get("fileName") or source_label
+
+        if after_sha and ref_sha and after_sha == ref_sha:
+            duplicate_reuse_status = "REUSED_PHOTO_DETECTED"
+            concern_checks.append(f"AFTER photo matches exact checksum of {source_label} photo ({ref_name}).")
+            break
+
+        if _has_informative_phash(after_phash) and _has_informative_phash(ref_phash):
+            dist = hamming_distance(after_phash, ref_phash)
+            if dist is not None and dist <= 4:
+                duplicate_reuse_status = "REUSED_PHOTO_DETECTED"
+                concern_checks.append(f"AFTER photo is visually identical to {source_label} photo ({ref_name}, pHash distance={dist}).")
+                break
+
+        # 3. Cropped / Modified Copy Detection via multi-region cropSignature
+        if _has_informative_phash(after_phash) and ref_crop_sig:
+            for sub_hash in str(ref_crop_sig).split("|"):
+                sub_clean = sub_hash.strip().lower()
+                if _has_informative_phash(sub_clean):
+                    cdist = hamming_distance(after_phash, sub_clean)
+                    if cdist is not None and cdist <= 6:
+                        cropped_copy_status = "CROPPED_COPY_SUSPECTED"
+                        concern_checks.append(
+                            f"AFTER photo closely matches a cropped/sub-region of {source_label} photo ({ref_name}, distance={cdist})."
+                        )
+                        break
+            if cropped_copy_status == "CROPPED_COPY_SUSPECTED":
+                break
+
+    if duplicate_reuse_status == "NO_REUSE_DETECTED":
+        matched_checks.append("No exact or near-identical photograph reuse detected.")
+    if cropped_copy_status == "NO_CROPPED_COPY_DETECTED":
+        matched_checks.append("No cropped-copy match detected against prior evidence.")
+
+    # 4. Visual Comparison (BEFORE vs AFTER)
+    if not before_photos:
+        visual_comparison_status = "INSUFFICIENT_EVIDENCE"
+        visual_change_summary = "No original BEFORE photograph was attached; AFTER photograph was evaluated independently."
+        missing_metadata.append("Original BEFORE photograph unavailable for side-by-side comparison.")
+    elif duplicate_reuse_status != "NO_REUSE_DETECTED":
+        visual_comparison_status = "INCONSISTENT"
+        visual_change_summary = "AFTER photograph appears to reuse an earlier photograph rather than showing a new post-repair state."
+    elif cropped_copy_status != "NO_CROPPED_COPY_DETECTED":
+        visual_comparison_status = "INCONSISTENT"
+        visual_change_summary = "AFTER photograph appears similar to a cropped region of prior evidence; human review required."
+    else:
+        first_before = before_photos[0]
+        b_phash = (first_before.get("perceptualHash") or "").strip().lower()
+        dist = hamming_distance(after_phash, b_phash) if (is_valid_phash(after_phash) and is_valid_phash(b_phash)) else None
+        if dist is not None:
+            visual_comparison_status = "VISUAL_CHANGE_OBSERVED"
+            visual_change_summary = (
+                f"Visible structural/scene differences detected between BEFORE and AFTER photographs (pHash distance={dist}/64 bits). "
+                "This indicates visual change, not conclusive proof of repair."
+            )
+            matched_checks.append("Visible differences observed between BEFORE and AFTER photographs.")
+        else:
+            visual_comparison_status = "POSSIBLE_MATCH"
+            visual_change_summary = "BEFORE and AFTER photographs were compared; perceptual hash metadata was partial."
+
+    # 5. Location Consistency
+    target_lat = complaint_lat
+    target_lon = complaint_lon
+    if (target_lat is None or target_lon is None) and before_photos:
+        target_lat = before_photos[0].get("latitude")
+        target_lon = before_photos[0].get("longitude")
+
+    if after_lat is None or after_lon is None:
+        location_status = "LOCATION_UNAVAILABLE"
+        missing_metadata.append("GPS coordinates unavailable on AFTER photograph (not treated as fraud).")
+    elif target_lat is None or target_lon is None:
+        location_status = "LOCATION_UNCERTAIN"
+        missing_metadata.append("Reference complaint/BEFORE GPS coordinates unavailable for distance verification.")
+    else:
+        meters = haversine_distance_meters(float(after_lat), float(after_lon), float(target_lat), float(target_lon))
+        if meters is None:
+            location_status = "LOCATION_UNCERTAIN"
+        elif meters <= 250.0:
+            location_status = "LOCATION_CONSISTENT"
+            matched_checks.append(f"AFTER photo GPS is within {meters:.0f}m of complaint/BEFORE location.")
+        elif meters <= 1000.0:
+            location_status = "LOCATION_UNCERTAIN"
+            concern_checks.append(f"AFTER photo GPS is {meters:.0f}m from reference location (moderate offset).")
+        else:
+            location_status = "LOCATION_POTENTIALLY_INCONSISTENT"
+            concern_checks.append(f"AFTER photo GPS is {meters:.0f}m away from complaint/BEFORE location (> 1000m).")
+
+    # 6. Timestamp Consistency
+    before_ts = parse_and_normalize_timestamp(before_photos[0].get("capturedAt")) if before_photos else None
+    if after_ts is None:
+        timestamp_status = "TIMESTAMP_MISSING"
+        missing_metadata.append("EXIF/capture timestamp unavailable on AFTER photograph (not treated as fraud).")
+    else:
+        now_utc = datetime.now(timezone.utc)
+        if after_ts > now_utc + timedelta(hours=2):
+            timestamp_status = "TIMESTAMP_POTENTIALLY_INCONSISTENT"
+            concern_checks.append("AFTER photo timestamp is in the future relative to server UTC time.")
+        elif before_ts is not None and after_ts < before_ts:
+            timestamp_status = "TIMESTAMP_POTENTIALLY_INCONSISTENT"
+            concern_checks.append("AFTER photo timestamp precedes BEFORE photo timestamp.")
+        elif complaint_submitted is not None and after_ts < complaint_submitted - timedelta(days=1):
+            timestamp_status = "TIMESTAMP_POTENTIALLY_INCONSISTENT"
+            concern_checks.append("AFTER photo timestamp predates original complaint submission.")
+        else:
+            timestamp_status = "TIMESTAMP_CONSISTENT"
+            matched_checks.append("AFTER photo timestamp is chronologically consistent.")
+
+    # 7. Overall Assessment (non-accusatory, AI never proves repair or declares fraud)
+    additional_requested = image_quality_status == "UNCLEAR_PHOTO_QUALITY" or not before_photos
+    if (
+        duplicate_reuse_status != "NO_REUSE_DETECTED"
+        or cropped_copy_status != "NO_CROPPED_COPY_DETECTED"
+        or location_status == "LOCATION_POTENTIALLY_INCONSISTENT"
+        or timestamp_status == "TIMESTAMP_POTENTIALLY_INCONSISTENT"
+    ):
+        overall_status = "INCONSISTENT"
+        additional_requested = True
+        explanation = (
+            "Submitted AFTER evidence raised consistency concerns ("
+            + "; ".join(concern_checks)
+            + "). Evidence requires authorized human review; automated checks do not establish fraud."
+        )
+    elif image_quality_status == "UNCLEAR_PHOTO_QUALITY":
+        overall_status = "INSUFFICIENT_EVIDENCE"
+        explanation = (
+            "Submitted AFTER photograph is unclear ("
+            + "; ".join(concern_checks)
+            + "). Please submit an additional clear photograph for human review."
+        )
+    elif not before_photos or location_status in {"LOCATION_UNAVAILABLE", "LOCATION_UNCERTAIN"} or timestamp_status == "TIMESTAMP_MISSING":
+        overall_status = "POSSIBLE_MATCH" if before_photos else "HUMAN_REVIEW_REQUIRED"
+        explanation = (
+            "Evidence appears plausible based on available checks, though some metadata is missing/uncertain. "
+            "Authorized human reviewer confirmation is required."
+        )
+    else:
+        overall_status = "MATCHED"
+        explanation = (
+            "Evidence appears consistent across visual change, location, timestamp, and clarity checks. "
+            "Human officer confirmation is still required to verify repair completion."
+        )
+
+    return {
+        "overallStatus": overall_status,
+        "visualComparisonStatus": visual_comparison_status,
+        "duplicateReuseStatus": duplicate_reuse_status,
+        "croppedCopyStatus": cropped_copy_status,
+        "locationConsistencyStatus": location_status,
+        "timestampConsistencyStatus": timestamp_status,
+        "imageQualityStatus": image_quality_status,
+        "visualChangeSummary": visual_change_summary,
+        "matchedChecks": matched_checks,
+        "concernChecks": concern_checks,
+        "missingMetadata": missing_metadata,
+        "explanation": explanation,
+        "additionalEvidenceRequested": additional_requested,
+        "humanReviewRequired": True,
+    }

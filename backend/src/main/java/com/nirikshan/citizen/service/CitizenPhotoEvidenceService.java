@@ -33,6 +33,8 @@ public class CitizenPhotoEvidenceService {
     private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImageForensicsExtractor forensicsExtractor;
 
     public CitizenPhotoEvidenceService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -56,7 +58,7 @@ public class CitizenPhotoEvidenceService {
         CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
                 .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
         verifyOwnership(req, trackingToken);
-        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso);
+        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso, "BEFORE");
     }
 
     @Transactional
@@ -70,7 +72,7 @@ public class CitizenPhotoEvidenceService {
             String capturedAtIso) throws IOException {
         CitizenDevelopmentRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + requestId));
-        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso);
+        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso, "AFTER");
     }
 
     private CitizenComplaintPhoto storePhoto(
@@ -80,7 +82,8 @@ public class CitizenPhotoEvidenceService {
             Double latitude,
             Double longitude,
             Double gpsAccuracyMeters,
-            String capturedAtIso) throws IOException {
+            String capturedAtIso,
+            String evidencePhase) throws IOException {
 
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Image file must not be empty.");
@@ -145,14 +148,28 @@ public class CitizenPhotoEvidenceService {
         entity.setLongitude(hasGps ? longitude : null);
         entity.setGpsAccuracyMeters(hasGps ? gpsAccuracyMeters : null);
         entity.setGpsAvailable(hasGps);
+        entity.setEvidencePhase(evidencePhase != null ? evidencePhase : "BEFORE");
+
+        ImageForensicsExtractor extractor = this.forensicsExtractor != null ? this.forensicsExtractor : new ImageForensicsExtractor();
+        var forensics = extractor.extract(bytes);
+        entity.setImageWidth(forensics.width());
+        entity.setImageHeight(forensics.height());
+        entity.setPerceptualHash(forensics.perceptualHash());
+        entity.setCropSignature(forensics.cropSignature());
+        entity.setBlurScore(forensics.blurScore());
+        entity.setBrightnessScore(forensics.brightnessScore());
+
         if (capturedAtIso != null && !capturedAtIso.isBlank()) {
             try {
                 entity.setCapturedAt(OffsetDateTime.parse(capturedAtIso));
+                entity.setExifTimestampPresent(true);
             } catch (Exception ignored) {
-                entity.setCapturedAt(OffsetDateTime.now());
+                entity.setCapturedAt(null);
+                entity.setExifTimestampPresent(false);
             }
         } else {
-            entity.setCapturedAt(OffsetDateTime.now());
+            entity.setCapturedAt(null);
+            entity.setExifTimestampPresent(false);
         }
         return photoRepository.save(entity);
     }

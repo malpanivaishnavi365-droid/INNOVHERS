@@ -453,6 +453,13 @@ async def embed_batch(payload: dict):
     return {"embeddingDim": EMBEDDING_DIM, "count": len(embeddings), "embeddings": embeddings}
 
 
+@api_router.post("/ai/agents/compare-evidence", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
+async def compare_evidence_endpoint(payload: dict):
+    """Extension 04: Before-vs-After Field Verification & Anti-Spoofing Comparison."""
+    from app.engines.visual_evidence import compare_before_after_evidence
+    return compare_before_after_evidence(payload)
+
+
 @api_router.post("/ai/agents/refresh-reference-data", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
 async def refresh_reference_data():
     """Reloads active RAG vectors and category/department metadata from PostgreSQL without restart."""

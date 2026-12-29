@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useActiveUser } from '../../hooks/useActiveUser';
 import { apiClient } from '../../api/client';
+import { compareAssignmentEvidence, EvidenceAssessmentItem } from '../../api/evidence';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../../components/CameraPhotoCapture';
 import {
   getOfflineDrafts,
@@ -72,6 +73,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   const [fieldNotes, setFieldNotes] = useState('');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [inspectorPhoto, setInspectorPhoto] = useState<CapturedPhotoPayload | null>(null);
+  const [evidenceAssessment, setEvidenceAssessment] = useState<EvidenceAssessmentItem | null>(null);
   const [drafts, setDrafts] = useState<OfflineInspectionDraft[]>(() => getOfflineDrafts());
   const [aiAssist, setAiAssist] = useState<{
     inspectionSummary: string;
@@ -195,6 +197,12 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
             headers: { 'Content-Type': 'multipart/form-data' },
           });
           setInspectorPhoto(null);
+          try {
+            const cmp = await compareAssignmentEvidence(activeSite.id);
+            setEvidenceAssessment(cmp);
+          } catch {
+            // Non-blocking: verification photo already persisted
+          }
         }
         setSubmittedNote(
           `Complaint ${activeSite.workCodeOrRef} verification submitted (status: UNDER_REVIEW) for District Reviewer approval.`
@@ -538,6 +546,26 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
               </button>
             </div>
           </div>
+
+          {evidenceAssessment && (
+            <div className="bg-[#F7F9F8] border border-[#D9E2E3] rounded-[8px] p-4 space-y-2 text-xs text-[#102A43]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">Before / After Evidence Comparison ({evidenceAssessment.overallStatus})</span>
+                <span className="text-[#486581]">Reviewer: {evidenceAssessment.reviewerDecision}</span>
+              </div>
+              <div>{evidenceAssessment.visualChangeSummary}</div>
+              <div>{evidenceAssessment.explanation}</div>
+              {evidenceAssessment.matchedChecks.length > 0 && (
+                <div className="text-[#0F6E6A]">Matched: {evidenceAssessment.matchedChecks.join(' | ')}</div>
+              )}
+              {evidenceAssessment.concernChecks.length > 0 && (
+                <div className="text-[#B91C1C]">Concerns: {evidenceAssessment.concernChecks.join(' | ')}</div>
+              )}
+              {evidenceAssessment.missingMetadata.length > 0 && (
+                <div className="text-[#B45309]">Missing/uncertain: {evidenceAssessment.missingMetadata.join(' | ')}</div>
+              )}
+            </div>
+          )}
 
           {aiAssist && (
             <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-md p-3 text-xs space-y-1.5 text-[#92400E]">
