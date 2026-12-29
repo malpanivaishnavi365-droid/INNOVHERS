@@ -202,6 +202,12 @@ public class CitizenDevelopmentRequest {
     @Column(name = "human_intervention_flagged", nullable = false)
     private boolean humanInterventionFlagged = false;
 
+    @Column(name = "handoff_count", nullable = false)
+    private int handoffCount = 0;
+
+    @Column(name = "handoff_loop_detected", nullable = false)
+    private boolean handoffLoopDetected = false;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
@@ -343,4 +349,8 @@ public class CitizenDevelopmentRequest {
     public void setEscalationDeadlineAt(OffsetDateTime escalationDeadlineAt) { this.escalationDeadlineAt = escalationDeadlineAt; }
     public boolean isHumanInterventionFlagged() { return humanInterventionFlagged; }
     public void setHumanInterventionFlagged(boolean humanInterventionFlagged) { this.humanInterventionFlagged = humanInterventionFlagged; }
+    public int getHandoffCount() { return handoffCount; }
+    public void setHandoffCount(int handoffCount) { this.handoffCount = handoffCount; }
+    public boolean isHandoffLoopDetected() { return handoffLoopDetected; }
+    public void setHandoffLoopDetected(boolean handoffLoopDetected) { this.handoffLoopDetected = handoffLoopDetected; }
 }

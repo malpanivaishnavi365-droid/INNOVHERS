@@ -55,6 +55,42 @@ _OBSERVATION_KEYWORDS = {
 }
 
 
+def recommend_supporting_departments(text: str, primary_category: str) -> List[str]:
+    """
+    Advisory multi-department dependency detector (AI recommends only; backend enforces RBAC).
+    """
+    lower = (text or "").lower()
+    primary = (primary_category or "").upper()
+    recommended: List[str] = []
+
+    if "WATER" not in primary and any(k in lower for k in ("water", "pipeline", "leakage", "handpump", "पाणी", "पानी")):
+        recommended.append("WATER")
+    if primary not in {"ROADS", "ROADS_CIVIL"} and any(k in lower for k in ("road", "pothole", "digging", "footpath", "drain", "रस्ता", "सड़क", "नाली")):
+        recommended.append("ROADS_CIVIL")
+    if primary != "HEALTH" and any(k in lower for k in ("sewage", "contamination", "disease", "garbage", "sanitation", "कचरा", "आरोग्य", "अस्पताल")):
+        recommended.append("HEALTH")
+    if primary not in {"ENERGY", "ELECTRICAL"} and any(k in lower for k in ("wire", "electric", "transformer", "street light", "वीज", "बिजली")):
+        recommended.append("ELECTRICAL")
+    if primary != "EDUCATION" and any(k in lower for k in ("school", "anganwadi", "classroom", "शाळा", "स्कूल")):
+        recommended.append("EDUCATION")
+    return recommended
+
+
+def detect_handoff_loop_risk(prior_from_departments: List[str], target_department: str, max_hops: int = 3) -> Dict[str, object]:
+    """Advisory loop detector flagging repeated/circular department hand-offs for human review."""
+    norm_target = (target_department or "").strip().upper()
+    norm_prior = [d.strip().upper() for d in (prior_from_departments or []) if d and d.strip()]
+    circular = norm_target in norm_prior
+    excessive = len(norm_prior) >= max_hops
+    return {
+        "loopRiskDetected": circular or excessive,
+        "circularRevisit": circular,
+        "excessiveHops": excessive,
+        "hopCount": len(norm_prior),
+        "recommendation": "ESCALATE_HUMAN_REVIEW" if (circular or excessive) else "SAFE_TO_REVIEW",
+    }
+
+
 def detect_language(text: str, preferred: Optional[str] = None) -> str:
     if preferred in {"mr", "hi", "en"}:
         return preferred
@@ -335,6 +371,7 @@ def _deterministic_intake(
         categoryId=category_id,
         subcategory=best_sub,
         responsibleDepartmentCandidate=best_dept,
+        recommendedSupportingDepartments=recommend_supporting_departments(text, best_cat),
         confidence=round(confidence, 3),
         explanation=f"Matched {best_hits} domain keyword(s) for {best_cat} with text length {len(text.strip())} chars.",
     )

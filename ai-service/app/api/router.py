@@ -7,6 +7,7 @@ from app.agents.intake_classifier import (
     build_intake_validation_diagnostic,
     generate_grounded_explanations,
     get_intake_engine_mode,
+    recommend_supporting_departments,
     run_intake_with_meta,
 )
 from app.agents.policy_sla_verification import (
@@ -170,6 +171,10 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         district=request.district,
         related_project_code=request.relatedProjectCode,
     )
+    if not classification.recommendedSupportingDepartments:
+        classification.recommendedSupportingDepartments = recommend_supporting_departments(
+            effective_text, classification.category
+        )
     if request.originalTranscript:
         transcript_check = inspect_untrusted_input(request.originalTranscript, source_channel="VOICE_STT")
         draft.originalTranscript = transcript_check.sanitized_text or "[TRANSCRIPT_NEUTRALIZED]"

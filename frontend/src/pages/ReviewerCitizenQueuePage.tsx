@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Search } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Search, GitFork } from 'lucide-react';
 import {
   fetchReviewerRequests,
   submitReviewerRequestDecision,
@@ -8,6 +8,12 @@ import {
   PublicRequestItem,
   ReviewerObservationItem,
 } from '../api/citizen';
+import {
+  CoordinationSummary,
+  executeDepartmentHandoff,
+  fetchCoordinationSummary,
+  registerDepartmentDependencies,
+} from '../api/coordination';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
@@ -18,6 +24,10 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [coordSummary, setCoordSummary] = useState<CoordinationSummary | null>(null);
+  const [handoffDept, setHandoffDept] = useState('ROADS_CIVIL');
+  const [handoffReason, setHandoffReason] = useState('');
+  const [supportingDept, setSupportingDept] = useState('WATER');
 
   const loadQueue = async () => {
     setLoading(true);
@@ -78,6 +88,56 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       loadQueue();
     } catch {
       setError('Failed to record observation decision.');
+    }
+  };
+
+  const handleOpenCoordination = async (referenceId: string) => {
+    setError(null);
+    try {
+      const summary = await fetchCoordinationSummary(referenceId);
+      setCoordSummary(summary);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to load department coordination details.');
+    }
+  };
+
+  const handleExecuteHandoff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!coordSummary) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await executeDepartmentHandoff(coordSummary.referenceId, {
+        toDepartmentCode: handoffDept,
+        reason: handoffReason,
+      });
+      if (res.loopDetected && res.status === 'LOOP_BLOCKED') {
+        setError(res.message);
+      } else {
+        setFeedback(res.message);
+      }
+      setHandoffReason('');
+      await handleOpenCoordination(coordSummary.referenceId);
+      loadQueue();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Department hand-off failed.');
+    }
+  };
+
+  const handleAddSupportingDept = async () => {
+    if (!coordSummary) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const updated = await registerDepartmentDependencies(coordSummary.referenceId, {
+        primaryDepartmentCode: coordSummary.primaryDepartmentCode || undefined,
+        supportingDepartmentCodes: [supportingDept],
+        reason: `Supporting coordination requested for ${supportingDept}`,
+      });
+      setCoordSummary(updated);
+      setFeedback(`Added supporting department ${supportingDept} to ${coordSummary.referenceId}.`);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to add supporting department.');
     }
   };
 
@@ -270,13 +330,23 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                           </td>
                           <td className="py-3.5 px-4 text-sm font-medium text-[#102A43]">{r.status}</td>
                           <td className="py-3.5 px-4">
-                            <button
-                              type="button"
-                              onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
-                              className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
-                            >
-                              Approve
-                            </button>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
+                                className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCoordination(r.referenceId)}
+                                className="px-3 py-1.5 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] text-sm font-medium inline-flex items-center gap-1"
+                              >
+                                <GitFork className="h-3.5 w-3.5" />
+                                <span>Coordinate</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -302,6 +372,121 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
               </>
             )}
           </section>
+
+          {coordSummary && (
+            <section className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9E2E3] pb-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-[#102A43]">
+                    Department coordination: {coordSummary.referenceId}
+                  </h2>
+                  <p className="text-sm text-[#486581]">
+                    Primary: {coordSummary.primaryDepartmentCode || 'UNASSIGNED'} • Hops: {coordSummary.handoffCount}
+                    {coordSummary.handoffLoopDetected && (
+                      <span className="ml-2 font-semibold text-[#B91C1C]">• Loop detected (human review required)</span>
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCoordSummary(null)}
+                  className="text-sm text-[#486581] hover:text-[#102A43]"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="text-sm font-semibold text-[#102A43]">Active department dependencies</div>
+                  {coordSummary.dependencies.length === 0 ? (
+                    <div className="text-sm text-[#486581]">No multi-department dependencies recorded yet.</div>
+                  ) : (
+                    <ul className="divide-y divide-[#D9E2E3] border border-[#D9E2E3] rounded-[6px] text-sm">
+                      {coordSummary.dependencies.map((d) => (
+                        <li key={d.id} className="p-2.5 flex items-center justify-between gap-2">
+                          <span>
+                            <strong>{d.departmentCode}</strong> ({d.dependencyRole}) — {d.dependencyReason}
+                          </span>
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-[4px] bg-[#F0F4F8] text-[#334E68]">
+                            {d.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex gap-2 pt-2">
+                    <select
+                      value={supportingDept}
+                      onChange={(e) => setSupportingDept(e.target.value)}
+                      className="civic-input px-3 py-1.5 text-sm"
+                    >
+                      <option value="WATER">WATER</option>
+                      <option value="ROADS_CIVIL">ROADS_CIVIL</option>
+                      <option value="HEALTH">HEALTH</option>
+                      <option value="EDUCATION">EDUCATION</option>
+                      <option value="ELECTRICAL">ELECTRICAL</option>
+                      <option value="D001">D001 (Public Works)</option>
+                      <option value="D002">D002 (Water Supply)</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddSupportingDept}
+                      className="px-3 py-1.5 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-sm font-medium text-[#102A43]"
+                    >
+                      Add supporting dept
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={handleExecuteHandoff} className="space-y-2">
+                  <div className="text-sm font-semibold text-[#102A43]">Transfer / hand-off to department</div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={handoffDept}
+                      onChange={(e) => setHandoffDept(e.target.value)}
+                      className="civic-input px-3 py-1.5 text-sm"
+                    >
+                      <option value="ROADS_CIVIL">ROADS_CIVIL</option>
+                      <option value="WATER">WATER</option>
+                      <option value="HEALTH">HEALTH</option>
+                      <option value="EDUCATION">EDUCATION</option>
+                      <option value="ELECTRICAL">ELECTRICAL</option>
+                      <option value="D001">D001</option>
+                      <option value="D002">D002</option>
+                    </select>
+                    <input
+                      required
+                      value={handoffReason}
+                      onChange={(e) => setHandoffReason(e.target.value)}
+                      placeholder="Reason for transfer"
+                      className="flex-1 civic-input px-3 py-1.5 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                    >
+                      Transfer
+                    </button>
+                  </div>
+                  {coordSummary.handoffs.length > 0 && (
+                    <ul className="divide-y divide-[#D9E2E3] border border-[#D9E2E3] rounded-[6px] text-xs mt-2">
+                      {coordSummary.handoffs.map((h) => (
+                        <li key={h.id} className="p-2 flex items-center justify-between gap-2">
+                          <span>
+                            #{h.hopNumber}: {h.fromDepartmentCode} → {h.toDepartmentCode} ({h.reason})
+                          </span>
+                          <span className={h.loopDetected ? 'font-semibold text-[#B91C1C]' : 'text-[#486581]'}>
+                            {h.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </form>
+              </div>
+            </section>
+          )}
         </div>
       ) : (
         <section className="bg-white border border-[#D9E2E3] rounded-[10px] divide-y divide-[#D9E2E3]">

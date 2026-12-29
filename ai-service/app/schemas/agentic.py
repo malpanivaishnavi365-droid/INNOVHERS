@@ -63,6 +63,7 @@ class ClassificationOutput(BaseModel):
     categoryId: Optional[str] = None
     subcategory: str
     responsibleDepartmentCandidate: str
+    recommendedSupportingDepartments: List[str] = Field(default_factory=list)
     confidence: float
     explanation: str
 
