@@ -70,6 +70,8 @@ public class JanAavashyaktaService {
     private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.citizen.auth.CitizenAuthService citizenAuthService;
 
     public JanAavashyaktaService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -94,6 +96,19 @@ public class JanAavashyaktaService {
 
     @Transactional
     public CitizenRequestCreationResponse createRequest(CreateCitizenRequestDto dto) {
+        return createRequest(dto, null);
+    }
+
+    @Transactional
+    public CitizenRequestCreationResponse createRequest(CreateCitizenRequestDto dto, String citizenToken) {
+        String clientSubmissionId = trimOrNull(dto.clientSubmissionId());
+        if (clientSubmissionId != null) {
+            Optional<CitizenDevelopmentRequest> existingOpt = requestRepository.findByClientSubmissionId(clientSubmissionId);
+            if (existingOpt.isPresent()) {
+                return toIdempotentReplayResponse(existingOpt.get());
+            }
+        }
+
         String safeTitle = dto.title().trim();
         String safeDescription = dto.description().trim();
         String safeReason = dto.reasonForNeed().trim();
@@ -141,6 +156,11 @@ public class JanAavashyaktaService {
         CitizenDevelopmentRequest entity = new CitizenDevelopmentRequest();
         entity.setReferenceId(referenceId);
         entity.setTrackingTokenHash(sha256(rawTrackingToken));
+        entity.setClientSubmissionId(clientSubmissionId);
+        if (citizenToken != null && !citizenToken.isBlank() && citizenAuthService != null) {
+            citizenAuthService.verifySessionToken(citizenToken)
+                    .ifPresent(acc -> entity.setCitizenAccountId(acc.getId()));
+        }
         entity.setTitle(safeTitle);
         entity.setCategory(dto.category().trim().toUpperCase());
         entity.setCategoryId(trimOrNull(dto.categoryId()));
@@ -164,7 +184,9 @@ public class JanAavashyaktaService {
         entity.setEligibilityStatus("NOT_ASSESSED");
         entity.setSupportCount(0);
 
-        CitizenDevelopmentRequest saved = requestRepository.save(entity);
+        CitizenDevelopmentRequest saved = clientSubmissionId != null
+                ? requestRepository.saveAndFlush(entity)
+                : requestRepository.save(entity);
 
         if (secDesc != null && !"SAFE".equals(secDesc.outcome()) && securityAuditService != null) {
             securityAuditService.recordSecurityEvent(
@@ -269,6 +291,23 @@ public class JanAavashyaktaService {
                 saved.getStatus(),
                 saved.getModerationStatus(),
                 "This is a citizen development demand submitted for consideration. It is not an official MPLADS sanction or guarantee of funding."
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CitizenRequestCreationResponse> findIdempotentReplay(String clientSubmissionId) {
+        String clean = trimOrNull(clientSubmissionId);
+        if (clean == null) return Optional.empty();
+        return requestRepository.findByClientSubmissionId(clean).map(this::toIdempotentReplayResponse);
+    }
+
+    private CitizenRequestCreationResponse toIdempotentReplayResponse(CitizenDevelopmentRequest existing) {
+        return new CitizenRequestCreationResponse(
+                existing.getReferenceId(),
+                "IDEMPOTENT_REPLAY",
+                existing.getStatus(),
+                existing.getModerationStatus(),
+                "Existing grievance returned for idempotent retry. Original reference number preserved."
         );
     }
 

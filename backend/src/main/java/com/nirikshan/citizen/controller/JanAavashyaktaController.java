@@ -32,12 +32,19 @@ public class JanAavashyaktaController {
     @PostMapping
     public ResponseEntity<CitizenRequestCreationResponse> createRequest(
             @Valid @RequestBody CreateCitizenRequestDto dto,
+            @RequestHeader(value = "X-Citizen-Token", required = false) String citizenToken,
             HttpServletRequest request) {
         String key = "req-create:" + clientIp(request);
-        if (!rateLimiter.tryAcquire(key, 10, 300)) {
+        if (!rateLimiter.tryAcquire(key, 25, 300)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.createRequest(dto));
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.createRequest(dto, citizenToken));
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            return service.findIdempotentReplay(dto.clientSubmissionId())
+                    .map(resp -> ResponseEntity.status(HttpStatus.CREATED).body(resp))
+                    .orElseThrow(() -> ex);
+        }
     }
 
     @GetMapping

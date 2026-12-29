@@ -208,6 +208,15 @@ public class CitizenDevelopmentRequest {
     @Column(name = "handoff_loop_detected", nullable = false)
     private boolean handoffLoopDetected = false;
 
+    @Column(name = "client_submission_id", length = 128, unique = true)
+    private String clientSubmissionId;
+
+    @Column(name = "followup_attention_required", nullable = false)
+    private boolean followupAttentionRequired = false;
+
+    @Column(name = "followup_attention_reason", columnDefinition = "TEXT")
+    private String followupAttentionReason;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) id = UUID.randomUUID();
@@ -353,4 +362,10 @@ public class CitizenDevelopmentRequest {
     public void setHandoffCount(int handoffCount) { this.handoffCount = handoffCount; }
     public boolean isHandoffLoopDetected() { return handoffLoopDetected; }
     public void setHandoffLoopDetected(boolean handoffLoopDetected) { this.handoffLoopDetected = handoffLoopDetected; }
+    public String getClientSubmissionId() { return clientSubmissionId; }
+    public void setClientSubmissionId(String clientSubmissionId) { this.clientSubmissionId = clientSubmissionId; }
+    public boolean isFollowupAttentionRequired() { return followupAttentionRequired; }
+    public void setFollowupAttentionRequired(boolean followupAttentionRequired) { this.followupAttentionRequired = followupAttentionRequired; }
+    public String getFollowupAttentionReason() { return followupAttentionReason; }
+    public void setFollowupAttentionReason(String followupAttentionReason) { this.followupAttentionReason = followupAttentionReason; }
 }

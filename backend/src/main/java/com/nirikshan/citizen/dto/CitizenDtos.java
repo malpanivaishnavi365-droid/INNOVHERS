@@ -87,7 +87,8 @@ public final class CitizenDtos {
             @AssertTrue(message = "Privacy and consent declaration must be accepted.") boolean consentGiven,
             @Size(max = 16) String categoryId,
             @Size(max = 255) String subcategory,
-            @JsonAlias("answers_json") @Size(max = 8000) String answersJson
+            @JsonAlias("answers_json") @Size(max = 8000) String answersJson,
+            @Size(max = 128) String clientSubmissionId
     ) {
         public CreateCitizenRequestDto(
                 String title, String category, String state, String district,
@@ -97,7 +98,19 @@ public final class CitizenDtos {
                 String citizenContactPrivate, boolean consentGiven) {
             this(title, category, state, district, blockTaluka, gramPanchayat, villageLocality,
                     description, reasonForNeed, estimatedPeopleAffected, latitude, longitude,
-                    citizenNamePrivate, citizenContactPrivate, consentGiven, null, null, null);
+                    citizenNamePrivate, citizenContactPrivate, consentGiven, null, null, null, null);
+        }
+
+        public CreateCitizenRequestDto(
+                String title, String category, String state, String district,
+                String blockTaluka, String gramPanchayat, String villageLocality,
+                String description, String reasonForNeed, Integer estimatedPeopleAffected,
+                BigDecimal latitude, BigDecimal longitude, String citizenNamePrivate,
+                String citizenContactPrivate, boolean consentGiven,
+                String categoryId, String subcategory, String answersJson) {
+            this(title, category, state, district, blockTaluka, gramPanchayat, villageLocality,
+                    description, reasonForNeed, estimatedPeopleAffected, latitude, longitude,
+                    citizenNamePrivate, citizenContactPrivate, consentGiven, categoryId, subcategory, answersJson, null);
         }
     }
 

@@ -31,6 +31,24 @@ import {
 import { apiClient } from '../api/client';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
+import { DraftsAndOfflineQueuePanel } from '../components/DraftsAndOfflineQueuePanel';
+import {
+  CitizenDraftDto,
+  deleteMyDraft,
+  fetchMyDrafts,
+  saveMyDraft,
+} from '../api/silentAndOffline';
+import {
+  LocalDraftRecord,
+  PendingSubmissionRecord,
+  deleteLocalDraft,
+  generateClientSubmissionId,
+  listLocalDrafts,
+  listPendingSubmissions,
+  removePendingSubmission,
+  saveLocalDraft,
+  savePendingSubmission,
+} from '../utils/offlineQueue';
 import { CitizenDashboardPanel } from './CitizenDashboardPage';
 import {
   AdminLocationEntry,
@@ -106,6 +124,16 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [createdResult, setCreatedResult] = useState<CitizenRequestCreationResponse | null>(null);
   const [photoEvidence, setPhotoEvidence] = useState<CapturedPhotoPayload | null>(null);
   const [photoUploadNotice, setPhotoUploadNotice] = useState<string | null>(null);
+
+  // Extension 05: Drafts & Offline/Poor Connectivity Queue
+  const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [activeDraftId, setActiveDraftId] = useState<string>(() => `draft-${Date.now()}`);
+  const [clientSubmissionId, setClientSubmissionId] = useState<string>(() => generateClientSubmissionId());
+  const [localDrafts, setLocalDrafts] = useState<LocalDraftRecord[]>([]);
+  const [serverDrafts, setServerDrafts] = useState<CitizenDraftDto[]>([]);
+  const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmissionRecord[]>([]);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [draftSaveNotice, setDraftSaveNotice] = useState<string | null>(null);
 
   // Active live policy intake schema (V1/V2/V3/V4)
   const [activeIntakeSchema, setActiveIntakeSchema] = useState<PublicActiveIntakeSchema | null>(null);
@@ -308,6 +336,240 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     setPeopleAffected(draft.estimatedPeopleAffected ? String(draft.estimatedPeopleAffected) : '');
   };
 
+  const refreshDraftsAndQueue = async () => {
+    const [loc, pend] = await Promise.all([listLocalDrafts(), listPendingSubmissions()]);
+    setLocalDrafts(loc);
+    setPendingSubmissions(pend);
+    const citizenToken = sessionStorage.getItem('nirikshan_citizen_token');
+    if (citizenToken && (typeof navigator === 'undefined' || navigator.onLine)) {
+      try {
+        const srv = await fetchMyDrafts(citizenToken);
+        setServerDrafts(srv);
+      } catch {
+        // Offline or expired session; local IndexedDB drafts remain available.
+      }
+    }
+  };
+
+  const retryPendingSubmission = async (record: PendingSubmissionRecord) => {
+    setRetryingId(record.id);
+    const retrying: PendingSubmissionRecord = {
+      ...record,
+      status: 'RETRYING',
+      updatedAt: new Date().toISOString(),
+    };
+    await savePendingSubmission(retrying);
+    setPendingSubmissions(await listPendingSubmissions());
+    try {
+      const res = await submitCitizenRequest(record.payload);
+      const completed: PendingSubmissionRecord = {
+        ...record,
+        status: 'SUBMITTED',
+        referenceId: res.referenceId,
+        trackingToken: res.trackingToken,
+        result: res,
+        lastError: null,
+        updatedAt: new Date().toISOString(),
+      };
+      await savePendingSubmission(completed);
+      setCreatedResult(res);
+      setPendingSubmissions(await listPendingSubmissions());
+    } catch (err: any) {
+      const isNetworkFailure = !err?.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED';
+      const failed: PendingSubmissionRecord = {
+        ...record,
+        status: isNetworkFailure ? 'PENDING_SUBMISSION' : 'SUBMISSION_FAILED',
+        retryCount: record.retryCount + 1,
+        lastError: isNetworkFailure
+          ? 'Network still unreachable; queued safely for automatic retry.'
+          : err?.response?.data?.message || 'Submission rejected by server validation.',
+        updatedAt: new Date().toISOString(),
+      };
+      await savePendingSubmission(failed);
+      setPendingSubmissions(await listPendingSubmissions());
+    } finally {
+      setRetryingId(null);
+    }
+  };
+
+  useEffect(() => {
+    void refreshDraftsAndQueue();
+    const handleOnline = async () => {
+      setIsOnline(true);
+      const pending = await listPendingSubmissions();
+      for (const item of pending) {
+        if (item.status === 'PENDING_SUBMISSION' || item.status === 'SUBMISSION_FAILED') {
+          await retryPendingSubmission(item);
+        }
+      }
+      await refreshDraftsAndQueue();
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!title.trim() && !description.trim() && !villageLocality.trim()) return;
+    const timer = window.setTimeout(() => {
+      const draft: LocalDraftRecord = {
+        id: activeDraftId,
+        title,
+        category,
+        categoryId: selectedPolicyCategoryId || undefined,
+        state: stateName,
+        district,
+        blockTaluka,
+        gramPanchayat,
+        villageLocality,
+        description,
+        reasonForNeed,
+        estimatedPeopleAffected: peopleAffected,
+        latitude,
+        longitude,
+        answersJson: Object.keys(dynamicAnswers).length > 0 ? JSON.stringify(dynamicAnswers) : undefined,
+        attachmentMeta: photoEvidence
+          ? { name: photoEvidence.file.name, size: photoEvidence.file.size, type: photoEvidence.file.type }
+          : null,
+        draftStatus: 'DRAFT',
+        clientSubmissionId,
+        lastSavedAt: new Date().toISOString(),
+      };
+      void saveLocalDraft(draft).then(async () => {
+        setLocalDrafts(await listLocalDrafts());
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeDraftId,
+    title,
+    category,
+    selectedPolicyCategoryId,
+    stateName,
+    district,
+    blockTaluka,
+    gramPanchayat,
+    villageLocality,
+    description,
+    reasonForNeed,
+    peopleAffected,
+    latitude,
+    longitude,
+    dynamicAnswers,
+    photoEvidence,
+    clientSubmissionId,
+  ]);
+
+  const handleSaveDraftExplicit = async () => {
+    const draft: LocalDraftRecord = {
+      id: activeDraftId,
+      title,
+      category,
+      categoryId: selectedPolicyCategoryId || undefined,
+      state: stateName,
+      district,
+      blockTaluka,
+      gramPanchayat,
+      villageLocality,
+      description,
+      reasonForNeed,
+      estimatedPeopleAffected: peopleAffected,
+      latitude,
+      longitude,
+      answersJson: Object.keys(dynamicAnswers).length > 0 ? JSON.stringify(dynamicAnswers) : undefined,
+      attachmentMeta: photoEvidence
+        ? { name: photoEvidence.file.name, size: photoEvidence.file.size, type: photoEvidence.file.type }
+        : null,
+      draftStatus: 'DRAFT',
+      clientSubmissionId,
+      lastSavedAt: new Date().toISOString(),
+    };
+    await saveLocalDraft(draft);
+    const citizenToken = sessionStorage.getItem('nirikshan_citizen_token');
+    if (citizenToken && isOnline) {
+      try {
+        await saveMyDraft(citizenToken, {
+          title: title || undefined,
+          category,
+          categoryId: selectedPolicyCategoryId || undefined,
+          state: stateName || undefined,
+          district: district || undefined,
+          blockTaluka: blockTaluka || undefined,
+          gramPanchayat: gramPanchayat || undefined,
+          villageLocality: villageLocality || undefined,
+          description: description || undefined,
+          reasonForNeed: reasonForNeed || undefined,
+          estimatedPeopleAffected: peopleAffected ? Number(peopleAffected) : undefined,
+          latitude: latitude ? Number(latitude) : undefined,
+          longitude: longitude ? Number(longitude) : undefined,
+          answersJson: draft.answersJson,
+          attachmentMetaJson: draft.attachmentMeta ? JSON.stringify(draft.attachmentMeta) : undefined,
+          draftStatus: 'DRAFT',
+          clientSubmissionId,
+        });
+      } catch {
+        // Local IndexedDB draft already saved
+      }
+    }
+    await refreshDraftsAndQueue();
+    setDraftSaveNotice('Draft saved safely. You can leave and resume anytime.');
+  };
+
+  const applyLocalDraft = (d: LocalDraftRecord) => {
+    setActiveDraftId(d.id);
+    setClientSubmissionId(d.clientSubmissionId || generateClientSubmissionId());
+    setTitle(d.title || '');
+    if (d.category) setCategory(d.category);
+    if (d.categoryId) setSelectedPolicyCategoryId(d.categoryId);
+    setStateName(d.state || '');
+    setDistrict(d.district || '');
+    setBlockTaluka(d.blockTaluka || '');
+    setGramPanchayat(d.gramPanchayat || '');
+    setVillageLocality(d.villageLocality || '');
+    setDescription(d.description || '');
+    setReasonForNeed(d.reasonForNeed || '');
+    setPeopleAffected(d.estimatedPeopleAffected || '');
+    setLatitude(d.latitude || '');
+    setLongitude(d.longitude || '');
+    if (d.answersJson) {
+      try {
+        setDynamicAnswers(JSON.parse(d.answersJson));
+      } catch {
+        setDynamicAnswers({});
+      }
+    }
+    setDraftSaveNotice('Draft restored. Continue editing or submit when ready.');
+  };
+
+  const applyServerDraft = (d: CitizenDraftDto) => {
+    setClientSubmissionId(d.clientSubmissionId || generateClientSubmissionId());
+    setTitle(d.title || '');
+    if (d.category) setCategory(d.category);
+    if (d.categoryId) setSelectedPolicyCategoryId(d.categoryId);
+    setStateName(d.state || '');
+    setDistrict(d.district || '');
+    setBlockTaluka(d.blockTaluka || '');
+    setGramPanchayat(d.gramPanchayat || '');
+    setVillageLocality(d.villageLocality || '');
+    setDescription(d.description || '');
+    setReasonForNeed(d.reasonForNeed || '');
+    setPeopleAffected(d.estimatedPeopleAffected ? String(d.estimatedPeopleAffected) : '');
+    setLatitude(d.latitude != null ? String(d.latitude) : '');
+    setLongitude(d.longitude != null ? String(d.longitude) : '');
+    if (d.answersJson) {
+      try {
+        setDynamicAnswers(JSON.parse(d.answersJson));
+      } catch {
+        setDynamicAnswers({});
+      }
+    }
+    setDraftSaveNotice('Account draft restored.');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -319,28 +581,51 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
       return;
     }
 
+    const stableKey = clientSubmissionId || generateClientSubmissionId();
+    const requestPayload = {
+      title,
+      category,
+      state: stateName,
+      district,
+      blockTaluka: blockTaluka || undefined,
+      gramPanchayat: gramPanchayat || undefined,
+      villageLocality,
+      description,
+      reasonForNeed,
+      estimatedPeopleAffected: peopleAffected ? Number(peopleAffected) : undefined,
+      latitude: latitude ? Number(latitude) : undefined,
+      longitude: longitude ? Number(longitude) : undefined,
+      citizenNamePrivate: citizenName || undefined,
+      citizenContactPrivate: citizenContact || undefined,
+      consentGiven,
+      categoryId: selectedPolicyCategory?.categoryId || undefined,
+      subcategory: selectedPolicyCategory?.subcategory || undefined,
+      answersJson: validatedAnswers.json,
+      clientSubmissionId: stableKey,
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      await savePendingSubmission({
+        id: stableKey,
+        clientSubmissionId: stableKey,
+        payload: requestPayload,
+        status: 'PENDING_SUBMISSION',
+        retryCount: 0,
+        lastError: 'You are currently offline. Waiting for internet connection to submit.',
+        attachmentMeta: photoEvidence
+          ? { name: photoEvidence.file.name, size: photoEvidence.file.size, type: photoEvidence.file.type }
+          : null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      await refreshDraftsAndQueue();
+      setDraftSaveNotice('Connection offline: report saved in Pending Submissions and will retry automatically with the same Submission ID.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const result = await submitCitizenRequest({
-        title,
-        category,
-        state: stateName,
-        district,
-        blockTaluka: blockTaluka || undefined,
-        gramPanchayat: gramPanchayat || undefined,
-        villageLocality,
-        description,
-        reasonForNeed,
-        estimatedPeopleAffected: peopleAffected ? Number(peopleAffected) : undefined,
-        latitude: latitude ? Number(latitude) : undefined,
-        longitude: longitude ? Number(longitude) : undefined,
-        citizenNamePrivate: citizenName || undefined,
-        citizenContactPrivate: citizenContact || undefined,
-        consentGiven,
-        categoryId: selectedPolicyCategory?.categoryId || undefined,
-        subcategory: selectedPolicyCategory?.subcategory || undefined,
-        answersJson: validatedAnswers.json,
-      });
+      const result = await submitCitizenRequest(requestPayload);
       setCreatedResult(result);
       setPhotoUploadNotice(null);
       if (photoEvidence) {
@@ -369,11 +654,55 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
       setPeopleAffected('');
       setDynamicAnswers({});
       setConsentGiven(false);
+      await deleteLocalDraft(activeDraftId);
+      setActiveDraftId(`draft-${Date.now()}`);
+      setClientSubmissionId(generateClientSubmissionId());
+      await refreshDraftsAndQueue();
     } catch (err: any) {
-      setSubmitError(
-        err?.response?.data?.message ||
-          'Unable to submit request. Ensure the backend service is running and all required fields meet validation rules.'
-      );
+      const isNetworkFailure = !err?.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED';
+      if (isNetworkFailure) {
+        const stableKey = clientSubmissionId || generateClientSubmissionId();
+        await savePendingSubmission({
+          id: stableKey,
+          clientSubmissionId: stableKey,
+          payload: {
+            title,
+            category,
+            state: stateName,
+            district,
+            blockTaluka: blockTaluka || undefined,
+            gramPanchayat: gramPanchayat || undefined,
+            villageLocality,
+            description,
+            reasonForNeed,
+            estimatedPeopleAffected: peopleAffected ? Number(peopleAffected) : undefined,
+            latitude: latitude ? Number(latitude) : undefined,
+            longitude: longitude ? Number(longitude) : undefined,
+            citizenNamePrivate: citizenName || undefined,
+            citizenContactPrivate: citizenContact || undefined,
+            consentGiven,
+            categoryId: selectedPolicyCategory?.categoryId || undefined,
+            subcategory: selectedPolicyCategory?.subcategory || undefined,
+            answersJson: validatedAnswers.json,
+            clientSubmissionId: stableKey,
+          },
+          status: 'PENDING_SUBMISSION',
+          retryCount: 1,
+          lastError: 'Connection lost during submission. Queued safely for automatic retry with the same Submission ID.',
+          attachmentMeta: photoEvidence
+            ? { name: photoEvidence.file.name, size: photoEvidence.file.size, type: photoEvidence.file.type }
+            : null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+        await refreshDraftsAndQueue();
+        setDraftSaveNotice('Connection interrupted: submission is PENDING / WAITING FOR CONNECTION and will retry safely without creating duplicates.');
+      } else {
+        setSubmitError(
+          err?.response?.data?.message ||
+            'Unable to submit request. Ensure the backend service is running and all required fields meet validation rules.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -1144,14 +1473,55 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </span>
           </label>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="px-5 py-3 bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] text-base font-semibold transition-colors disabled:opacity-50"
-          >
-            {submitting ? t.submittingBtn : t.submitBtn}
-          </button>
+          {draftSaveNotice && (
+            <div className="bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] rounded-[6px] px-3 py-2 text-xs">
+              {draftSaveNotice}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-3 bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] text-base font-semibold transition-colors disabled:opacity-50"
+            >
+              {submitting ? t.submittingBtn : t.submitBtn}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDraftExplicit}
+              className="px-4 py-3 border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] rounded-[6px] text-sm font-semibold"
+            >
+              Save Draft
+            </button>
+          </div>
         </form>
+
+        <DraftsAndOfflineQueuePanel
+          isOnline={isOnline}
+          localDrafts={localDrafts}
+          serverDrafts={serverDrafts}
+          pendingSubmissions={pendingSubmissions}
+          retryingId={retryingId}
+          onResumeLocalDraft={applyLocalDraft}
+          onDeleteLocalDraft={async (id) => {
+            await deleteLocalDraft(id);
+            await refreshDraftsAndQueue();
+          }}
+          onResumeServerDraft={applyServerDraft}
+          onDeleteServerDraft={async (id) => {
+            const tok = sessionStorage.getItem('nirikshan_citizen_token');
+            if (tok) {
+              await deleteMyDraft(tok, id);
+              await refreshDraftsAndQueue();
+            }
+          }}
+          onRetryPending={retryPendingSubmission}
+          onRemovePending={async (id) => {
+            await removePendingSubmission(id);
+            await refreshDraftsAndQueue();
+          }}
+        />
         </div>
       )}
 

@@ -17,6 +17,8 @@ public interface CitizenDevelopmentRequestRepository extends JpaRepository<Citiz
 
     Optional<CitizenDevelopmentRequest> findByReferenceId(String referenceId);
 
+    Optional<CitizenDevelopmentRequest> findByClientSubmissionId(String clientSubmissionId);
+
     List<CitizenDevelopmentRequest> findByCitizenAccountIdOrderByCreatedAtDesc(UUID citizenAccountId);
 
     List<CitizenDevelopmentRequest> findByDuplicateGroupId(UUID duplicateGroupId);

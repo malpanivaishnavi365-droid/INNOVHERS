@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, LogOut, Bell, CheckCircle2, RotateCcw, Clock, AlertCircle } from 'lucide-react';
+import { Shield, LogOut, Bell, CheckCircle2, RotateCcw, Clock, AlertCircle, MessageSquare } from 'lucide-react';
 import { apiClient } from '../api/client';
+import {
+  CitizenFollowupItem,
+  fetchCitizenFollowups,
+  submitCitizenFollowupReply,
+} from '../api/silentAndOffline';
 
 const CITIZEN_TOKEN_KEY = 'nirikshan_citizen_token';
 
@@ -52,6 +57,9 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
   const [authMsg, setAuthMsg] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [verifyRemarks, setVerifyRemarks] = useState<Record<string, string>>({});
+  const [followupsByRef, setFollowupsByRef] = useState<Record<string, CitizenFollowupItem[]>>({});
+  const [replyTextByRef, setReplyTextByRef] = useState<Record<string, string>>({});
+  const [replyBusyRef, setReplyBusyRef] = useState<string | null>(null);
 
   const loadCitizenData = async (tok: string) => {
     try {
@@ -62,8 +70,20 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
         apiClient.get<{ notifications: CitizenNotificationItem[] }>('/public/citizen/auth/me/notifications', { headers }),
       ]);
       setProfile(meRes.data);
-      setComplaints(compRes.data || []);
+      const list = compRes.data || [];
+      setComplaints(list);
       setNotifications(notifRes.data?.notifications || []);
+      const fMap: Record<string, CitizenFollowupItem[]> = {};
+      for (const c of list.slice(0, 12)) {
+        if (c.status === 'CLARIFICATION_REQUIRED' || c.status === 'CITIZEN_RESPONSE_PENDING' || c.status === 'UNDER_VERIFICATION') {
+          try {
+            fMap[c.referenceId] = await fetchCitizenFollowups(c.referenceId, tok, null);
+          } catch {
+            // ignore
+          }
+        }
+      }
+      setFollowupsByRef(fMap);
     } catch {
       sessionStorage.removeItem(CITIZEN_TOKEN_KEY);
       setToken(null);
@@ -356,6 +376,53 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                     <strong>Government Response:</strong> {c.governmentResponseText}
                   </div>
                 )}
+                {(followupsByRef[c.referenceId] || []).map((f) => (
+                  <div key={f.id} className="bg-white border border-[#FDE68A] rounded p-2.5 space-y-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-semibold text-[#B45309] flex items-center gap-1">
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        Officer Follow-Up Request ({f.responseStatus})
+                      </span>
+                      <span className="text-[10px] text-[#64748B]">
+                        Deadline: {new Date(f.responseDeadlineAt).toLocaleString()}
+                        {f.reminderCount > 0 ? ` • Reminders sent: ${f.reminderCount}` : ''}
+                      </span>
+                    </div>
+                    <div className="text-[#17365D]">{f.reason}</div>
+                    {f.citizenResponseText ? (
+                      <div className="bg-[#F0FDF4] border border-[#BBF7D0] rounded p-2 text-[#166534]">
+                        <strong>Your Reply:</strong> {f.citizenResponseText}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          value={replyTextByRef[c.referenceId] || ''}
+                          onChange={(e) => setReplyTextByRef((p) => ({ ...p, [c.referenceId]: e.target.value }))}
+                          placeholder="Enter your reply to the officer..."
+                          className="flex-1 bg-[#FAF8F5] border border-[#CBD5E1] rounded px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={replyBusyRef === c.referenceId || !(replyTextByRef[c.referenceId] || '').trim()}
+                          onClick={async () => {
+                            if (!token) return;
+                            setReplyBusyRef(c.referenceId);
+                            try {
+                              await submitCitizenFollowupReply(c.referenceId, replyTextByRef[c.referenceId].trim(), token, null);
+                              setReplyTextByRef((p) => ({ ...p, [c.referenceId]: '' }));
+                              await loadCitizenData(token);
+                            } finally {
+                              setReplyBusyRef(null);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-[#0F6E6A] text-white rounded font-semibold disabled:opacity-50"
+                        >
+                          {replyBusyRef === c.referenceId ? 'Sending...' : 'Send Reply'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
                 {c.status === 'AWAITING_CITIZEN_CONFIRMATION' && (
                   <div className="pt-1 space-y-2">
                     <input

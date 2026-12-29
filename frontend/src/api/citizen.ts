@@ -38,6 +38,7 @@ export interface CreateCitizenRequestPayload {
   categoryId?: string;
   subcategory?: string;
   answersJson?: string;
+  clientSubmissionId?: string;
 }
 
 export interface PublicIntakeField {

@@ -19,6 +19,12 @@ import {
   fetchRequestEvidenceAssessments,
   submitEvidenceReviewDecision,
 } from '../api/evidence';
+import {
+  CitizenFollowupItem,
+  createOfficerFollowup,
+  fetchPendingAttentionFollowups,
+  runFollowupMonitorCheck,
+} from '../api/silentAndOffline';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
@@ -27,6 +33,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [pendingFollowups, setPendingFollowups] = useState<CitizenFollowupItem[]>([]);
+  const [followupBusy, setFollowupBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [coordSummary, setCoordSummary] = useState<CoordinationSummary | null>(null);
@@ -46,6 +54,12 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       ]);
       setRequests(reqRes.content || []);
       setObservations(obsRes.content || []);
+      try {
+        const fu = await fetchPendingAttentionFollowups();
+        setPendingFollowups(fu);
+      } catch {
+        setPendingFollowups([]);
+      }
     } catch (err: any) {
       const status = err?.response?.status;
       if (status === 403) {
@@ -299,7 +313,103 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                       >
                         Ask citizen
                       </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          setFeedback(null);
+                          try {
+                            await createOfficerFollowup(
+                              r.referenceId,
+                              'Officer requested additional clarification/photo details from citizen.',
+                              24,
+                              72
+                            );
+                            setFeedback(`Follow-up request recorded for ${r.referenceId}.`);
+                            await loadQueue();
+                          } catch (err: any) {
+                            setError(err?.response?.data?.message || 'Unable to create follow-up request.');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#B45309] text-sm font-medium"
+                      >
+                        Schedule follow-up
+                      </button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Silent Citizens & Follow-Up Attention */}
+          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D9E2E3] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#102A43]">
+                  Silent Citizens &amp; Follow-Up Attention ({pendingFollowups.length})
+                </h2>
+                <p className="text-sm text-[#486581]">
+                  Silence never closes a grievance. Expired follow-ups remain open as CITIZEN_RESPONSE_PENDING.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={followupBusy}
+                onClick={async () => {
+                  setFollowupBusy(true);
+                  setError(null);
+                  try {
+                    const res = await runFollowupMonitorCheck();
+                    setFeedback(
+                      `Follow-up monitor completed: ${res.remindersSent} reminder(s), ${res.markedSilentPending} marked CITIZEN_RESPONSE_PENDING, ${res.urgentEscalated} escalated.`
+                    );
+                    await loadQueue();
+                  } catch (err: any) {
+                    setError(err?.response?.data?.message || 'Unable to run follow-up monitor.');
+                  } finally {
+                    setFollowupBusy(false);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-[6px] bg-[#102A43] text-white text-sm font-medium disabled:opacity-50"
+              >
+                {followupBusy ? 'Checking...' : 'Run Reminder & Silence Check'}
+              </button>
+            </div>
+            {pendingFollowups.length === 0 ? (
+              <div className="p-5 text-sm text-[#486581]">
+                No pending citizen follow-ups or silent urgent cases require attention right now.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#D9E2E3]">
+                {pendingFollowups.slice(0, 8).map((f) => (
+                  <div key={f.id} className="p-4 flex flex-col gap-1.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-[#102A43]">{f.referenceId}</span>
+                        <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] text-xs font-medium">
+                          {f.responseStatus}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#E8EEEF] text-[#102A43] text-xs">
+                          Complaint: {f.complaintStatus}
+                        </span>
+                        {f.escalatedForAttention && (
+                          <span className="px-2 py-0.5 rounded bg-[#FEE2E2] text-[#B91C1C] text-xs font-medium">
+                            Human Attention Required
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-[#486581]">
+                        Reminders sent: {f.reminderCount} • Deadline: {new Date(f.responseDeadlineAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="text-[#102A43]">{f.reason}</div>
+                    {f.escalationReason && (
+                      <div className="text-xs text-[#B91C1C]">Escalation reason: {f.escalationReason}</div>
+                    )}
+                    {f.citizenResponseText && (
+                      <div className="text-xs text-[#15803D]">Latest citizen reply: {f.citizenResponseText}</div>
+                    )}
                   </div>
                 ))}
               </div>
