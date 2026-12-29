@@ -625,3 +625,9 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
         message=msg,
         error=meta.error,
     )
+
+
+@api_router.post("/agents/hotspot-root-cause")
+async def hotspot_root_cause(payload: dict):
+    from app.agents.hotspot_analyzer import analyze_hotspot_root_cause
+    return analyze_hotspot_root_cause(payload)

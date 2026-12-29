@@ -19,6 +19,7 @@ import { ProjectSummaryDto, PhotoEvidenceDto } from '../types/project';
 import { formatINR } from '../components/cards/FinancialSummaryCard';
 import { fetchProjects, fetchProjectEvidence } from '../api/projects';
 import { fetchPublicProjectsApi } from '../api/citizen';
+import { fetchHotspots, HotspotAssessmentItem } from '../api/hotspots';
 import { useActiveUser } from '../hooks/useActiveUser';
 import {
   CANONICAL_PUBLIC_PROJECTS,
@@ -188,6 +189,15 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
   const districtCenter: [number, number] = useMemo(() => {
     return districtFilter === 'Gorakhpur' ? [26.7606, 83.3732] : [25.3176, 82.9739];
   }, [districtFilter]);
+
+  const [recurringHotspots, setRecurringHotspots] = useState<HotspotAssessmentItem[]>([]);
+  useEffect(() => {
+    const roleStr = String(activeUser?.role || '');
+    if (!roleStr || roleStr === 'PUBLIC' || roleStr === 'PUBLIC_CITIZEN' || roleStr === 'CITIZEN') return;
+    fetchHotspots()
+      .then((res) => setRecurringHotspots(res.recurringHotspots || []))
+      .catch(() => setRecurringHotspots([]));
+  }, [activeUser?.role]);
 
   // Load project markers
   useEffect(() => {
@@ -908,6 +918,34 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                   </CircleMarker>
                 </>
               )}
+              {recurringHotspots
+                .filter((h) => h.latitude != null && h.longitude != null)
+                .map((h) => (
+                  <CircleMarker
+                    key={`hs-${h.id}`}
+                    center={[h.latitude as number, h.longitude as number]}
+                    radius={11}
+                    pathOptions={{ color: '#B45309', fillColor: '#F59E0B', fillOpacity: 0.45, weight: 2 }}
+                  >
+                    <Popup>
+                      <div className="space-y-1 text-xs min-w-[210px]">
+                        <div className="font-bold text-[#B45309]">
+                          Recurring Hotspot: {h.villageLocality}
+                        </div>
+                        <div>
+                          Category: <strong>{h.category}</strong> • Incidents: <strong>{h.distinctIncidentCount}</strong> ({h.totalReportCount} reports)
+                        </div>
+                        <div className="text-[11px] text-[#486581]">
+                          Dates: {h.incidentDates.join(', ')}
+                        </div>
+                        <div className="text-[11px] text-[#486581]">
+                          Refs: {h.supportingGrievanceRefs.join(', ')}
+                        </div>
+                        <div className="text-[11px] text-[#102A43]">{h.rootCauseHypothesis}</div>
+                      </div>
+                    </Popup>
+                  </CircleMarker>
+                ))}
             </MapContainer>
 
             {/* Dynamic Map Legend based on User Role */}

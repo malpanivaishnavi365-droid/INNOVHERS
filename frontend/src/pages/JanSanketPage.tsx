@@ -3,6 +3,7 @@ import { fetchAnalyticsSummary, fetchDistrictAnalytics } from '../api/analytics'
 import { fetchDepartmentLeaderboard, DepartmentLeaderboardEntry } from '../api/agentic';
 import { fetchProjects } from '../api/projects';
 import { AnalyticsSummaryDto, DistrictAnalyticsDto, ProjectSummaryDto } from '../types/project';
+import { RecurringHotspotsSection } from '../components/RecurringHotspotsSection';
 
 interface JanSanketPageProps {
   onOpenMap?: () => void;
@@ -289,6 +290,11 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
           </div>
         )}
       </section>
+
+      <RecurringHotspotsSection
+        selectedDistrict={selectedDistrict}
+        selectedCategory={selectedCategory}
+      />
     </div>
   );
 };
