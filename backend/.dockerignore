@@ -1,0 +1,4 @@
+target/
+hs_err_pid*.log
+uploads/
+.mvn/wrapper/maven-wrapper.jar

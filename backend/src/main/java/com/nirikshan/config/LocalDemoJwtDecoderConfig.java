@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -149,6 +150,7 @@ public class LocalDemoJwtDecoderConfig {
     );
 
     @Bean
+    @Primary
     public JwtDecoder localDemoJwtDecoder() {
         return tokenValue -> {
             if (tokenValue == null || tokenValue.isBlank()) {
