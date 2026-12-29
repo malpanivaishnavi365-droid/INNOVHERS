@@ -161,7 +161,11 @@ export interface CitizenDisputeItem {
   createdAt: string;
 }
 
-const AI_BASE_URL = import.meta.env.VITE_AI_SERVICE_URL || 'http://localhost:8000/api/v1';
+const DEFAULT_AI_HOST =
+  typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
+    ? '127.0.0.1'
+    : 'localhost';
+const AI_BASE_URL = import.meta.env.VITE_AI_SERVICE_URL || `http://${DEFAULT_AI_HOST}:8000/api/v1`;
 
 export const runCitizenAiIntake = async (
   text: string,
@@ -294,6 +298,59 @@ export const submitCitizenDispute = async (
     trackingToken,
   });
   return res.data;
+};
+
+export interface ResolutionConfirmResult {
+  referenceId: string;
+  status: string;
+  confirmedAt: string;
+  message: string;
+}
+
+export const confirmCitizenResolution = async (
+  referenceId: string,
+  trackingToken: string,
+  feedbackNote?: string
+): Promise<ResolutionConfirmResult> => {
+  const res = await apiClient.post<ResolutionConfirmResult>(
+    `/public/agentic/complaints/${encodeURIComponent(referenceId)}/confirm-resolution`,
+    { trackingToken, feedbackNote }
+  );
+  return res.data;
+};
+
+export interface SimulatedDepartmentNotificationItem {
+  id: string;
+  referenceId: string;
+  departmentCode: string;
+  departmentName?: string;
+  mockWebhookId?: string;
+  contactChannel?: string;
+  eventType: string;
+  payloadSummary: string;
+  isSimulated: boolean;
+  createdAt: string;
+}
+
+export const fetchComplaintSimulatedNotifications = async (
+  referenceId: string
+): Promise<SimulatedDepartmentNotificationItem[]> => {
+  const res = await apiClient.get<{ notifications: SimulatedDepartmentNotificationItem[] }>(
+    `/public/agentic/complaints/${encodeURIComponent(referenceId)}/notifications`
+  );
+  return res.data.notifications || [];
+};
+
+export const fetchSanitizedTraceById = async (traceId: string) => {
+  try {
+    const res = await apiClient.get(`/public/agentic/observability/traces/${encodeURIComponent(traceId)}`);
+    return res.data;
+  } catch {
+    const res = await axios.get(`${AI_BASE_URL}/ai/observability/traces/${encodeURIComponent(traceId)}`, {
+      timeout: 4000,
+    });
+    return res.data;
+  }
 };
 
 export const fetchSanitizedObservability = async (): Promise<SanitizedTraceItem[]> => {

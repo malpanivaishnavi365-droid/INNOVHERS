@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, Search } from 'lucide-react';
 import {
   fetchReviewerRequests,
   submitReviewerRequestDecision,
@@ -13,10 +13,14 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
   const [requests, setRequests] = useState<PublicRequestItem[]>([]);
   const [observations, setObservations] = useState<ReviewerObservationItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadQueue = async () => {
+    setLoading(true);
     setError(null);
     try {
       const [reqRes, obsRes] = await Promise.all([
@@ -28,16 +32,18 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     } catch (err: any) {
       const status = err?.response?.status;
       if (status === 403) {
-        setError('Access denied: Your role or district jurisdiction does not permit viewing this queue.');
+        setError('Access denied: Your role or district does not permit viewing this queue.');
       } else if (status === 401) {
-        setError('Session unauthorized: Please sign in again via Government Login.');
+        setError('Session expired: Please sign in again via Officer sign in.');
       } else {
         setError(
           err?.response?.data?.message ||
             err?.message ||
-            'Unable to load citizen review queue. Connect the live backend service.'
+            'Unable to load grievance queue. Check that the backend service is running.'
         );
       }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -53,7 +59,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         moderationStatus,
         reason: `Reviewer action: ${newStatus} (${moderationStatus})`,
       });
-      setFeedback(`Updated request ${id} to ${newStatus}.`);
+      setFeedback(`Updated complaint ${id} to ${newStatus}.`);
       loadQueue();
     } catch {
       setError('Failed to record decision.');
@@ -66,7 +72,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       await submitReviewerObservationDecision(id, {
         status,
         moderationStatus,
-        reviewerNotePrivate: `Reviewed via Reviewer Queue: ${status}`,
+        reviewerNotePrivate: `Reviewed via Officer Queue: ${status}`,
       });
       setFeedback(`Updated observation ${id} to ${status}.`);
       loadQueue();
@@ -75,130 +81,262 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     }
   };
 
+  const urgentRequests = useMemo(
+    () =>
+      requests.filter(
+        (r) =>
+          r.status === 'HUMAN_REVIEW_REQUIRED' ||
+          r.status === 'REOPENED' ||
+          r.status === 'ESCALATED' ||
+          r.status === 'UNDER_REVIEW'
+      ),
+    [requests]
+  );
+
+  const filteredRequests = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return requests.filter((r) => {
+      const matchesSearch =
+        !q ||
+        r.referenceId?.toLowerCase().includes(q) ||
+        r.title?.toLowerCase().includes(q) ||
+        r.district?.toLowerCase().includes(q) ||
+        r.villageLocality?.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [requests, search, statusFilter]);
+
   return (
-    <div className="space-y-5">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-8 text-[#102A43]">
+      <div className="border-b border-[#D9E2E3] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-[#315B48] flex items-center gap-1.5">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Authorized Jurisdiction Queue</span>
-          </div>
-          <h1 className="text-xl font-extrabold text-[#343A35]">
-            Citizen Requests &amp; Ground Observations Review
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">Grievance queue</h1>
+          <p className="text-base text-[#334E68] mt-1">
+            Urgent and waiting complaints appear first, followed by the full searchable queue.
+          </p>
         </div>
-        <div className="flex gap-2 text-xs">
+
+        <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => setTab('requests')}
-            className={`px-3 py-2 rounded-lg font-bold border ${
-              tab === 'requests' ? 'bg-[#315B48] text-white border-[#315B48]' : 'bg-[#FAF8F5] border-[#E5E1D7]'
+            className={`px-4 py-2 rounded-[6px] text-sm font-medium ${
+              tab === 'requests'
+                ? 'bg-[#0F6E6A] text-white'
+                : 'bg-white border border-[#D9E2E3] text-[#102A43]'
             }`}
           >
-            Jan Aavashyakta ({requests.length})
+            Complaints ({requests.length})
           </button>
           <button
+            type="button"
             onClick={() => setTab('observations')}
-            className={`px-3 py-2 rounded-lg font-bold border ${
-              tab === 'observations' ? 'bg-[#A65D48] text-white border-[#A65D48]' : 'bg-[#FAF8F5] border-[#E5E1D7]'
+            className={`px-4 py-2 rounded-[6px] text-sm font-medium ${
+              tab === 'observations'
+                ? 'bg-[#0F6E6A] text-white'
+                : 'bg-white border border-[#D9E2E3] text-[#102A43]'
             }`}
           >
-            Ground Observations ({observations.length})
+            Ground observations ({observations.length})
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-xl p-4 text-xs text-[#875B1E] flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 text-base text-[#B91C1C] flex items-center gap-2">
+          <AlertCircle className="h-5 w-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {feedback && (
-        <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-3 text-xs text-[#264839] flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div className="bg-white border border-[#0F6E6A]/40 rounded-[10px] p-4 text-base text-[#0F6E6A] flex items-center gap-2">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
 
-      {tab === 'requests' && (
-        <div className="space-y-3">
-          {requests.map((r) => (
-            <div key={r.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 text-xs space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="font-mono font-bold text-[#315B48]">{r.referenceId}</span>
-                <span className="font-semibold">{r.status} • {r.moderationStatus}</span>
+      {tab === 'requests' ? (
+        <div className="space-y-8">
+          {/* Urgent & Human Review First */}
+          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D9E2E3] flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-[#102A43]">Urgent &amp; waiting for review</h2>
+                <p className="text-sm text-[#486581]">Handle these items first</p>
               </div>
-              <div className="font-bold text-sm">{r.title}</div>
-              <div className="text-[#5B635D]">{r.villageLocality}, {r.district}, {r.state}</div>
-              <div className="grid gap-1 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] p-3 text-[11px]">
-                <div><strong>AI category:</strong> {r.categoryId || 'Unresolved'}{r.subcategory ? ` · ${r.subcategory}` : ''}</div>
-                <div><strong>Department:</strong> {r.assignedDepartmentCode || 'Pending human routing'}</div>
-                <div><strong>Response deadline:</strong> {r.responseDeadlineAt ? new Date(r.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
-                <div><strong>Confidence:</strong> {r.aiConfidence == null ? 'Unavailable' : `${Math.round(r.aiConfidence * 100)}%`}</div>
-                <div><strong>Policy:</strong> {r.policyOutcome || 'Human review pending'}{r.humanReviewRequired ? ' · Human approval required' : ''}</div>
-                {r.policyReason && <div className="text-[#5B635D]">{r.policyReason}</div>}
-                {r.duplicateGroupId && <div><strong>Duplicate group:</strong> {r.duplicateGroupId}</div>}
-                {r.confidential && <div className="font-bold text-[#874532]">Identity protected · confidential review</div>}
-              </div>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  onClick={() => handleRequestAction(r.id, 'INITIAL_REVIEW', 'APPROVED_FOR_PUBLIC')}
-                  className="px-3 py-1 bg-[#315B48] text-white rounded font-semibold"
-                >
-                  Approve Public &amp; Initial Review
-                </button>
-                <button
-                  onClick={() => handleRequestAction(r.id, 'ACCEPTED_FOR_FURTHER_CONSIDERATION', 'APPROVED_FOR_PUBLIC')}
-                  className="px-3 py-1 bg-[#C18B45] text-white rounded font-semibold"
-                >
-                  Accept for Consideration
-                </button>
-                <button
-                  onClick={() => handleRequestAction(r.id, 'NOT_ELIGIBLE', 'REJECTED_FROM_PUBLIC')}
-                  className="px-3 py-1 bg-[#A65D48] text-white rounded font-semibold"
-                >
-                  Mark Not Eligible
-                </button>
-              </div>
+              <span className="px-2.5 py-1 rounded-[6px] bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
+                {urgentRequests.length} urgent
+              </span>
             </div>
-          ))}
-        </div>
-      )}
 
-      {tab === 'observations' && (
-        <div className="space-y-3">
-          {observations.map((o) => (
-            <div key={o.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 text-xs space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="font-mono font-bold text-[#A65D48]">{o.referenceId}</span>
-                <span className="font-semibold">{o.status} • {o.moderationStatus}</span>
+            {loading ? (
+              <div className="p-6 text-base text-[#486581]">Loading complaints...</div>
+            ) : urgentRequests.length === 0 ? (
+              <div className="p-6 text-base text-[#486581]">No urgent complaints waiting for review.</div>
+            ) : (
+              <div className="divide-y divide-[#D9E2E3]">
+                {urgentRequests.slice(0, 6).map((r) => (
+                  <div key={r.id} className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-[#102A43]">{r.referenceId}</span>
+                        <span className="px-2 py-0.5 rounded-[6px] bg-[#FEE2E2] text-[#B91C1C] text-xs font-medium">
+                          {r.status}
+                        </span>
+                      </div>
+                      <div className="text-base font-medium text-[#102A43]">{r.title}</div>
+                      <div className="text-sm text-[#486581]">
+                        {r.category} • {[r.villageLocality, r.district, r.state].filter(Boolean).join(', ')}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
+                        className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-sm font-medium"
+                      >
+                        Approve &amp; verify
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRequestAction(r.id, 'CLARIFICATION_REQUIRED', 'CLARIFICATION_NEEDED')}
+                        className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] text-sm font-medium"
+                      >
+                        Ask citizen
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="font-bold">{o.observationCategory.replace(/_/g, ' ')}</div>
-              <p className="text-[#5B635D]">{o.description}</p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  onClick={() => handleObservationAction(o.id, 'VERIFICATION_IN_PROGRESS', 'APPROVED_FOR_REVIEW')}
-                  className="px-3 py-1 bg-[#315B48] text-white rounded font-semibold"
+            )}
+          </section>
+
+          {/* Full Table with Filters */}
+          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
+            <div className="p-5 border-b border-[#D9E2E3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-[#102A43]">All complaints ({filteredRequests.length})</h2>
+              <div className="flex flex-wrap gap-2">
+                <div className="relative">
+                  <Search className="h-4 w-4 text-[#486581] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search reference, title, area"
+                    className="pl-9 pr-3 py-2 civic-input text-sm"
+                  />
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="civic-input px-3 py-2 text-sm"
                 >
-                  Start Verification
-                </button>
-                <button
-                  onClick={() => handleObservationAction(o.id, 'RESOLVED', 'APPROVED_FOR_REVIEW')}
-                  className="px-3 py-1 bg-[#264839] text-white rounded font-semibold"
-                >
-                  Resolve
-                </button>
-                <button
-                  onClick={() => handleObservationAction(o.id, 'DISMISSED', 'REJECTED_FROM_PUBLIC')}
-                  className="px-3 py-1 bg-[#A65D48] text-white rounded font-semibold"
-                >
-                  Dismiss
-                </button>
+                  <option value="ALL">All statuses</option>
+                  <option value="SUBMITTED">Submitted</option>
+                  <option value="HUMAN_REVIEW_REQUIRED">Human review required</option>
+                  <option value="UNDER_VERIFICATION">Under verification</option>
+                  <option value="UNDER_REVIEW">Under review</option>
+                  <option value="CLOSED">Closed</option>
+                </select>
               </div>
             </div>
-          ))}
+
+            {filteredRequests.length === 0 ? (
+              <div className="p-6 text-base text-[#486581]">No complaints match your filter.</div>
+            ) : (
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#D9E2E3] bg-[#F7F9F8] text-sm font-semibold text-[#334E68]">
+                        <th className="py-3 px-4">Reference</th>
+                        <th className="py-3 px-4">Complaint</th>
+                        <th className="py-3 px-4">Location</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#D9E2E3] text-base">
+                      {filteredRequests.map((r) => (
+                        <tr key={r.id} className="hover:bg-[#F7F9F8]">
+                          <td className="py-3.5 px-4 font-mono text-sm font-medium">{r.referenceId}</td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-medium text-[#102A43]">{r.title}</div>
+                            <div className="text-sm text-[#486581]">{r.category}</div>
+                          </td>
+                          <td className="py-3.5 px-4 text-sm text-[#486581]">
+                            {[r.villageLocality, r.district].filter(Boolean).join(', ')}
+                          </td>
+                          <td className="py-3.5 px-4 text-sm font-medium text-[#102A43]">{r.status}</td>
+                          <td className="py-3.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
+                              className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                            >
+                              Approve
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile list */}
+                <div className="md:hidden divide-y divide-[#D9E2E3]">
+                  {filteredRequests.map((r) => (
+                    <div key={r.id} className="p-4 space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-mono font-semibold">{r.referenceId}</span>
+                        <span className="text-[#486581]">{r.status}</span>
+                      </div>
+                      <div className="text-base font-medium text-[#102A43]">{r.title}</div>
+                      <div className="text-sm text-[#486581]">
+                        {[r.villageLocality, r.district].filter(Boolean).join(', ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
         </div>
+      ) : (
+        <section className="bg-white border border-[#D9E2E3] rounded-[10px] divide-y divide-[#D9E2E3]">
+          {observations.length === 0 ? (
+            <div className="p-6 text-base text-[#486581]">No ground observations waiting for review.</div>
+          ) : (
+            observations.map((obs) => (
+              <div key={obs.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="font-mono text-sm font-semibold text-[#102A43]">{obs.referenceId}</div>
+                  <div className="text-base text-[#102A43]">{obs.description}</div>
+                  <div className="text-sm text-[#486581]">
+                    {obs.observationCategory} • Status: {obs.status}
+                  </div>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleObservationAction(obs.id, 'VERIFIED', 'APPROVED_PUBLIC')}
+                    className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                  >
+                    Verify
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleObservationAction(obs.id, 'REJECTED', 'REJECTED')}
+                    className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-sm font-medium"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
       )}
     </div>
   );

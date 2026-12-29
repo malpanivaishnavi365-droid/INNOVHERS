@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Smartphone, LogOut, Bell, CheckCircle2, RotateCcw, Clock, AlertCircle } from 'lucide-react';
+import { Shield, LogOut, Bell, CheckCircle2, RotateCcw, Clock, AlertCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
 
 const CITIZEN_TOKEN_KEY = 'nirikshan_citizen_token';
@@ -91,7 +91,11 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
       setDevOtpPreview(res.data.devOtpPreview || null);
       setAuthMsg(res.data.message);
     } catch (err: any) {
-      setAuthError(err?.response?.data?.message || 'Failed to request OTP.');
+      if (!err?.response) {
+        setAuthError('Backend service (port 8080) is unreachable. Start Spring Boot backend and retry.');
+      } else {
+        setAuthError(err?.response?.data?.message || err?.response?.data?.detail || 'Failed to request OTP.');
+      }
     }
   };
 
@@ -139,87 +143,83 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
 
   if (!token || !profile) {
     return (
-      <div className="bg-white border border-[#DCE3EC] rounded-lg p-6 shadow-sm space-y-5 max-w-xl mx-auto">
-        <div className="flex items-center gap-3 border-b border-[#DCE3EC] pb-3">
-          <div className="h-10 w-10 rounded-lg bg-[#0755B8] text-white flex items-center justify-center">
-            <Smartphone className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-[#17365D]">Citizen Portal Sign-In (Mobile OTP)</h2>
-            <p className="text-xs text-[#64748B]">
-              Access your personal complaints, 7-day SLA deadlines, notifications, and resolution confirmation.
-            </p>
-          </div>
+      <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-6 sm:p-8 space-y-6 max-w-lg mx-auto">
+        <div className="space-y-2 border-b border-[#D9E2E3] pb-5">
+          <img src="/branding/nirikshan-logo.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
+          <h1 className="text-2xl font-semibold text-[#102A43] pt-2">Citizen sign in</h1>
+          <p className="text-base text-[#334E68]">
+            Use your mobile number to view your complaints, updates, and confirm when a problem is resolved.
+          </p>
         </div>
 
         {authError && (
-          <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded p-3 text-xs flex items-center gap-2">
+          <div className="bg-[#FEE2E2] border border-[#B91C1C]/30 text-[#B91C1C] rounded-[6px] p-3.5 text-sm flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{authError}</span>
           </div>
         )}
         {authMsg && (
-          <div className="bg-[#EFF5FD] border border-[#C8DCF7] text-[#17365D] rounded p-3 text-xs space-y-1">
+          <div className="bg-[#F7F9F8] border border-[#D9E2E3] text-[#102A43] rounded-[6px] p-3.5 text-sm space-y-1">
             <div>{authMsg}</div>
             {devOtpPreview && (
-              <div className="font-mono font-bold text-[#0755B8]">
-                Local Dev Mock OTP: {devOtpPreview}
+              <div className="font-mono font-semibold text-[#0F6E6A]">
+                Local test OTP: {devOtpPreview}
               </div>
             )}
           </div>
         )}
 
         {!otpRequested ? (
-          <form onSubmit={handleRequestOtp} className="space-y-3 text-xs">
+          <form onSubmit={handleRequestOtp} className="space-y-4">
             <div>
-              <label className="block font-semibold text-[#17365D] mb-1">10-Digit Mobile Number *</label>
+              <label className="block text-sm font-medium text-[#102A43] mb-1.5">10-digit mobile number</label>
               <input
                 required
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="e.g., 9876543210"
-                className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2"
+                className="w-full civic-input px-3 py-2.5"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#17365D] mb-1">Your Name (Optional)</label>
+              <label className="block text-sm font-medium text-[#102A43] mb-1.5">Your name (optional)</label>
               <input
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Citizen name"
-                className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2"
+                placeholder="Enter your name"
+                className="w-full civic-input px-3 py-2.5"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 bg-[#0755B8] hover:bg-[#064596] text-white rounded-md font-bold"
+              className="w-full py-3 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-base font-semibold transition-colors"
             >
-              Send Mobile OTP
+              Send OTP
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-3 text-xs">
+          <form onSubmit={handleVerifyOtp} className="space-y-4">
             <div>
-              <label className="block font-semibold text-[#17365D] mb-1">Enter 6-Digit OTP *</label>
+              <label className="block text-sm font-medium text-[#102A43] mb-1.5">Enter 6-digit OTP</label>
               <input
                 required
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
-                placeholder="6-digit OTP"
-                className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2 font-mono"
+                placeholder="6-digit code"
+                className="w-full civic-input px-3 py-2.5 font-mono"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 py-2.5 bg-[#0755B8] hover:bg-[#064596] text-white rounded-md font-bold"
+                className="flex-1 py-3 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-base font-semibold transition-colors"
               >
-                Verify &amp; Open Citizen Dashboard
+                Verify and sign in
               </button>
               <button
                 type="button"
                 onClick={() => setOtpRequested(false)}
-                className="px-3 py-2.5 border border-[#CBD5E1] rounded-md font-semibold text-[#475569]"
+                className="px-4 py-3 border border-[#D9E2E3] rounded-[6px] text-base font-medium text-[#102A43] hover:bg-[#F7F9F8]"
               >
                 Back
               </button>

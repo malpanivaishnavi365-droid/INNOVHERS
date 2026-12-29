@@ -59,11 +59,20 @@ const BulkVerificationPage = lazy(() =>
 const DataImportPage = lazy(() =>
   import('./pages/DataImportPage').then((m) => ({ default: m.DataImportPage }))
 );
+const JanSanketPage = lazy(() =>
+  import('./pages/JanSanketPage').then((m) => ({ default: m.JanSanketPage }))
+);
+const DrishtiAiPage = lazy(() =>
+  import('./pages/DrishtiAiPage').then((m) => ({ default: m.DrishtiAiPage }))
+);
+const NyayaLensPage = lazy(() =>
+  import('./pages/NyayaLensPage').then((m) => ({ default: m.NyayaLensPage }))
+);
 
 const PageLoader: React.FC = () => (
-  <div className="flex items-center justify-center py-20 text-xs text-[#5B635D]">
+  <div className="flex items-center justify-center py-20 text-xs text-[#486581]">
     <div className="animate-pulse flex items-center space-x-2">
-      <div className="h-2.5 w-2.5 rounded-full bg-[#315B48]" />
+      <div className="h-2.5 w-2.5 rounded-full bg-[#159D98]" />
       <span>Loading view...</span>
     </div>
   </div>
@@ -116,6 +125,7 @@ export const App: React.FC = () => {
       return 'ALL';
     }
   });
+  const [publicStatus, setPublicStatus] = useState<string>('ALL');
 
   const [publicSearch, setPublicSearch] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -178,9 +188,10 @@ export const App: React.FC = () => {
     syncBrowserUrl(portal, targetTab, null, publicCategory);
   };
 
-  const handleNavigateToListing = (category?: string, searchTerm?: string) => {
+  const handleNavigateToListing = (category?: string, searchTerm?: string, statusFilter?: string) => {
     const cat = category ? category.toUpperCase() : 'ALL';
     setPublicCategory(cat);
+    setPublicStatus(statusFilter ? statusFilter.toUpperCase() : 'ALL');
     if (searchTerm !== undefined) setPublicSearch(searchTerm);
     setCurrentTab('projects');
     syncBrowserUrl(portal, 'projects', null, cat);
@@ -313,6 +324,18 @@ export const App: React.FC = () => {
               {currentTab === 'bulk_verification' && allowedTabs.includes('bulk_verification') && (
                 <BulkVerificationPage />
               )}
+              {currentTab === 'jansanket' && allowedTabs.includes('jansanket') && (
+                <JanSanketPage
+                  onOpenMap={() => handleSelectTab('map')}
+                  onSelectProject={handleSelectProject}
+                />
+              )}
+              {currentTab === 'drishti_ai' && allowedTabs.includes('drishti_ai') && (
+                <DrishtiAiPage />
+              )}
+              {currentTab === 'nyayalens' && allowedTabs.includes('nyayalens') && (
+                <NyayaLensPage />
+              )}
               {currentTab === 'observability' && allowedTabs.includes('observability') && (
                 <ObservabilityPage />
               )}
@@ -335,6 +358,7 @@ export const App: React.FC = () => {
                       onNavigateToMap={handleNavigateToMap}
                       initialCategory={publicCategory}
                       initialSearch={publicSearch}
+                      initialStatus={publicStatus}
                     />
                   </div>
                 )}
@@ -394,30 +418,33 @@ export const App: React.FC = () => {
 
       {/* Independent Portal Footer */}
       {portal === 'citizen' ? (
-        <footer className="border-t-4 border-[#E99A32] bg-[#17365D] py-6 px-6 text-xs text-slate-200">
+        <footer className="border-t-2 border-[#159D98] bg-[#102A43] py-6 px-6 text-xs text-[#E8EEEF]">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
-            <div>
-              <strong className="text-white">NIRIKSHAN (निरीक्षण)</strong> • Public Works Transparency &amp; Citizen Grievance Portal
+            <div className="flex items-center gap-2.5">
+              <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-5 w-auto" />
+              <span className="text-[#E8EEEF]/80">• Civic Intelligence &amp; Citizen Grievance Redressal</span>
             </div>
-            <div className="text-[11px] text-slate-300">
-              Approved Public Project Snapshots &amp; Citizen Redressal Services
+            <div className="text-[11px] text-[#68B8AE]">
+              Approved Public Project Snapshots &amp; Multilingual Citizen Redressal
             </div>
           </div>
         </footer>
       ) : (
-        <footer className="border-t border-[#E2E8F0] bg-[#FFFFFF] py-3.5 px-6 text-center text-xs text-[#475569]">
+        <footer className="border-t border-[#E8EEEF] bg-white py-3.5 px-6 text-center text-xs text-[#486581]">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
-            <div>
-              <strong className="text-[#17365D]">NIRIKSHAN (निरीक्षण)</strong> • Government Verification &amp; Governance ERP
+            <div className="flex items-center gap-2">
+              <img src="/branding/nirikshan-eye.svg" alt="NIRIKSHAN" className="h-4 w-auto" />
+              <strong className="text-[#102A43]">NIRIKSHAN</strong>
+              <span>• Civic Intelligence &amp; Governance Console</span>
             </div>
-            <div className="text-[11px] text-[#475569] flex items-center gap-3">
+            <div className="text-[11px] text-[#486581] flex items-center gap-3">
               <span>Role-Based Access Control Active</span>
-              {isGovernmentAuthenticated && allowedTabs.includes('observability') && (
+              {isGovernmentAuthenticated && allowedTabs.includes('nyayalens') && (
                 <button
-                  onClick={() => handleSelectTab('observability')}
-                  className="text-[#0755B8] font-semibold hover:underline"
+                  onClick={() => handleSelectTab('nyayalens')}
+                  className="text-[#159D98] font-semibold hover:underline"
                 >
-                  Agent Observability
+                  NyayaLens Audit
                 </button>
               )}
             </div>

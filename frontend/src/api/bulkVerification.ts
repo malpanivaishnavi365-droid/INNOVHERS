@@ -172,6 +172,44 @@ export async function previewCitizenDemoDataset(
   return res.data;
 }
 
+export interface ActiveSevenDayBatchDto {
+  batchId?: string;
+  batchCode?: string;
+  fileName?: string;
+  status: string;
+  recordCount: number;
+  periodStart?: string;
+  periodEnd?: string;
+  daysRemaining?: number;
+  sanitizedCsv?: string;
+}
+
+export interface VerifyActiveBatchResponse extends CitizenDemoVerificationResponse {
+  batchCode?: string;
+  nextBatchCode?: string;
+  batchStatus?: string;
+  routedCount?: number;
+  departmentBreakdown?: Record<string, number>;
+  routedItems?: Array<{
+    referenceId: string;
+    aiCategory?: string;
+    aiRecommendedDepartment?: string;
+    routedInspectorRef?: string;
+    routingStatus?: string;
+    routingReason?: string;
+  }>;
+}
+
+export async function fetchActiveSevenDayBatch(): Promise<ActiveSevenDayBatchDto> {
+  const res = await apiClient.get<ActiveSevenDayBatchDto>('/public/ai-lab/active-batch');
+  return res.data;
+}
+
+export async function verifyActiveSevenDayBatch(): Promise<VerifyActiveBatchResponse> {
+  const res = await apiClient.post<VerifyActiveBatchResponse>('/public/ai-lab/verify-active-batch');
+  return res.data;
+}
+
 export async function runCitizenDemoVerification(
   file: File,
   mapping?: Record<string, string>,

@@ -117,8 +117,10 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
     config.headers.delete('Content-Type');
   }
+  const reqUrl = String(config.url || '');
+  const isPublicEndpoint = reqUrl.startsWith('/public/') || reqUrl.startsWith('public/');
   const user = getActiveUser();
-  if (user && user.token) {
+  if (!isPublicEndpoint && user && user.token && user.role !== 'GUEST') {
     config.headers.set('Authorization', `Bearer ${user.token}`);
   }
 

@@ -114,6 +114,21 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
 
   const activeSite = assignments.find((a) => a.id === selectedAssignment) || assignments[0] || null;
 
+  useEffect(() => {
+    if (!activeSite) {
+      setComplaintDetails(null);
+      return;
+    }
+    if (activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST') {
+      apiClient
+        .get<AssignmentComplaintDetails>(`/routing/my-assignments/${activeSite.id}/details`)
+        .then((res) => setComplaintDetails(res.data))
+        .catch(() => setComplaintDetails(null));
+    } else {
+      setComplaintDetails(null);
+    }
+  }, [activeSite?.id]);
+
   const handleCaptureGps = () => {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -169,6 +184,18 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           longitude: gpsCoords?.lon ?? null,
           photoName: inspectorPhoto?.file?.name ?? null,
         });
+        if (inspectorPhoto?.file) {
+          const fd = new FormData();
+          fd.append('file', inspectorPhoto.file);
+          if (gpsCoords?.lat != null) fd.append('latitude', String(gpsCoords.lat));
+          if (gpsCoords?.lon != null) fd.append('longitude', String(gpsCoords.lon));
+          if (gpsCoords?.acc != null) fd.append('gpsAccuracyMeters', String(gpsCoords.acc));
+          fd.append('capturedAt', inspectorPhoto.capturedAt || new Date().toISOString());
+          await apiClient.post(`/routing/my-assignments/${activeSite.id}/verification-photo`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          setInspectorPhoto(null);
+        }
         setSubmittedNote(
           `Complaint ${activeSite.workCodeOrRef} verification submitted (status: UNDER_REVIEW) for District Reviewer approval.`
         );
@@ -313,7 +340,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           </div>
         )}
 
-        {assignments.map((site) => {
+        {assignments.map((site, idx) => {
           const isSelected = activeSite?.id === site.id;
           return (
             <div
@@ -326,11 +353,18 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="font-mono text-xs text-[#0755B8] font-bold">
-                  {site.workCodeOrRef || site.targetId}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-[#0755B8] font-bold">
+                    {site.workCodeOrRef || site.targetId}
+                  </span>
+                  {idx === 0 && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0755B8] text-white">
+                      NEXT TASK
+                    </span>
+                  )}
+                </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]">
-                  {site.status} • {site.priority}
+                  {site.status} • {site.priority} • {site.category}
                 </span>
               </div>
               <div className="text-sm font-semibold text-[#17365D]">

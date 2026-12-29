@@ -18,7 +18,13 @@ import {
   PublicRequestItem,
   CitizenRequestCreationResponse,
 } from '../api/citizen';
-import { CitizenIntakeDraft, submitCitizenDispute } from '../api/agentic';
+import {
+  CitizenIntakeDraft,
+  SimulatedDepartmentNotificationItem,
+  confirmCitizenResolution,
+  fetchComplaintSimulatedNotifications,
+  submitCitizenDispute,
+} from '../api/agentic';
 import { apiClient } from '../api/client';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
@@ -28,11 +34,14 @@ import {
   BUILTIN_ADMIN_LOCATIONS,
   getBlocksForDistrict,
   getDistrictsForState,
+  getGramPanchayatsForSelection,
   getStates,
   getVillagesForSelection,
   mergeAdminLocations,
+  normalizeLocationKey,
 } from '../data/adminLocations';
 import { JAN_AAVASHYAKTA_FORM_I18N, SupportedFormLang } from '../data/janAavashyaktaI18n';
+import { localizeLocationName } from '../data/locationDevanagari';
 
 interface JanAavashyaktaPageProps {
   initialSection?: 'board' | 'submit' | 'track';
@@ -79,6 +88,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [villageLocality, setVillageLocality] = useState('');
   const [manualDistrict, setManualDistrict] = useState(false);
   const [manualBlock, setManualBlock] = useState(false);
+  const [manualGramPanchayat, setManualGramPanchayat] = useState(false);
   const [manualVillage, setManualVillage] = useState(false);
   const [description, setDescription] = useState('');
   const [reasonForNeed, setReasonForNeed] = useState('');
@@ -102,6 +112,9 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeMsg, setDisputeMsg] = useState<string | null>(null);
+  const [confirmFeedback, setConfirmFeedback] = useState('');
+  const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
+  const [simNotifications, setSimNotifications] = useState<SimulatedDepartmentNotificationItem[]>([]);
 
   const loadBoard = async () => {
     setBoardLoading(true);
@@ -154,6 +167,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const availableStates = getStates(adminLocations);
   const availableDistricts = getDistrictsForState(adminLocations, stateName);
   const availableBlocks = getBlocksForDistrict(adminLocations, stateName, district);
+  const availableGramPanchayats = getGramPanchayatsForSelection(adminLocations, stateName, district, blockTaluka);
   const availableVillages = getVillagesForSelection(adminLocations, stateName, district, blockTaluka);
 
   const applyDraftToForm = (draft: CitizenIntakeDraft) => {
@@ -172,19 +186,31 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     const resolvedState =
       nextState ||
       (nextDistrict
-        ? adminLocations.find((l) => l.district.toLowerCase() === nextDistrict.toLowerCase())?.state || ''
+        ? adminLocations.find((l) => normalizeLocationKey(l.district) === normalizeLocationKey(nextDistrict))?.state || ''
         : '');
-    setStateName(resolvedState);
-    setDistrict(nextDistrict);
-    setBlockTaluka(nextBlock);
-    setVillageLocality(nextVillage);
 
     const distOptions = getDistrictsForState(adminLocations, resolvedState);
-    setManualDistrict(Boolean(nextDistrict && !distOptions.some((d) => d.toLowerCase() === nextDistrict.toLowerCase())));
-    const blockOptions = getBlocksForDistrict(adminLocations, resolvedState, nextDistrict);
-    setManualBlock(Boolean(nextBlock && !blockOptions.some((b) => b.toLowerCase() === nextBlock.toLowerCase())));
-    const villageOptions = getVillagesForSelection(adminLocations, resolvedState, nextDistrict, nextBlock);
-    setManualVillage(Boolean(nextVillage && !villageOptions.some((v) => v.toLowerCase() === nextVillage.toLowerCase())));
+    const matchedDistrict = distOptions.find((d) => normalizeLocationKey(d) === normalizeLocationKey(nextDistrict));
+    const finalDistrict = matchedDistrict || nextDistrict;
+
+    const blockOptions = getBlocksForDistrict(adminLocations, resolvedState, finalDistrict);
+    const matchedBlock = blockOptions.find((b) => normalizeLocationKey(b) === normalizeLocationKey(nextBlock));
+    const finalBlock = matchedBlock || nextBlock;
+
+    const villageOptions = getVillagesForSelection(adminLocations, resolvedState, finalDistrict, finalBlock);
+    const matchedVillage = villageOptions.find((v) => normalizeLocationKey(v) === normalizeLocationKey(nextVillage));
+    const finalVillage = matchedVillage || nextVillage;
+
+    setStateName(resolvedState);
+    setDistrict(finalDistrict);
+    setBlockTaluka(finalBlock);
+    setGramPanchayat('');
+    setVillageLocality(finalVillage);
+
+    setManualDistrict(Boolean(finalDistrict && !matchedDistrict));
+    setManualBlock(Boolean(finalBlock && !matchedBlock));
+    setManualGramPanchayat(false);
+    setManualVillage(Boolean(finalVillage && !matchedVillage));
 
     setPeopleAffected(draft.estimatedPeopleAffected ? String(draft.estimatedPeopleAffected) : '');
   };
@@ -271,14 +297,27 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     }
   };
 
+  const refreshTracked = async (refId: string, token: string) => {
+    const item = await trackCitizenRequest(refId, token);
+    setTrackedRequest(item);
+    try {
+      const notifs = await fetchComplaintSimulatedNotifications(refId);
+      setSimNotifications(notifs);
+    } catch {
+      setSimNotifications([]);
+    }
+  };
+
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
     setTrackError(null);
     setTrackedRequest(null);
+    setSimNotifications([]);
+    setConfirmMsg(null);
+    setDisputeMsg(null);
     setTrackingLoading(true);
     try {
-      const item = await trackCitizenRequest(trackRefId.trim(), trackToken.trim());
-      setTrackedRequest(item);
+      await refreshTracked(trackRefId.trim(), trackToken.trim());
     } catch (err: any) {
       setTrackError(
         err?.response?.data?.message ||
@@ -554,7 +593,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
               >
                 <option value="">{t.selectStatePlaceholder}</option>
                 {availableStates.map((st) => (
-                  <option key={st} value={st}>{st}</option>
+                  <option key={st} value={st}>{localizeLocationName(st, formLang)}</option>
                 ))}
               </select>
             </div>
@@ -608,7 +647,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 >
                   <option value="">{t.selectDistrictPlaceholder}</option>
                   {availableDistricts.map((d) => (
-                    <option key={d} value={d}>{d}</option>
+                    <option key={d} value={d}>{localizeLocationName(d, formLang)}</option>
                   ))}
                   {stateName && <option value="__CUSTOM__">{t.otherManualOption}</option>}
                 </select>
@@ -647,9 +686,13 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                     if (val === '__CUSTOM__') {
                       setManualBlock(true);
                       setBlockTaluka('');
+                      setGramPanchayat('');
+                      setManualGramPanchayat(false);
                       setVillageLocality('');
                     } else {
                       setBlockTaluka(val);
+                      setGramPanchayat('');
+                      setManualGramPanchayat(false);
                       setVillageLocality('');
                       setManualVillage(false);
                     }
@@ -659,7 +702,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 >
                   <option value="">{t.selectBlockPlaceholder}</option>
                   {availableBlocks.map((b) => (
-                    <option key={b} value={b}>{b}</option>
+                    <option key={b} value={b}>{localizeLocationName(b, formLang)}</option>
                   ))}
                   {district && <option value="__CUSTOM__">{t.otherManualOption}</option>}
                 </select>
@@ -667,12 +710,51 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">{t.gramPanchayatLabel}</label>
-              <input
-                value={gramPanchayat}
-                onChange={(e) => setGramPanchayat(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-[#343A35]">{t.gramPanchayatLabel}</label>
+                {manualGramPanchayat && availableGramPanchayats.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualGramPanchayat(false);
+                      setGramPanchayat('');
+                    }}
+                    className="text-[10px] text-[#0755B8] underline"
+                  >
+                    {t.backToDropdown}
+                  </button>
+                )}
+              </div>
+              {manualGramPanchayat || (blockTaluka && availableGramPanchayats.length === 0) ? (
+                <input
+                  value={gramPanchayat}
+                  onChange={(e) => setGramPanchayat(e.target.value)}
+                  placeholder={`-- ${t.gramPanchayatLabel} --`}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                />
+              ) : (
+                <select
+                  disabled={!blockTaluka}
+                  value={gramPanchayat}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setManualGramPanchayat(true);
+                      setGramPanchayat('');
+                    } else {
+                      setGramPanchayat(val);
+                    }
+                  }}
+                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  aria-label={t.gramPanchayatLabel}
+                >
+                  <option value="">{`-- ${t.gramPanchayatLabel} --`}</option>
+                  {availableGramPanchayats.map((gp) => (
+                    <option key={gp} value={gp}>{localizeLocationName(gp, formLang)}</option>
+                  ))}
+                  {blockTaluka && <option value="__CUSTOM__">{t.otherManualOption}</option>}
+                </select>
+              )}
             </div>
 
             <div>
@@ -726,7 +808,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 >
                   <option value="">{t.selectVillagePlaceholder}</option>
                   {availableVillages.map((v) => (
-                    <option key={v} value={v}>{v}</option>
+                    <option key={v} value={v}>{localizeLocationName(v, formLang)}</option>
                   ))}
                   {district && <option value="__CUSTOM__">{t.otherManualOption}</option>}
                 </select>
@@ -840,7 +922,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-[#315B48] hover:bg-[#264839] text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+            className="px-5 py-3 bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] text-base font-semibold transition-colors disabled:opacity-50"
           >
             {submitting ? t.submittingBtn : t.submitBtn}
           </button>
@@ -850,67 +932,125 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
       {/* SECTION 3: TRACK MY REQUEST */}
       {section === 'track' && (
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-[#343A35]">Track Your Jan Aavashyakta Request</h2>
-          <form onSubmit={handleTrack} className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-6 space-y-5">
+          <h2 className="text-xl font-semibold text-[#102A43]">Track my complaint</h2>
+          <form onSubmit={handleTrack} className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
               required
               value={trackRefId}
               onChange={(e) => setTrackRefId(e.target.value)}
               placeholder="Reference ID (e.g. JA-2026-...)"
-              className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
+              className="civic-input px-3 py-2.5 font-mono text-sm"
             />
             <input
               required
               value={trackToken}
               onChange={(e) => setTrackToken(e.target.value)}
-              placeholder="Private Tracking Token"
-              className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
+              placeholder="Private tracking token"
+              className="civic-input px-3 py-2.5 font-mono text-sm"
             />
             <button
               type="submit"
               disabled={trackingLoading}
-              className="bg-[#315B48] hover:bg-[#264839] text-white rounded-lg px-4 py-2 font-bold"
+              className="bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] px-4 py-2.5 text-base font-semibold"
             >
-              {trackingLoading ? 'Checking...' : 'Check Status'}
+              {trackingLoading ? 'Checking...' : 'Check status'}
             </button>
           </form>
 
           {trackError && (
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-xl p-3 text-xs text-[#874532]">
+            <div className="bg-[#FEE2E2] border border-[#B91C1C]/30 rounded-[6px] p-3.5 text-sm text-[#B91C1C]">
               {trackError}
             </div>
           )}
 
           {trackedRequest && (
-            <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl p-4 space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-[#315B48]">{trackedRequest.referenceId}</span>
-                <span className="px-2 py-0.5 rounded bg-[#E8EFEA] text-[#264839] font-bold">
+            <div className="bg-[#F7F9F8] border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono font-semibold text-base text-[#102A43]">{trackedRequest.referenceId}</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-white border border-[#D9E2E3] text-[#0F6E6A] text-sm font-medium">
                   {trackedRequest.status.replace(/_/g, ' ')}
                 </span>
               </div>
-              <div className="font-bold text-sm text-[#343A35]">{trackedRequest.title}</div>
-              <div className="rounded-lg bg-white border border-[#E5E1D7] p-3 text-[11px] space-y-1">
-                <div><strong>Category:</strong> {trackedRequest.categoryId || 'Pending classification'}{trackedRequest.subcategory ? ` · ${trackedRequest.subcategory}` : ''}</div>
-                <div><strong>Department:</strong> {trackedRequest.assignedDepartmentCode || 'Pending human routing'}</div>
-                <div><strong>Response deadline:</strong> {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
-                {trackedRequest.confidential && <div className="font-bold text-[#874532]">Identity protected · confidential review</div>}
+              <div className="font-semibold text-lg text-[#102A43]">{trackedRequest.title}</div>
+              <div className="rounded-[10px] bg-white border border-[#D9E2E3] p-4 text-sm space-y-1.5 text-[#334E68]">
+                <div><strong className="text-[#102A43]">Category:</strong> {trackedRequest.categoryId || 'Pending classification'}{trackedRequest.subcategory ? ` • ${trackedRequest.subcategory}` : ''}</div>
+                <div><strong className="text-[#102A43]">Handled by:</strong> {trackedRequest.assignedDepartmentCode || 'Pending department routing'}</div>
+                <div><strong className="text-[#102A43]">Response deadline:</strong> {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
+                {trackedRequest.confidential && <div className="font-semibold text-[#B45309]">Identity protected • confidential review</div>}
               </div>
-              <div className="text-[#5B635D]">
-                Moderation: <strong>{trackedRequest.moderationStatus}</strong> • Eligibility: <strong>{trackedRequest.eligibilityStatus}</strong>
-              </div>
+
               {trackedRequest.history && trackedRequest.history.length > 0 && (
+                <div className="pt-3 border-t border-[#D9E2E3] space-y-3">
+                  <div className="text-base font-semibold text-[#102A43]">Complaint timeline</div>
+                  <ol className="relative border-l-2 border-[#D9E2E3] ml-2 pl-5 space-y-4">
+                    {trackedRequest.history.map((h, idx) => (
+                      <li key={idx} className="relative">
+                        <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#159D98] border-2 border-white" />
+                        <div className="text-sm font-semibold text-[#102A43]">
+                          {h.newStatus.replace(/_/g, ' ')}
+                        </div>
+                        <div className="text-sm text-[#334E68] mt-0.5">{h.reason}</div>
+                        <div className="text-xs text-[#486581] mt-1">
+                          {new Date(h.changedAt).toLocaleString()} • Handled by: {trackedRequest.assignedDepartmentCode || 'Review officer'}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* Simulated Department Notification Log (Demo Only) */}
+              {simNotifications.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-[#E5E1D7]">
-                  <div className="font-semibold text-[#343A35]">Status History</div>
-                  {trackedRequest.history.map((h, idx) => (
-                    <div key={idx} className="text-[11px] text-[#5B635D] flex justify-between">
-                      <span>{h.newStatus.replace(/_/g, ' ')} — {h.reason}</span>
-                      <span>{new Date(h.changedAt).toLocaleString()}</span>
+                  <div className="font-semibold text-[#343A35]">
+                    Department Notification Log <span className="text-[10px] font-normal text-[#5B635D]">(Simulated Demo Dispatch)</span>
+                  </div>
+                  {simNotifications.map((n) => (
+                    <div key={n.id} className="text-[11px] text-[#5B635D] flex flex-wrap justify-between gap-2 bg-[#F8F6F0] px-2.5 py-1.5 rounded">
+                      <span>
+                        <strong>{n.eventType}</strong> → {n.departmentName || n.departmentCode} ({n.mockWebhookId || 'MOCK'}) — {n.payloadSummary}
+                      </span>
+                      <span>{new Date(n.createdAt).toLocaleString()}</span>
                     </div>
                   ))}
                 </div>
               )}
+
+              {/* Citizen Resolution Confirmation */}
+              <div className="pt-3 border-t border-[#E5E1D7] space-y-2">
+                <div className="font-semibold text-[#343A35]">Confirm Resolution</div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={confirmFeedback}
+                    onChange={(e) => setConfirmFeedback(e.target.value)}
+                    placeholder="Optional feedback note if issue is resolved..."
+                    className="flex-1 bg-white border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setConfirmMsg(null);
+                      try {
+                        const res = await confirmCitizenResolution(
+                          trackedRequest.referenceId,
+                          trackToken.trim(),
+                          confirmFeedback.trim() || undefined
+                        );
+                        setConfirmMsg(res.message);
+                        setConfirmFeedback('');
+                        await refreshTracked(trackedRequest.referenceId, trackToken.trim());
+                      } catch {
+                        setConfirmMsg('Unable to confirm resolution. Ensure your reference ID and tracking token are valid.');
+                      }
+                    }}
+                    className="px-3 py-1.5 bg-[#264839] text-white rounded-lg font-bold"
+                  >
+                    Confirm Resolution
+                  </button>
+                </div>
+                {confirmMsg && <div className="text-[11px] text-[#264839] font-medium">{confirmMsg}</div>}
+              </div>
 
               {/* Citizen Dispute & Automatic Reopening */}
               <div className="pt-3 border-t border-[#E5E1D7] space-y-2">
@@ -930,6 +1070,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                         const res = await submitCitizenDispute('REQUEST', trackedRequest.referenceId, disputeReason, trackToken.trim());
                         setDisputeMsg(`Dispute ${res.disputeReferenceId} recorded; case reopened for authorized review.`);
                         setDisputeReason('');
+                        await refreshTracked(trackedRequest.referenceId, trackToken.trim());
                       } catch {
                         setDisputeMsg('Unable to submit dispute. Ensure backend is running and reason is at least 10 characters.');
                       }

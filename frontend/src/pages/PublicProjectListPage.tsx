@@ -29,6 +29,7 @@ interface PublicProjectListPageProps {
   onNavigateToMap: (projectId?: string) => void;
   initialCategory?: string;
   initialSearch?: string;
+  initialStatus?: string;
 }
 
 export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
@@ -36,13 +37,14 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
   onNavigateToMap,
   initialCategory = 'ALL',
   initialSearch = '',
+  initialStatus = 'ALL',
 }) => {
   const [projects, setProjects] = useState<PublicProjectDetailDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory.toUpperCase());
   const [searchTerm, setSearchTerm] = useState<string>(initialSearch);
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialStatus.toUpperCase());
 
   useEffect(() => {
     setSelectedCategory(initialCategory.toUpperCase());
@@ -51,6 +53,10 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
   useEffect(() => {
     setSearchTerm(initialSearch);
   }, [initialSearch]);
+
+  useEffect(() => {
+    setSelectedStatus(initialStatus.toUpperCase());
+  }, [initialStatus]);
 
   useEffect(() => {
     const load = async () => {
@@ -151,7 +157,17 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
 
       // 3. Status Filter
       if (selectedStatus !== 'ALL') {
-        if (p.status?.toUpperCase() !== selectedStatus) return false;
+        const isCompleted =
+          p.status?.toUpperCase() === 'COMPLETED' || (p.reportedPhysicalProgressPct ?? 0) >= 100;
+        if (selectedStatus === 'COMPLETED') {
+          if (!isCompleted) return false;
+        } else if (selectedStatus === 'ONGOING') {
+          if (isCompleted) return false;
+        } else if (selectedStatus === 'EXPENDITURE') {
+          // Show all works with reported expenditure breakdown
+        } else if (p.status?.toUpperCase() !== selectedStatus) {
+          return false;
+        }
       }
 
       // 4. Search Filter
@@ -179,6 +195,11 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
       }
 
       return true;
+    }).sort((a, b) => {
+      if (selectedStatus === 'EXPENDITURE') {
+        return (b.cumulativeExpenditure || 0) - (a.cumulativeExpenditure || 0);
+      }
+      return 0;
     });
   }, [projects, selectedCategory, selectedDistrict, selectedStatus, searchTerm]);
 
@@ -329,8 +350,10 @@ export const PublicProjectListPage: React.FC<PublicProjectListPageProps> = ({
               className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs text-[#343A35] focus:outline-none focus:border-[#315B48] focus:bg-[#FFFFFF] transition-colors"
             >
               <option value="ALL">All Execution Statuses</option>
+              <option value="COMPLETED">Completed Works</option>
+              <option value="ONGOING">Ongoing Works</option>
+              <option value="EXPENDITURE">Sorted by Reported Expenditure</option>
               <option value="IN_PROGRESS">In Progress</option>
-              <option value="COMPLETED">Completed</option>
               <option value="SANCTIONED">Sanctioned</option>
             </select>
           </div>
