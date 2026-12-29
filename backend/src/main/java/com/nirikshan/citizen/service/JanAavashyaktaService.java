@@ -66,6 +66,10 @@ public class JanAavashyaktaService {
     private DepartmentRoutingService departmentRoutingService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nirikshan.policy.service.LivePolicyService livePolicyService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
 
     public JanAavashyaktaService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -90,13 +94,54 @@ public class JanAavashyaktaService {
 
     @Transactional
     public CitizenRequestCreationResponse createRequest(CreateCitizenRequestDto dto) {
+        String safeTitle = dto.title().trim();
+        String safeDescription = dto.description().trim();
+        String safeReason = dto.reasonForNeed().trim();
+        com.nirikshan.security.adversarial.AdversarialInputGuard.InspectionResult secDesc = null;
+
+        if (adversarialInputGuard != null) {
+            secDesc = adversarialInputGuard.inspect(safeDescription, "CITIZEN_TEXT");
+            var secTitle = adversarialInputGuard.inspect(safeTitle, "CITIZEN_TITLE");
+            if ("BLOCKED".equals(secDesc.outcome()) || "BLOCKED".equals(secTitle.outcome())) {
+                if (securityAuditService != null) {
+                    var blocked = "BLOCKED".equals(secDesc.outcome()) ? secDesc : secTitle;
+                    securityAuditService.recordSecurityEvent(
+                            String.join(",", blocked.attackCategories()),
+                            blocked.severity(),
+                            "CITIZEN_INTAKE",
+                            "BLOCKED",
+                            null,
+                            String.join(",", blocked.attemptedActions()),
+                            "DENY",
+                            "CITIZEN_PUBLIC",
+                            "ROLE_GUEST",
+                            blocked.sanitizedExplanation(),
+                            safeDescription
+                    );
+                }
+                throw new IllegalArgumentException("Input could not be accepted as a valid civic complaint.");
+            }
+            if (!"SAFE".equals(secDesc.outcome()) && secDesc.hasLegitimateComplaint()) {
+                safeDescription = secDesc.sanitizedText();
+            }
+            if (!"SAFE".equals(secTitle.outcome()) && secTitle.hasLegitimateComplaint()) {
+                safeTitle = secTitle.sanitizedText();
+            }
+            if (dto.answersJson() != null && !dto.answersJson().isBlank()) {
+                var secAns = adversarialInputGuard.inspect(dto.answersJson(), "DYNAMIC_INTAKE_ANSWERS");
+                if ("BLOCKED".equals(secAns.outcome())) {
+                    throw new IllegalArgumentException("Intake answers contain disallowed instructions.");
+                }
+            }
+        }
+
         String referenceId = generateReferenceId("JA");
         String rawTrackingToken = generateRandomCode(16);
 
         CitizenDevelopmentRequest entity = new CitizenDevelopmentRequest();
         entity.setReferenceId(referenceId);
         entity.setTrackingTokenHash(sha256(rawTrackingToken));
-        entity.setTitle(dto.title().trim());
+        entity.setTitle(safeTitle);
         entity.setCategory(dto.category().trim().toUpperCase());
         entity.setCategoryId(trimOrNull(dto.categoryId()));
         entity.setSubcategory(trimOrNull(dto.subcategory()));
@@ -106,8 +151,8 @@ public class JanAavashyaktaService {
         entity.setBlockTaluka(trimOrNull(dto.blockTaluka()));
         entity.setGramPanchayat(trimOrNull(dto.gramPanchayat()));
         entity.setVillageLocality(dto.villageLocality().trim());
-        entity.setDescription(dto.description().trim());
-        entity.setReasonForNeed(dto.reasonForNeed().trim());
+        entity.setDescription(safeDescription);
+        entity.setReasonForNeed(safeReason);
         entity.setEstimatedPeopleAffected(dto.estimatedPeopleAffected());
         entity.setLatitude(dto.latitude());
         entity.setLongitude(dto.longitude());
@@ -120,6 +165,22 @@ public class JanAavashyaktaService {
         entity.setSupportCount(0);
 
         CitizenDevelopmentRequest saved = requestRepository.save(entity);
+
+        if (secDesc != null && !"SAFE".equals(secDesc.outcome()) && securityAuditService != null) {
+            securityAuditService.recordSecurityEvent(
+                    String.join(",", secDesc.attackCategories()),
+                    secDesc.severity(),
+                    "CITIZEN_INTAKE",
+                    secDesc.outcome(),
+                    saved.getReferenceId(),
+                    String.join(",", secDesc.attemptedActions()),
+                    "ALLOW_SANITIZED",
+                    "CITIZEN_PUBLIC",
+                    "ROLE_GUEST",
+                    secDesc.sanitizedExplanation(),
+                    dto.description()
+            );
+        }
 
         RequestStatusHistory history = new RequestStatusHistory();
         history.setRequestId(saved.getId());

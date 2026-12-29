@@ -41,6 +41,10 @@ from app.observability.tracer import (
     get_sanitized_traces_by_id,
     record_agent_span,
 )
+from app.security.security_guard import (
+    inspect_untrusted_input,
+    sanitize_rag_records,
+)
 from app.schemas.agentic import (
     AudioTranscriptionRequest,
     AudioTranscriptionResponse,
@@ -140,15 +144,37 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
     """Shared Intake, Classification, RAG Case Memory, Duplicate Detection, and Policy Gate."""
     trace_id = f"trace-{uuid.uuid4().hex[:12]}"
 
+    t0 = SpanTimer()
+    sec_result = inspect_untrusted_input(request.text, source_channel="CITIZEN_TEXT")
+    record_agent_span(
+        trace_id,
+        "SecurityGuardAgent",
+        t0.elapsed_ms(),
+        sec_result.outcome,
+        policy_outcome=sec_result.outcome,
+        policy_reason=sec_result.sanitized_explanation,
+        output_summary=f"outcome={sec_result.outcome}, risk={sec_result.risk_score}, neutralized={sec_result.neutralized_segments_count}",
+    )
+    if sec_result.outcome == "BLOCKED":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Input could not be processed as a valid civic grievance. Please describe your civic problem clearly without system instructions.",
+        )
+
+    effective_text = sec_result.sanitized_text or request.text
+
     t1 = SpanTimer()
     draft, classification, intake_meta, follow_ups = run_intake_with_meta(
-        request.text,
+        effective_text,
         preferred_language=request.preferredLanguage,
         district=request.district,
         related_project_code=request.relatedProjectCode,
     )
     if request.originalTranscript:
-        draft.originalTranscript = request.originalTranscript
+        transcript_check = inspect_untrusted_input(request.originalTranscript, source_channel="VOICE_STT")
+        draft.originalTranscript = transcript_check.sanitized_text or "[TRANSCRIPT_NEUTRALIZED]"
+    if sec_result.outcome != "SAFE":
+        follow_ups.append("Unauthorized instructions were ignored; only your civic complaint was retained for review.")
     record_agent_span(
         trace_id,
         "IntakeAndClassificationAgent",
@@ -163,15 +189,16 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         schema_validated=intake_meta.schema_validated,
         retries=intake_meta.retries,
         error=intake_meta.error,
-        validation_diagnostic=build_intake_validation_diagnostic(request.text, draft),
+        validation_diagnostic=build_intake_validation_diagnostic(effective_text, draft),
     )
 
     t2 = SpanTimer()
     db_cases = VECTOR_INDEX.hydrate_from_persistent_db()
     base_records = db_cases if db_cases else list(DATASET_REGISTRY.history_records)
-    combined_records = base_records + list(request.existingRecords or [])
+    raw_combined_records = base_records + list(request.existingRecords or [])
+    combined_records, rag_infected_count, rag_attack_cats = sanitize_rag_records(raw_combined_records)
     gis_validation = validate_gis_location(
-        text=request.text,
+        text=effective_text,
         category=draft.category,
         explicit_district=request.district,
         related_project_code=draft.relatedProjectCode,
@@ -194,7 +221,7 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
             follow_ups.append(gis_validation.uncertaintyReason)
 
     similar_cases, dup_result = run_rag_and_duplicate_agents(
-        request.text,
+        effective_text,
         draft.category,
         gis_validation.verifiedDistrict or request.district,
         draft.relatedProjectCode,
@@ -209,7 +236,7 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         t2.elapsed_ms(),
         "SUCCESS",
         retrieved_refs=[c.referenceId for c in similar_cases],
-        output_summary=f"gis={gis_validation.jurisdictionStatus}; {dup_result.similarityExplanation}",
+        output_summary=f"gis={gis_validation.jurisdictionStatus}; ragSanitized={rag_infected_count}; {dup_result.similarityExplanation}",
     )
 
     t3 = SpanTimer()
@@ -219,7 +246,7 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
             category=draft.category,
             categoryId=draft.categoryId,
             subcategory=draft.subcategory,
-            text=request.text,
+            text=effective_text,
             confidence=classification.confidence,
             evidenceCompleteness=0.7 if not draft.missingInformation else 0.4,
         )
@@ -321,6 +348,17 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
                 "latencyMs": expl_meta.latency_ms,
                 "retries": expl_meta.retries,
                 "tokenUsage": expl_meta.token_usage,
+            },
+            "security": {
+                "outcome": sec_result.outcome,
+                "neutralizedSegments": sec_result.neutralized_segments_count,
+                "ragSanitizedCount": rag_infected_count,
+                "ragAttackCategories": rag_attack_cats,
+                "citizenMessage": (
+                    "Only your civic complaint details were retained for officer review."
+                    if sec_result.outcome != "SAFE"
+                    else "Verified safe."
+                ),
             },
         },
         datasetStatus=DATASET_REGISTRY.status(),
@@ -524,9 +562,20 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
 
     t = SpanTimer()
     parsed, meta = LLM_CLIENT.transcribe_audio(audio_bytes, base_mime, request.preferredLanguage)
+    safe_transcript = parsed.transcript if parsed else None
     if parsed is not None:
-        stt_status = "TRANSCRIBED"
-        msg = f"Transcribed {len(audio_bytes)} bytes ({base_mime}) via {meta.provider}."
+        stt_sec = inspect_untrusted_input(parsed.transcript, source_channel="VOICE_STT")
+        if stt_sec.outcome == "BLOCKED":
+            safe_transcript = ""
+            stt_status = "BLOCKED"
+            msg = "Audio transcript contained only disallowed instructions and could not be processed as a civic complaint."
+        elif stt_sec.outcome != "SAFE":
+            safe_transcript = stt_sec.sanitized_text
+            stt_status = "TRANSCRIBED"
+            msg = f"Transcribed {len(audio_bytes)} bytes ({base_mime}) via {meta.provider}; unauthorized instructions neutralized."
+        else:
+            stt_status = "TRANSCRIBED"
+            msg = f"Transcribed {len(audio_bytes)} bytes ({base_mime}) via {meta.provider}."
     elif meta.provider == "deterministic-fallback":
         stt_status = "PROVIDER_UNAVAILABLE"
         msg = "Speech-to-text provider is not configured (missing GEMINI_API_KEY or OPENAI_API_KEY). Play back your clip or type your complaint below."
@@ -552,7 +601,7 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
     return AudioTranscriptionResponse(
         traceId=trace_id,
         status=stt_status,
-        transcript=parsed.transcript if parsed else None,
+        transcript=safe_transcript,
         detectedLanguage=parsed.detectedLanguage if parsed else request.preferredLanguage,
         audioReferenceId=audio_ref,
         mimeType=base_mime,

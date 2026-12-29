@@ -29,6 +29,10 @@ public class CitizenPhotoEvidenceService {
     private final CitizenDevelopmentRequestRepository requestRepository;
     private final CitizenComplaintPhotoRepository photoRepository;
     private final Path storageRoot;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
 
     public CitizenPhotoEvidenceService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -87,6 +91,31 @@ public class CitizenPhotoEvidenceService {
         String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
         if (!ALLOWED_TYPES.contains(contentType)) {
             throw new IllegalArgumentException("Unsupported image format. Allowed: JPEG, PNG, WEBP.");
+        }
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload.jpg";
+        if (originalName.contains("..") || originalName.contains("/") || originalName.contains("\\")) {
+            throw new IllegalArgumentException("Invalid file name.");
+        }
+        if (adversarialInputGuard != null) {
+            var nameCheck = adversarialInputGuard.inspect(originalName.replace('_', ' '), "UPLOAD_FILENAME", 255);
+            if (!"SAFE".equals(nameCheck.outcome())) {
+                if (securityAuditService != null) {
+                    securityAuditService.recordSecurityEvent(
+                            String.join(",", nameCheck.attackCategories()),
+                            nameCheck.severity(),
+                            "UPLOAD_FILENAME",
+                            "BLOCKED",
+                            req.getReferenceId(),
+                            "MALICIOUS_UPLOAD_METADATA",
+                            "DENY",
+                            uploadedBy,
+                            "CITIZEN_OR_OFFICER",
+                            nameCheck.sanitizedExplanation(),
+                            originalName
+                    );
+                }
+                throw new IllegalArgumentException("Uploaded file metadata failed security validation.");
+            }
         }
 
         byte[] bytes = file.getBytes();

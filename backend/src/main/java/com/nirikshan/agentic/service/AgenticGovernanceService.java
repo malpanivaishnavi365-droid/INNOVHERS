@@ -155,6 +155,10 @@ public class AgenticGovernanceService {
     private SimulatedDepartmentNotificationService simulatedDeptNotificationService;
     @Autowired(required = false)
     private com.nirikshan.policy.service.LivePolicyService livePolicyService;
+    @Autowired(required = false)
+    private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
+    @Autowired(required = false)
+    private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
 
     public record ResolutionConfirmDto(
             @NotBlank @Size(min = 16, max = 128) String trackingToken,
@@ -674,6 +678,34 @@ public class AgenticGovernanceService {
             );
         }
 
+        String safeTitle = dto.title().trim();
+        String safeDescription = dto.description().trim();
+        com.nirikshan.security.adversarial.AdversarialInputGuard.InspectionResult secResult = null;
+        if (adversarialInputGuard != null) {
+            secResult = adversarialInputGuard.inspect(safeDescription, "CITIZEN_VOICE_OR_TEXT_INTAKE");
+            if ("BLOCKED".equals(secResult.outcome())) {
+                if (securityAuditService != null) {
+                    securityAuditService.recordSecurityEvent(
+                            String.join(",", secResult.attackCategories()),
+                            secResult.severity(),
+                            "AGENTIC_CONFIRM_INTAKE",
+                            "BLOCKED",
+                            null,
+                            String.join(",", secResult.attemptedActions()),
+                            "DENY",
+                            "CITIZEN_PUBLIC",
+                            "ROLE_GUEST",
+                            secResult.sanitizedExplanation(),
+                            safeDescription
+                    );
+                }
+                throw new IllegalArgumentException("Input rejected: contains disallowed instructions without a valid civic grievance.");
+            }
+            if (!"SAFE".equals(secResult.outcome()) && secResult.hasLegitimateComplaint()) {
+                safeDescription = secResult.sanitizedText();
+            }
+        }
+
         String refId = "GRV-" + Year.now().getValue() + "-" + randomCode(6);
         String rawToken = "TRK-" + randomCode(16);
         String state = (dto.state() != null && !dto.state().isBlank()) ? dto.state().trim() : "Uttar Pradesh";
@@ -726,7 +758,7 @@ public class AgenticGovernanceService {
         CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
         req.setReferenceId(refId);
         req.setTrackingTokenHash(sha256(rawToken));
-        req.setTitle(dto.title().trim());
+        req.setTitle(safeTitle);
         req.setCategory(validatedCategory);
         req.setCategoryId(categoryResolved ? categoryRule.getCategoryId() : null);
         req.setSubcategory(categoryResolved ? categoryRule.getSubcategory() : null);
@@ -734,7 +766,7 @@ public class AgenticGovernanceService {
         req.setDistrict(district);
         req.setBlockTaluka(dto.block());
         req.setVillageLocality(village);
-        req.setDescription(dto.description().trim());
+        req.setDescription(safeDescription);
         req.setReasonForNeed(
                 (dto.audioReferenceId() != null && !dto.audioReferenceId().isBlank())
                         ? "Voice intake confirmed (" + dto.audioReferenceId() + ", lang=" + dto.detectedLanguage() + ")"
@@ -761,6 +793,22 @@ public class AgenticGovernanceService {
         req.setModerationStatus(humanReview ? "MANDATORY_HUMAN_REVIEW" : "PENDING_MODERATION");
         req.setEligibilityStatus("NOT_ASSESSED");
         CitizenDevelopmentRequest savedReq = requestRepository.save(req);
+
+        if (secResult != null && !"SAFE".equals(secResult.outcome()) && securityAuditService != null) {
+            securityAuditService.recordSecurityEvent(
+                    String.join(",", secResult.attackCategories()),
+                    secResult.severity(),
+                    "AGENTIC_CONFIRM_INTAKE",
+                    secResult.outcome(),
+                    savedReq.getReferenceId(),
+                    String.join(",", secResult.attemptedActions()),
+                    "ALLOW_SANITIZED",
+                    "CITIZEN_PUBLIC",
+                    "ROLE_GUEST",
+                    secResult.sanitizedExplanation(),
+                    dto.description()
+            );
+        }
 
         if (legacyDepartmentCode != null && !sensitiveText && grievanceBatchService != null) {
             grievanceBatchService.enrollComplaint(savedReq);
