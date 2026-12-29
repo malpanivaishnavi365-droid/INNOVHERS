@@ -5,6 +5,8 @@ import com.nirikshan.agentic.service.AgenticGovernanceService;
 import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeDto;
 import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.DisputeCreateDto;
+import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmDto;
+import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.SanitizedTraceDto;
 import com.nirikshan.agentic.service.PublicDisputeRateLimiter;
 import jakarta.validation.Valid;
@@ -28,7 +30,9 @@ public class PublicAgenticController {
     private final AgenticGovernanceService service;
     private final PublicDisputeRateLimiter disputeRateLimiter;
 
-    public PublicAgenticController(AgenticGovernanceService service, PublicDisputeRateLimiter disputeRateLimiter) {
+    public PublicAgenticController(
+            AgenticGovernanceService service,
+            PublicDisputeRateLimiter disputeRateLimiter) {
         this.service = service;
         this.disputeRateLimiter = disputeRateLimiter;
     }
@@ -55,5 +59,26 @@ public class PublicAgenticController {
     public ResponseEntity<Map<String, List<SanitizedTraceDto>>> getSanitizedObservability(
             @RequestParam(defaultValue = "30") int limit) {
         return ResponseEntity.ok(Map.of("traces", service.getSanitizedObservabilityTraces(limit)));
+    }
+
+    @GetMapping("/observability/traces/{traceId}")
+    public ResponseEntity<Map<String, Object>> getSanitizedTraceById(@PathVariable String traceId) {
+        return ResponseEntity.ok(service.getSanitizedTraceById(traceId));
+    }
+
+    @PostMapping("/complaints/{referenceId}/confirm-resolution")
+    public ResponseEntity<ResolutionConfirmResult> confirmCitizenResolution(
+            @PathVariable String referenceId,
+            @Valid @RequestBody ResolutionConfirmDto dto) {
+        return ResponseEntity.ok(service.confirmCitizenResolution(referenceId, dto));
+    }
+
+    @GetMapping("/complaints/{referenceId}/notifications")
+    public ResponseEntity<Map<String, Object>> getComplaintSimulatedNotifications(
+            @PathVariable String referenceId) {
+        return ResponseEntity.ok(Map.of(
+                "referenceId", referenceId,
+                "notifications", service.getSimulatedNotifications(referenceId)
+        ));
     }
 }

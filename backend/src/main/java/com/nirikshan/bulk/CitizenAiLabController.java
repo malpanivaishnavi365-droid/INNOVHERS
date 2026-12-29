@@ -2,6 +2,8 @@ package com.nirikshan.bulk;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nirikshan.batch.GrievanceBatchService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,10 +23,28 @@ public class CitizenAiLabController {
 
     private final BulkVerificationService service;
     private final ObjectMapper objectMapper;
+    @Autowired(required = false)
+    private GrievanceBatchService grievanceBatchService;
 
     public CitizenAiLabController(BulkVerificationService service, ObjectMapper objectMapper) {
         this.service = service;
         this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/active-batch")
+    public ResponseEntity<?> getActiveSevenDayBatch() {
+        if (grievanceBatchService == null) {
+            return ResponseEntity.ok(Map.of("recordCount", 0, "status", "UNAVAILABLE"));
+        }
+        return ResponseEntity.ok(grievanceBatchService.getActiveBatchPublicSummary());
+    }
+
+    @PostMapping("/verify-active-batch")
+    public ResponseEntity<?> verifyActiveSevenDayBatch() throws IOException {
+        if (grievanceBatchService == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "7-day grievance batch service is unavailable."));
+        }
+        return ResponseEntity.ok(grievanceBatchService.verifyAndRouteActiveBatch(service));
     }
 
     @GetMapping(value = "/sample-dataset.csv", produces = "text/csv")

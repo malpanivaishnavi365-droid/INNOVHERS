@@ -58,23 +58,23 @@ public class LocalDemoJwtDecoderConfig {
         log.warn("================================================================================");
     }
 
-    private static final Map<String, Map<String, Object>> PRESET_IDENTITIES = Map.of(
-            "mock-jwt-admin-nationwide", Map.of(
+    private static final Map<String, Map<String, Object>> PRESET_IDENTITIES = Map.ofEntries(
+            Map.entry("mock-jwt-admin-nationwide", Map.of(
                     "sub", "usr-admin-01",
                     "roles", List.of("NIRIKSHAN_ADMIN"),
                     "nationwide_access", true,
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
-            ),
-            "mock-jwt-analyst-up", Map.of(
+            )),
+            Map.entry("mock-jwt-analyst-up", Map.of(
                     "sub", "usr-analyst-up",
                     "roles", List.of("RISK_ANALYST"),
                     "state", "Uttar Pradesh",
                     "nationwide_access", false,
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
-            ),
-            "mock-jwt-reviewer-varanasi", Map.of(
+            )),
+            Map.entry("mock-jwt-reviewer-varanasi", Map.of(
                     "sub", "usr-reviewer-varanasi",
                     "roles", List.of("DISTRICT_REVIEWER"),
                     "state", "Uttar Pradesh",
@@ -82,8 +82,8 @@ public class LocalDemoJwtDecoderConfig {
                     "nationwide_access", false,
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
-            ),
-            "mock-jwt-reviewer-gorakhpur", Map.of(
+            )),
+            Map.entry("mock-jwt-reviewer-gorakhpur", Map.of(
                     "sub", "usr-reviewer-gorakhpur",
                     "roles", List.of("DISTRICT_REVIEWER"),
                     "state", "Uttar Pradesh",
@@ -91,8 +91,8 @@ public class LocalDemoJwtDecoderConfig {
                     "nationwide_access", false,
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
-            ),
-            "mock-jwt-inspector-varanasi", Map.of(
+            )),
+            Map.entry("mock-jwt-inspector-varanasi", Map.of(
                     "sub", "usr-inspector-varanasi",
                     "roles", List.of("FIELD_INSPECTOR"),
                     "state", "Uttar Pradesh",
@@ -100,7 +100,52 @@ public class LocalDemoJwtDecoderConfig {
                     "nationwide_access", false,
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
-            )
+            )),
+            Map.entry("mock-jwt-inspector-gorakhpur", Map.of(
+                    "sub", "usr-inspector-gorakhpur",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Uttar Pradesh",
+                    "district", "Gorakhpur",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
+            Map.entry("mock-jwt-inspector-water-sbn", Map.of(
+                    "sub", "usr-inspector-water-sbn",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Sambhajinagar",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
+            Map.entry("mock-jwt-inspector-water-ahm", Map.of(
+                    "sub", "usr-inspector-water-ahm",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Ahilyanagar",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
+            Map.entry("mock-jwt-inspector-roads-sbn", Map.of(
+                    "sub", "usr-inspector-roads-sbn",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Sambhajinagar",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
+            Map.entry("mock-jwt-inspector-edu-pune", Map.of(
+                    "sub", "usr-inspector-edu-pune",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Pune",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            ))
     );
 
     @Bean

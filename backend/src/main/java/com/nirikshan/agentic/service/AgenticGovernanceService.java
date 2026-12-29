@@ -149,6 +149,22 @@ public class AgenticGovernanceService {
     private final GrievanceCategoryRegistryRepository categoryRegistryRepository;
     @Autowired(required = false)
     private ProjectRepository projectRepository;
+    @Autowired(required = false)
+    private RagVectorPersistenceService ragVectorService;
+    @Autowired(required = false)
+    private SimulatedDepartmentNotificationService simulatedDeptNotificationService;
+
+    public record ResolutionConfirmDto(
+            @NotBlank @Size(min = 16, max = 128) String trackingToken,
+            @Size(max = 1000) String feedbackNote
+    ) {}
+
+    public record ResolutionConfirmResult(
+            String referenceId,
+            String status,
+            OffsetDateTime confirmedAt,
+            String message
+    ) {}
 
     public AgenticGovernanceService(
             AgentExecutionLogRepository executionLogRepository,
@@ -294,7 +310,85 @@ public class AgenticGovernanceService {
                 targetType, refId, "Reopened case upon citizen dispute", "Citizen dispute policy applied",
                 "REOPEN_CASE", "SUCCESS");
 
+        if (simulatedDeptNotificationService != null && "REQUEST".equals(targetType)) {
+            requestRepository.findByReferenceId(refId).ifPresent(r -> {
+                if (r.getAssignedDepartmentCode() != null && !r.getAssignedDepartmentCode().isBlank()) {
+                    simulatedDeptNotificationService.dispatchSimulatedNotification(
+                            refId,
+                            r.getAssignedDepartmentCode(),
+                            "DISPUTE_REOPENED",
+                            "Citizen dispute " + saved.getDisputeReferenceId() + " reopened complaint " + refId
+                    );
+                }
+            });
+        }
+
         return saved;
+    }
+
+    @Transactional
+    public ResolutionConfirmResult confirmCitizenResolution(String referenceId, ResolutionConfirmDto dto) {
+        String refId = referenceId == null ? "" : referenceId.trim();
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(refId)
+                .orElseThrow(() -> new IllegalArgumentException("Complaint reference or tracking token is invalid."));
+        if (!MessageDigest.isEqual(
+                sha256(dto.trackingToken().trim()).getBytes(StandardCharsets.US_ASCII),
+                req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII))) {
+            throw new AccessDeniedException("Complaint reference or tracking token is invalid.");
+        }
+
+        String prevStatus = req.getStatus();
+        OffsetDateTime confirmedAt = OffsetDateTime.now();
+        req.setStatus("CLOSED");
+        req.setModerationStatus("CITIZEN_CONFIRMED");
+        requestRepository.save(req);
+
+        String note = (dto.feedbackNote() != null && !dto.feedbackNote().isBlank())
+                ? "Citizen confirmed resolution: " + sanitizeText(dto.feedbackNote())
+                : "Citizen confirmed resolution via Citizen Tracking Portal.";
+
+        RequestStatusHistory history = new RequestStatusHistory();
+        history.setRequestId(req.getId());
+        history.setPreviousStatus(prevStatus);
+        history.setNewStatus("CLOSED");
+        history.setChangedByActor("CITIZEN_PUBLIC");
+        history.setChangedByRole("ROLE_GUEST");
+        history.setReason(note);
+        historyRepository.save(history);
+
+        auditService.recordEvent("CITIZEN_PUBLIC", "ROLE_GUEST", req.getDistrict(), req.getState(),
+                "CITIZEN_RESOLUTION_CONFIRMED", "CitizenDevelopmentRequest", refId,
+                UUID.randomUUID().toString(), "SUCCESS", "CLOSED_BY_CITIZEN_CONFIRMATION");
+
+        recordExecution("trace-" + UUID.randomUUID().toString().substring(0, 8),
+                "ActionAgent", "AI_SYSTEM", "nirikshan-action-agent", 1.0, 2L,
+                "REQUEST", refId, "Citizen confirmed resolution", "Citizen confirmation recorded",
+                "CONFIRM_RESOLUTION", "SUCCESS");
+
+        if (simulatedDeptNotificationService != null
+                && req.getAssignedDepartmentCode() != null && !req.getAssignedDepartmentCode().isBlank()) {
+            simulatedDeptNotificationService.dispatchSimulatedNotification(
+                    refId,
+                    req.getAssignedDepartmentCode(),
+                    "RESOLUTION_CONFIRMED",
+                    "Citizen confirmed resolution for complaint " + refId
+            );
+        }
+
+        return new ResolutionConfirmResult(
+                refId,
+                "CLOSED",
+                confirmedAt,
+                "Resolution confirmed for " + refId + ". Your feedback and history have been preserved."
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getSimulatedNotifications(String referenceId) {
+        if (simulatedDeptNotificationService == null) {
+            return List.of();
+        }
+        return simulatedDeptNotificationService.listForReference(referenceId);
     }
 
     @Transactional
@@ -433,6 +527,30 @@ public class AgenticGovernanceService {
                         l.getExecutedAt()
                 ))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getSanitizedTraceById(String traceId) {
+        List<SanitizedTraceDto> dbSpans = executionLogRepository.findAllByOrderByExecutedAtDesc(PageRequest.of(0, 100)).stream()
+                .filter(l -> traceId.equals(l.getTraceId()))
+                .map(l -> new SanitizedTraceDto(
+                        l.getTraceId(),
+                        l.getAgentName(),
+                        l.getActorType(),
+                        l.getConfidence() != null ? l.getConfidence().doubleValue() : 0.0,
+                        l.getDurationMs(),
+                        sanitizeText(l.getDecisionSummary()),
+                        sanitizeText(l.getPolicyReason()),
+                        l.getExecutionResult(),
+                        l.getExecutedAt()
+                ))
+                .toList();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("traceId", traceId);
+        out.put("backendSpans", dbSpans);
+        out.put("localSanitizedTracingActive", true);
+        out.put("publicTraceUrl", null);
+        return out;
     }
 
     private void recordExecution(
@@ -710,6 +828,22 @@ public class AgenticGovernanceService {
                 humanReview ? "HIGH" : "MEDIUM",
                 "notif-voice-" + refId
         );
+
+        if (ragVectorService != null && !sensitive) {
+            ragVectorService.persistCitizenRequestEmbedding(
+                    savedReq.getId(),
+                    savedReq.getTitle() + " " + savedReq.getDescription() + " " + savedReq.getCategory() + " " + district
+            );
+        }
+
+        if (simulatedDeptNotificationService != null && resolvedDepartmentCode != null) {
+            simulatedDeptNotificationService.dispatchSimulatedNotification(
+                    refId,
+                    deptCode,
+                    "NEW_COMPLAINT_ASSIGNED",
+                    "Confirmed grievance " + refId + " (" + savedReq.getCategory() + ", " + district + ") routed to " + deptCode
+            );
+        }
 
         return new ConfirmIntakeResult(
                 refId,

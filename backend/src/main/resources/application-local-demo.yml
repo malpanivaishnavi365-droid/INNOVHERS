@@ -1,6 +1,8 @@
 # Local demonstration profile only (requires --spring.profiles.active=local-demo)
 # Enables Ministry Admin nationwide access for local RBAC testing while keeping default application.yml fail-closed.
 nirikshan:
+  hackfusion:
+    auto-ingest-on-startup: true
   security:
     authorization:
       admin-nationwide-access-enabled: ${NIRIKSHAN_ADMIN_NATIONWIDE_ACCESS:true}

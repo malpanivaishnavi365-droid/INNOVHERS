@@ -30,6 +30,30 @@ public class Department {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "service_scope", columnDefinition = "TEXT")
+    private String serviceScope;
+
+    @Column(name = "jurisdiction_type", length = 64)
+    private String jurisdictionType;
+
+    @Column(name = "jurisdiction_mapping", columnDefinition = "TEXT")
+    private String jurisdictionMapping;
+
+    @Column(name = "contact_email_demo", length = 150)
+    private String contactEmailDemo;
+
+    @Column(name = "contact_channel", length = 64)
+    private String contactChannel;
+
+    @Column(name = "mock_webhook_id", length = 64)
+    private String mockWebhookId;
+
+    @Column(name = "is_real_contact", nullable = false)
+    private Boolean isRealContact = Boolean.FALSE;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
+
     public Department() {}
 
     @PrePersist
@@ -38,6 +62,7 @@ public class Department {
         if (this.createdAt == null) this.createdAt = OffsetDateTime.now();
         if (this.slaHours == null) this.slaHours = 72;
         if (this.active == null) this.active = Boolean.TRUE;
+        if (this.isRealContact == null) this.isRealContact = Boolean.FALSE;
     }
 
     public UUID getId() { return id; }
@@ -54,4 +79,20 @@ public class Department {
     public void setActive(Boolean active) { this.active = active; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+    public String getServiceScope() { return serviceScope; }
+    public void setServiceScope(String serviceScope) { this.serviceScope = serviceScope; }
+    public String getJurisdictionType() { return jurisdictionType; }
+    public void setJurisdictionType(String jurisdictionType) { this.jurisdictionType = jurisdictionType; }
+    public String getJurisdictionMapping() { return jurisdictionMapping; }
+    public void setJurisdictionMapping(String jurisdictionMapping) { this.jurisdictionMapping = jurisdictionMapping; }
+    public String getContactEmailDemo() { return contactEmailDemo; }
+    public void setContactEmailDemo(String contactEmailDemo) { this.contactEmailDemo = contactEmailDemo; }
+    public String getContactChannel() { return contactChannel; }
+    public void setContactChannel(String contactChannel) { this.contactChannel = contactChannel; }
+    public String getMockWebhookId() { return mockWebhookId; }
+    public void setMockWebhookId(String mockWebhookId) { this.mockWebhookId = mockWebhookId; }
+    public Boolean getIsRealContact() { return isRealContact; }
+    public void setIsRealContact(Boolean isRealContact) { this.isRealContact = isRealContact; }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
 }

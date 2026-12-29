@@ -271,9 +271,15 @@ class LlmProviderClient:
                 f":generateContent?key={cfg['api_key']}"
             )
             prompt = (
-                "Transcribe the citizen's spoken civic complaint verbatim in its original language "
-                "(Marathi 'mr', Hindi 'hi', or English 'en'). Do not translate. "
-                f"Language hint: {preferred_language or 'auto'}. "
+                "Transcribe the citizen's spoken civic complaint verbatim in its original spoken language "
+                "(Marathi 'mr', Hindi 'hi', or English 'en'). Do not translate across languages. "
+                "CRITICAL SCRIPT RULE: "
+                "If the speech is Marathi ('mr'), write the transcript strictly in Marathi Devanagari script "
+                "(e.g. 'संभाजीनगरमध्ये पाण्याची कमतरता आहे'), NEVER in Roman/Latin transliteration. "
+                "If the speech is Hindi ('hi'), write the transcript strictly in Hindi Devanagari script "
+                "(e.g. 'हमारे गांव में पानी की समस्या है'), NEVER in Roman/Hinglish transliteration. "
+                "If the speech is English ('en'), write the transcript in standard English. "
+                f"Language hint from UI selector: {preferred_language or 'auto'}. "
                 'Return strictly JSON: {"transcript": "...", "detectedLanguage": "mr|hi|en"}.'
             )
             b64 = base64.b64encode(audio_bytes).decode("ascii")

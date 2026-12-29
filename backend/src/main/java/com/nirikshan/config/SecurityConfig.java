@@ -65,7 +65,8 @@ public class SecurityConfig {
                     "/health",
                     "/health/live",
                     "/health/ready",
-                    "/public/**"
+                    "/public/**",
+                    "/internal/rag/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

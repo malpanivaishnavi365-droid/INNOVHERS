@@ -34,7 +34,13 @@ from app.llm.provider import (
     MAX_AUDIO_BYTES,
     SUPPORTED_AUDIO_MIME_TYPES,
 )
-from app.observability.tracer import SpanTimer, get_sanitized_traces, record_agent_span
+from app.observability.tracer import (
+    SpanTimer,
+    get_observability_status,
+    get_sanitized_traces,
+    get_sanitized_traces_by_id,
+    record_agent_span,
+)
 from app.schemas.agentic import (
     AudioTranscriptionRequest,
     AudioTranscriptionResponse,
@@ -161,7 +167,9 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
     )
 
     t2 = SpanTimer()
-    combined_records = list(DATASET_REGISTRY.history_records) + list(request.existingRecords or [])
+    db_cases = VECTOR_INDEX.hydrate_from_persistent_db()
+    base_records = db_cases if db_cases else list(DATASET_REGISTRY.history_records)
+    combined_records = base_records + list(request.existingRecords or [])
     gis_validation = validate_gis_location(
         text=request.text,
         category=draft.category,
@@ -367,15 +375,105 @@ async def sla_predict(request: SlaPredictionRequest):
 @api_router.get("/ai/observability/traces", status_code=status.HTTP_200_OK, tags=["Observability"])
 async def list_sanitized_traces(limit: int = Query(50, ge=1, le=200)):
     """Returns strictly sanitized read-only agent execution traces (no PII or tokens)."""
-    return {"traces": get_sanitized_traces(limit)}
+    return {
+        "traces": get_sanitized_traces(limit),
+        "observabilityStatus": get_observability_status(),
+    }
+
+
+@api_router.get("/ai/observability/traces/{trace_id}", status_code=status.HTTP_200_OK, tags=["Observability"])
+async def get_trace_by_id(trace_id: str):
+    """Returns strictly sanitized read-only spans for a single traceId."""
+    return {
+        "traceId": trace_id,
+        "spans": get_sanitized_traces_by_id(trace_id),
+        "observabilityStatus": get_observability_status(),
+    }
 
 
 @api_router.get("/ai/agents/rag-stats", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
 async def get_rag_stats():
     """Returns 384d vector index statistics and active intake engine mode."""
+    if VECTOR_INDEX.stats()["indexedCases"] == 0:
+        VECTOR_INDEX.hydrate_from_persistent_db()
     stats = VECTOR_INDEX.stats()
     stats["intakeEngineMode"] = get_intake_engine_mode()
     return stats
+
+
+@api_router.post("/ai/agents/embed-batch", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
+async def embed_batch(payload: dict):
+    """Computes deterministic 384d cross-lingual embeddings for persistent DB storage."""
+    from app.agents.rag_duplicate import EMBEDDING_DIM, embed_text_384d
+    texts = payload.get("texts") or []
+    embeddings = [embed_text_384d(str(t or "")) for t in texts]
+    return {"embeddingDim": EMBEDDING_DIM, "count": len(embeddings), "embeddings": embeddings}
+
+
+@api_router.post("/ai/agents/refresh-reference-data", status_code=status.HTTP_200_OK, tags=["Agentic AI"])
+async def refresh_reference_data():
+    """Reloads active RAG vectors and category/department metadata from PostgreSQL without restart."""
+    import json as _json
+    import os as _os
+    import urllib.request as _urlreq
+    from app.data.dataset_loader import CategoryMasterRule, DepartmentEntry
+
+    rag_refresh = VECTOR_INDEX.refresh_from_persistent_db()
+    backend_url = _os.getenv("NIRIKSHAN_BACKEND_URL", "http://localhost:8080/api/v1").rstrip("/")
+    sync_key = _os.getenv("NIRIKSHAN_INTERNAL_RAG_SYNC_KEY", "nirikshan-local-rag-sync")
+    meta_refreshed = False
+    try:
+        opener = _urlreq.build_opener(_urlreq.ProxyHandler({}))
+        req = _urlreq.Request(
+            f"{backend_url}/internal/rag/reference-metadata",
+            headers={"X-Nirikshan-Internal-Key": sync_key},
+            method="GET",
+        )
+        with opener.open(req, timeout=5.0) as resp:
+            meta = _json.loads(resp.read().decode("utf-8"))
+            cats = meta.get("categories") or []
+            depts = meta.get("departments") or []
+            if cats:
+                new_rows = [
+                    CategoryMasterRule(
+                        category=str(c["category"]).strip().upper(),
+                        subcategory=str(c["subcategory"]).strip(),
+                        responsible_department=str(c["responsible_department_id"]).strip(),
+                        default_assignee=str(c.get("default_assignee") or "").strip(),
+                        sla_days=int(c.get("sla_days") or 7),
+                        sensitive_flag=bool(c.get("sensitive")),
+                        identity_hiding_flag=bool(c.get("identity_hiding")),
+                        priority=str(c.get("default_priority") or "NORMAL").strip(),
+                        auto_resolution_eligible=bool(c.get("auto_resolution_allowed")),
+                        category_id=str(c["category_id"]).strip(),
+                        responsible_department_id=str(c["responsible_department_id"]).strip(),
+                        policy_note=str(c.get("policy_note") or "").strip(),
+                    )
+                    for c in cats
+                ]
+                DATASET_REGISTRY.category_rows = new_rows
+                DATASET_REGISTRY.category_rules_by_id = {r.category_id: r for r in new_rows if r.category_id}
+                DATASET_REGISTRY.category_rules = {r.category: r for r in new_rows}
+            if depts:
+                DATASET_REGISTRY.departments = {
+                    str(d["department_id"]).strip(): DepartmentEntry(
+                        department_id=str(d["department_id"]).strip(),
+                        department_name=str(d["department_name"]).strip(),
+                        category=str(d.get("service_scope") or "").strip(),
+                        contact_channel_mock=str(d.get("contact_channel") or "").strip(),
+                    )
+                    for d in depts
+                }
+            meta_refreshed = True
+    except Exception:
+        pass
+    return {
+        "status": "REFRESHED",
+        "rag": rag_refresh,
+        "metadataRefreshed": meta_refreshed,
+        "categoryCount": len(DATASET_REGISTRY.category_rows),
+        "departmentCount": len(DATASET_REGISTRY.departments),
+    }
 
 
 @api_router.get("/ai/agents/dataset-status", status_code=status.HTTP_200_OK, tags=["Agentic AI"])

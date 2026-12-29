@@ -1,6 +1,10 @@
+import base64
+import json
 import os
 import re
+import threading
 import time
+import urllib.request
 import uuid
 from collections import deque
 from datetime import datetime, timezone
@@ -65,6 +69,9 @@ def record_agent_span(
     error: Optional[str] = None,
     validation_diagnostic: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
+    langfuse_configured = bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+    langsmith_configured = bool(os.getenv("LANGSMITH_API_KEY") or os.getenv("LANGCHAIN_API_KEY"))
+
     span = {
         "spanId": str(uuid.uuid4()),
         "traceId": trace_id,
@@ -86,15 +93,118 @@ def record_agent_span(
         "error": sanitize_text(error),
         "outputSummary": sanitize_text(output_summary),
         "validationDiagnostic": _sanitize_validation_diagnostic(validation_diagnostic),
-        "langfuseConfigured": bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")),
+        "langfuseConfigured": langfuse_configured,
+        "langsmithConfigured": langsmith_configured,
+        "publicTraceUrl": None,
     }
     _SANITIZED_TRACES.appendleft(span)
+    if langfuse_configured or langsmith_configured:
+        threading.Thread(target=_emit_external_span, args=(dict(span),), daemon=True).start()
     return span
+
+
+_LAST_EXTERNAL_DELIVERY: Dict[str, Any] = {
+    "langfuseConnected": False,
+    "langsmithConnected": False,
+    "lastError": None,
+}
+
+
+def _emit_external_span(span: Dict[str, Any]) -> None:
+    lf_pub = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
+    lf_sec = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
+    if lf_pub and lf_sec:
+        host = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com").rstrip("/")
+        auth = base64.b64encode(f"{lf_pub}:{lf_sec}".encode("utf-8")).decode("ascii")
+        body = json.dumps({
+            "batch": [{
+                "id": span["spanId"],
+                "type": "span-create",
+                "timestamp": span["timestamp"],
+                "body": {
+                    "id": span["spanId"],
+                    "traceId": span["traceId"],
+                    "name": span["agentName"],
+                    "metadata": {
+                        "status": span["status"],
+                        "provider": span["provider"],
+                        "model": span["model"],
+                        "policyOutcome": span["policyOutcome"],
+                    },
+                    "output": span["outputSummary"],
+                },
+            }]
+        }).encode("utf-8")
+        try:
+            req = urllib.request.Request(
+                f"{host}/api/public/ingestion",
+                data=body,
+                headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                if 200 <= resp.status < 300:
+                    _LAST_EXTERNAL_DELIVERY["langfuseConnected"] = True
+                    _LAST_EXTERNAL_DELIVERY["lastError"] = None
+        except Exception as exc:
+            _LAST_EXTERNAL_DELIVERY["langfuseConnected"] = False
+            _LAST_EXTERNAL_DELIVERY["lastError"] = sanitize_text(str(exc))
+
+    ls_key = (os.getenv("LANGSMITH_API_KEY") or os.getenv("LANGCHAIN_API_KEY") or "").strip()
+    if ls_key:
+        endpoint = os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com").rstrip("/")
+        body = json.dumps({
+            "id": span["spanId"],
+            "trace_id": span["traceId"],
+            "name": span["agentName"],
+            "run_type": "chain",
+            "start_time": span["timestamp"],
+            "outputs": {"summary": span["outputSummary"], "status": span["status"]},
+        }).encode("utf-8")
+        try:
+            req = urllib.request.Request(
+                f"{endpoint}/runs",
+                data=body,
+                headers={"x-api-key": ls_key, "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                if 200 <= resp.status < 300:
+                    _LAST_EXTERNAL_DELIVERY["langsmithConnected"] = True
+                    _LAST_EXTERNAL_DELIVERY["lastError"] = None
+        except Exception as exc:
+            _LAST_EXTERNAL_DELIVERY["langsmithConnected"] = False
+            _LAST_EXTERNAL_DELIVERY["lastError"] = sanitize_text(str(exc))
+
+
+def get_observability_status() -> Dict[str, Any]:
+    lf_cfg = bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+    ls_cfg = bool(os.getenv("LANGSMITH_API_KEY") or os.getenv("LANGCHAIN_API_KEY"))
+    connected = bool(
+        (lf_cfg and _LAST_EXTERNAL_DELIVERY.get("langfuseConnected"))
+        or (ls_cfg and _LAST_EXTERNAL_DELIVERY.get("langsmithConnected"))
+    )
+    return {
+        "localSanitizedTracingActive": True,
+        "langfuseConfigured": lf_cfg,
+        "langsmithConfigured": ls_cfg,
+        "liveExternalObservabilityConnected": connected,
+        "publicTraceUrl": None if not connected else os.getenv("LANGFUSE_PUBLIC_TRACE_BASE_URL"),
+        "statusMessage": (
+            "External observability connected."
+            if connected
+            else "Local sanitized tracing active; external Langfuse/LangSmith credentials are not configured."
+        ),
+    }
 
 
 def get_sanitized_traces(limit: int = 50) -> List[Dict[str, Any]]:
     safe_limit = max(1, min(limit, 200))
     return list(_SANITIZED_TRACES)[:safe_limit]
+
+
+def get_sanitized_traces_by_id(trace_id: str) -> List[Dict[str, Any]]:
+    return [t for t in _SANITIZED_TRACES if t.get("traceId") == trace_id]
 
 
 class SpanTimer:

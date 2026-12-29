@@ -555,4 +555,91 @@ public class GrievanceBatchService {
                 ? "\"" + escaped + "\""
                 : escaped;
     }
+
+    /**
+     * Returns sanitized metadata and CSV content (excluding private citizen PII)
+     * for the currently collecting 7-day Jan Aavashyakta temporary batch file.
+     */
+    @Transactional
+    public Map<String, Object> getActiveBatchPublicSummary() {
+        GrievanceBatch active = getOrCreateActiveBatch();
+        List<GrievanceBatchItem> items = itemRepository.findByBatchIdOrderByIncludedAtAsc(active.getId());
+        Map<UUID, CitizenDevelopmentRequest> reqMap = requestRepository.findAllById(
+                items.stream().map(GrievanceBatchItem::getRequestId).toList()
+        ).stream().collect(Collectors.toMap(CitizenDevelopmentRequest::getId, r -> r));
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("project_id,project_name,work_category,state,district,block,village,start_date,expected_completion_date,latitude,longitude,status\n");
+        for (GrievanceBatchItem it : items) {
+            CitizenDevelopmentRequest r = reqMap.get(it.getRequestId());
+            if (r == null) continue;
+            String start = r.getCreatedAt() != null ? r.getCreatedAt().toLocalDate().toString() : "";
+            String exp = r.getResponseDeadlineAt() != null ? r.getResponseDeadlineAt().toLocalDate().toString() : "";
+            sb.append(csv(r.getReferenceId())).append(',')
+              .append(csv(r.getTitle())).append(',')
+              .append(csv(r.getCategory())).append(',')
+              .append(csv(r.getState())).append(',')
+              .append(csv(r.getDistrict())).append(',')
+              .append(csv(r.getBlockTaluka())).append(',')
+              .append(csv(r.getVillageLocality())).append(',')
+              .append(csv(start)).append(',')
+              .append(csv(exp)).append(',')
+              .append(csv(r.getLatitude() != null ? r.getLatitude().toPlainString() : "")).append(',')
+              .append(csv(r.getLongitude() != null ? r.getLongitude().toPlainString() : "")).append(',')
+              .append(csv(r.getStatus())).append('\n');
+        }
+
+        long daysRemaining = Math.max(0, java.time.Duration.between(OffsetDateTime.now(), active.getPeriodEnd()).toDays());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("batchId", active.getId());
+        out.put("batchCode", active.getBatchCode());
+        out.put("fileName", active.getBatchCode() + ".csv");
+        out.put("status", active.getStatus());
+        out.put("recordCount", items.size());
+        out.put("periodStart", active.getPeriodStart().toString());
+        out.put("periodEnd", active.getPeriodEnd().toString());
+        out.put("daysRemaining", daysRemaining);
+        out.put("sanitizedCsv", sb.toString());
+        return out;
+    }
+
+    /**
+     * Automatically loads the active 7-day temporary batch file into AI verification,
+     * runs Delay Prediction, Duplicate Detection, and Cost/Grievance Analysis,
+     * routes each complaint by category to its matching Field Inspector, and rolls over to the next 7-day batch.
+     */
+    @Transactional
+    public Map<String, Object> verifyAndRouteActiveBatch(com.nirikshan.bulk.BulkVerificationService bulkService) throws IOException {
+        Map<String, Object> summary = getActiveBatchPublicSummary();
+        int count = (int) summary.get("recordCount");
+        if (count == 0) {
+            throw new IllegalStateException("No citizen complaints collected in the current 7-day temporary file yet. Submit a complaint in Jan Aavashyakta first.");
+        }
+        UUID batchId = (UUID) summary.get("batchId");
+        String fileName = String.valueOf(summary.get("fileName"));
+        String sanitizedCsv = String.valueOf(summary.get("sanitizedCsv"));
+
+        // 1. Run 5-engine preview/demo (Delay Prediction, Duplicate Works, Cost Anomaly)
+        Map<String, Object> demoOut = bulkService.runSandboxDemoVerification(
+                fileName, sanitizedCsv.getBytes(StandardCharsets.UTF_8), Map.of());
+
+        // 2. Close current 7-day batch, start next 7-day batch, run AI batch triage & real category-wise inspector routing
+        GrievanceBatch closed = closeBatchAndStartNext(batchId);
+        GrievanceBatch nextActive = getOrCreateActiveBatch();
+        List<GrievanceBatchItem> routedItems = itemRepository.findByBatchIdOrderByIncludedAtAsc(closed.getId());
+
+        Map<String, Long> byDepartment = routedItems.stream()
+                .collect(Collectors.groupingBy(
+                        i -> i.getAiRecommendedDepartment() != null ? i.getAiRecommendedDepartment() : "COMMUNITY_BUILDINGS",
+                        Collectors.counting()));
+
+        Map<String, Object> out = new LinkedHashMap<>(demoOut);
+        out.put("batchCode", closed.getBatchCode());
+        out.put("nextBatchCode", nextActive.getBatchCode());
+        out.put("batchStatus", closed.getStatus());
+        out.put("routedCount", routedItems.size());
+        out.put("departmentBreakdown", byDepartment);
+        out.put("routedItems", routedItems);
+        return out;
+    }
 }

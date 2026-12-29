@@ -49,6 +49,34 @@ public class CitizenPhotoEvidenceService {
             Double longitude,
             Double gpsAccuracyMeters,
             String capturedAtIso) throws IOException {
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
+        verifyOwnership(req, trackingToken);
+        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso);
+    }
+
+    @Transactional
+    public CitizenComplaintPhoto uploadAuthorizedPhoto(
+            UUID requestId,
+            MultipartFile file,
+            String uploadedBy,
+            Double latitude,
+            Double longitude,
+            Double gpsAccuracyMeters,
+            String capturedAtIso) throws IOException {
+        CitizenDevelopmentRequest req = requestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + requestId));
+        return storePhoto(req, file, uploadedBy, latitude, longitude, gpsAccuracyMeters, capturedAtIso);
+    }
+
+    private CitizenComplaintPhoto storePhoto(
+            CitizenDevelopmentRequest req,
+            MultipartFile file,
+            String uploadedBy,
+            Double latitude,
+            Double longitude,
+            Double gpsAccuracyMeters,
+            String capturedAtIso) throws IOException {
 
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Image file must not be empty.");
@@ -60,10 +88,6 @@ public class CitizenPhotoEvidenceService {
         if (!ALLOWED_TYPES.contains(contentType)) {
             throw new IllegalArgumentException("Unsupported image format. Allowed: JPEG, PNG, WEBP.");
         }
-
-        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Complaint reference not found: " + referenceId));
-        verifyOwnership(req, trackingToken);
 
         byte[] bytes = file.getBytes();
         String checksum = sha256(bytes);

@@ -1,7 +1,9 @@
 import hashlib
+import json
 import math
 import os
 import re
+import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -14,6 +16,8 @@ _STOPWORDS = {"the", "and", "for", "with", "this", "that", "near", "in", "of", "
 # Cross-lingual concept anchors so Marathi/Hindi/English queries share 384d vector space
 _CONCEPT_ALIASES = {
     "पाणी": "water", "पानी": "water", "paani": "water", "नल": "water", "हैंडपंप": "handpump",
+    "पीने": "drinking", "पिण्याच्या": "drinking", "टंचाई": "shortage", "कमी": "shortage",
+    "नांदेड": "nanded", "नांदेड़": "nanded", "मुखेड": "mukhed", "मुखेड़": "mukhed",
     "रस्ता": "road", "सड़क": "road", "rasta": "road", "नाली": "drain", "पूल": "bridge", "पुलिया": "bridge",
     "शाळा": "school", "स्कूल": "school", "shala": "school", "वर्गखोली": "classroom", "विद्यालय": "school",
     "दवाखाना": "health", "अस्पताल": "health", "आरोग्य": "health", "चिकित्सा": "health",
@@ -113,21 +117,65 @@ def _same_location(query_location: str, record: Dict[str, Any], district: Option
 
 
 class VectorCaseIndex:
-    """In-memory 384d vector index for authorized historical case memory."""
+    """384d vector index backed by persistent PostgreSQL embeddings with safe local fallback."""
 
     def __init__(self) -> None:
         self._records: Dict[str, Tuple[List[float], Dict[str, Any]]] = {}
+        self.last_db_sync_count: int = 0
+        self.storage_mode: str = "IN_MEMORY_FALLBACK"
 
     def upsert_many(self, records: List[Dict[str, Any]]) -> None:
         for rec in records:
             ref_id = str(rec.get("referenceId") or rec.get("id") or "")
             if not ref_id:
                 continue
-            rec_text = f"{rec.get('title', '')} {rec.get('description', '')} {rec.get('category', '')} {rec.get('district', '')}"
-            self._records[ref_id] = (embed_text_384d(rec_text), rec)
+            precomputed = rec.get("embedding384")
+            if isinstance(precomputed, list) and len(precomputed) == EMBEDDING_DIM:
+                vec = [float(x) for x in precomputed]
+            else:
+                rec_text = f"{rec.get('title', '')} {rec.get('description', '')} {rec.get('category', '')} {rec.get('district', '')}"
+                vec = embed_text_384d(rec_text)
+            self._records[ref_id] = (vec, rec)
+
+    def hydrate_from_persistent_db(self, limit: int = 900) -> List[Dict[str, Any]]:
+        backend_url = os.getenv("NIRIKSHAN_BACKEND_URL", "http://localhost:8080/api/v1").rstrip("/")
+        sync_key = os.getenv("NIRIKSHAN_INTERNAL_RAG_SYNC_KEY", "nirikshan-local-rag-sync")
+        url = f"{backend_url}/internal/rag/cases?limit={limit}"
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            req = urllib.request.Request(url, headers={"X-Nirikshan-Internal-Key": sync_key}, method="GET")
+            with opener.open(req, timeout=10.0) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+                cases = payload.get("cases") if isinstance(payload, dict) else []
+                if isinstance(cases, list) and cases:
+                    self.upsert_many(cases)
+                    self.last_db_sync_count = len(cases)
+                    self.storage_mode = str(payload.get("vectorStorageMode") or "POSTGRES_DOUBLE_PRECISION_ARRAY_384D")
+                    return cases
+        except Exception:
+            pass
+        return []
+
+    def refresh_from_persistent_db(self, limit: int = 900) -> Dict[str, Any]:
+        self._records.clear()
+        self.last_db_sync_count = 0
+        cases = self.hydrate_from_persistent_db(limit=limit)
+        return {
+            "refreshedCount": len(cases),
+            "storageMode": self.storage_mode,
+            "embeddingDim": EMBEDDING_DIM,
+        }
+
+    def all_records(self) -> List[Dict[str, Any]]:
+        return [rec for _vec, rec in self._records.values()]
 
     def stats(self) -> Dict[str, Any]:
-        return {"embeddingDim": EMBEDDING_DIM, "indexedCases": len(self._records)}
+        return {
+            "embeddingDim": EMBEDDING_DIM,
+            "indexedCases": len(self._records),
+            "lastDbSyncCount": self.last_db_sync_count,
+            "storageMode": self.storage_mode,
+        }
 
 
 VECTOR_INDEX = VectorCaseIndex()
@@ -147,6 +195,8 @@ def run_rag_and_duplicate_agents(
     submission_time: Optional[datetime] = None,
     duplicate_window_days: Optional[int] = None,
 ) -> Tuple[List[RagSimilarCase], DuplicateGroupResult]:
+    if not existing_records:
+        existing_records = VECTOR_INDEX.hydrate_from_persistent_db() or VECTOR_INDEX.all_records()
     if not existing_records:
         return [], DuplicateGroupResult(
             hasPotentialDuplicates=False,
@@ -185,11 +235,16 @@ def run_rag_and_duplicate_agents(
         location_match = _same_location(query_location, rec, district)
         rec_time = _parse_date(rec.get("submissionDate") or rec.get("submission_date") or rec.get("submittedAt"))
         within_window = bool(rec_time and abs((submitted_at - rec_time).total_seconds()) <= window_days * 86400)
-        rec_context = (
-            f"{rec_text} {rec.get('category', '')} {rec.get('subcategory', '')} {rec.get('district', '')} "
-            f"{rec.get('locality', '')} {rec.get('broad_location_locality', '')}"
-        )
-        vec_sim = cosine_similarity_384d(q_vec384, embed_text_384d(rec_context))
+        precomputed = rec.get("embedding384")
+        if isinstance(precomputed, list) and len(precomputed) == EMBEDDING_DIM:
+            rec_vec = [float(x) for x in precomputed]
+        else:
+            rec_context = (
+                f"{rec_text} {rec.get('category', '')} {rec.get('subcategory', '')} {rec.get('district', '')} "
+                f"{rec.get('locality', '')} {rec.get('broad_location_locality', '')}"
+            )
+            rec_vec = embed_text_384d(rec_context)
+        vec_sim = cosine_similarity_384d(q_vec384, rec_vec)
         semantic = 0.60 * vec_sim + 0.40 * lex_sim
         context_score = (0.08 if same_category else 0.0) + (0.08 if same_subcategory else 0.0)
         context_score += (0.06 if location_match else 0.0)

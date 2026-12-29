@@ -9,7 +9,10 @@ import com.nirikshan.citizen.entity.*;
 import com.nirikshan.citizen.repository.*;
 import com.nirikshan.evidence.FileValidationService;
 import com.nirikshan.evidence.LocalStorageService;
+import com.nirikshan.routing.DepartmentRoutingService;
 import com.nirikshan.security.ProjectSecurityService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,9 +23,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.OffsetDateTime;
 import java.time.Year;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -32,6 +37,8 @@ import java.util.UUID;
  */
 @Service
 public class JanAavashyaktaService {
+
+    private static final Logger log = LoggerFactory.getLogger(JanAavashyaktaService.class);
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHANUM = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -55,6 +62,8 @@ public class JanAavashyaktaService {
     private PolicyEvaluationRecordRepository policyEvaluationRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private GrievanceBatchService grievanceBatchService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DepartmentRoutingService departmentRoutingService;
 
     public JanAavashyaktaService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -122,6 +131,40 @@ public class JanAavashyaktaService {
 
         if (grievanceBatchService != null) {
             grievanceBatchService.enrollComplaint(saved);
+        }
+
+        Optional<String> resolvedDept = DepartmentRoutingService.resolveSupportedLegacyDepartmentCode(saved.getCategory());
+        if (resolvedDept.isPresent()) {
+            String deptCode = resolvedDept.get();
+            saved.setAssignedDepartmentCode(deptCode);
+            if (saved.getPriorityLevel() == null || saved.getPriorityLevel().isBlank()) {
+                saved.setPriorityLevel("MEDIUM");
+            }
+            if (saved.getResponseDeadlineAt() == null) {
+                OffsetDateTime now = OffsetDateTime.now();
+                saved.setResponseDeadlineAt(now.plusDays(7));
+                saved.setResolutionTargetAt(now.plusDays(7));
+            }
+            saved = requestRepository.save(saved);
+            if (departmentRoutingService != null) {
+                try {
+                    departmentRoutingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
+                            "REQUEST",
+                            saved.getId(),
+                            saved.getReferenceId(),
+                            saved.getCategory(),
+                            saved.getDistrict(),
+                            saved.getState(),
+                            saved.getBlockTaluka(),
+                            saved.getVillageLocality(),
+                            saved.getPriorityLevel(),
+                            "jan-aavashyakta-intake",
+                            "CITIZEN_PUBLIC"
+                    ), deptCode);
+                } catch (Exception ex) {
+                    log.warn("Auto-routing deferred for request {}: {}", saved.getReferenceId(), ex.getMessage());
+                }
+            }
         }
 
         return new CitizenRequestCreationResponse(

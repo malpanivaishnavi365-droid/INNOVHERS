@@ -7,17 +7,20 @@ import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.citizen.repository.DuplicateIssueGroupRepository;
 import com.nirikshan.citizen.repository.RequestAttachmentRepository;
 import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
+import com.nirikshan.citizen.service.CitizenPhotoEvidenceService;
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -83,6 +86,7 @@ public class InspectorRoutingController {
     @Autowired(required = false) private RequestAttachmentRepository attachmentRepository;
     @Autowired(required = false) private CitizenComplaintPhotoRepository photoRepository;
     @Autowired(required = false) private RequestStatusHistoryRepository historyRepository;
+    @Autowired(required = false) private CitizenPhotoEvidenceService photoEvidenceService;
 
     public record AssignmentComplaintDetailsDto(
             UUID assignmentId,
@@ -247,6 +251,43 @@ public class InspectorRoutingController {
             });
         }
         return ResponseEntity.ok(toDto(assignment));
+    }
+
+    @PostMapping(value = "/my-assignments/{assignmentId}/verification-photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    @PreAuthorize("hasRole('FIELD_INSPECTOR')")
+    public ResponseEntity<?> uploadComplaintVerificationPhoto(
+            Authentication authentication,
+            @PathVariable UUID assignmentId,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(value = "latitude", required = false) Double latitude,
+            @RequestParam(value = "longitude", required = false) Double longitude,
+            @RequestParam(value = "gpsAccuracyMeters", required = false) Double gpsAccuracyMeters,
+            @RequestParam(value = "capturedAt", required = false) String capturedAt) {
+        CaseAssignment assignment = requireAssignedInspector(authentication, assignmentId);
+        if (photoEvidenceService == null) {
+            return ResponseEntity.internalServerError().body(java.util.Map.of("message", "Photo evidence service unavailable."));
+        }
+        try {
+            var saved = photoEvidenceService.uploadAuthorizedPhoto(
+                    assignment.getTargetId(),
+                    file,
+                    authentication.getName(),
+                    latitude,
+                    longitude,
+                    gpsAccuracyMeters,
+                    capturedAt
+            );
+            return ResponseEntity.ok(java.util.Map.of(
+                    "photoId", saved.getId(),
+                    "fileName", saved.getFileName(),
+                    "fileSizeBytes", saved.getFileSizeBytes()
+            ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", ex.getMessage()));
+        } catch (java.io.IOException ex) {
+            return ResponseEntity.internalServerError().body(java.util.Map.of("message", "Failed to store verification photo."));
+        }
     }
 
     private CaseAssignment requireAssignedInspector(Authentication authentication, UUID assignmentId) {
