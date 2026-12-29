@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Compass,
   MapPin,
   ClipboardList,
   CheckSquare,
@@ -19,6 +18,7 @@ import {
   updateDraftStatus,
   OfflineInspectionDraft,
 } from '../../utils/offlineStorage';
+import { PageHeader } from '../../components/ui/DesignSystem';
 
 interface InspectorDashboardProps {
   onNavigateToMap: () => void;
@@ -272,40 +272,33 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       {/* Mobile-First Field Header */}
-      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center space-x-3">
-            <div className="h-10 w-10 rounded-lg bg-[#EFF5FD] border border-[#C8DCF7] flex items-center justify-center flex-shrink-0">
-              <Compass className="h-5 w-5 text-[#0755B8]" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-[#17365D]">Field Inspector Console</h2>
-              <p className="text-xs text-[#64748B]">
-                {user.district || 'Assigned District'}, {user.state || 'State'} • Site Verification &amp; Geotagged Evidence
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        eyebrow="Field Evidence Console"
+        title="Field Inspector Console"
+        description={`${user.district || 'Assigned District'}, ${user.state || 'State'} • Site Verification & Geotagged Evidence`}
+        actions={
+          <>
             <button
               onClick={loadAssignments}
-              className="flex items-center gap-1 bg-[#F8FAFC] hover:bg-[#EFF5FD] text-[#17365D] border border-[#DCE3EC] font-semibold text-xs px-2.5 py-2 rounded-md transition"
+              className="flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold text-xs px-3 py-2 rounded-xl backdrop-blur-md transition"
+              title="Refresh assignments"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={onNavigateToMap}
-              className="flex items-center gap-1.5 bg-[#0755B8] hover:bg-[#064596] text-white font-semibold text-xs px-3.5 py-2 rounded-md transition flex-shrink-0"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold civic-btn-futuristic flex-shrink-0"
             >
               <Navigation className="h-3.5 w-3.5" />
               <span>Open Map</span>
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* RBAC Notice matching backend ProjectSecurityService */}
-      <div className="bg-[#EFF5FD] border border-[#C8DCF7] rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-[#17365D]">
-        <Lock className="h-4 w-4 text-[#0755B8] mt-0.5 flex-shrink-0" />
+      <div className="bg-[#EBF2FA] border border-[#C6D8EB] rounded-lg p-3.5 flex items-start gap-2.5 text-xs text-[#0B1729]">
+        <Lock className="h-4 w-4 text-[#0F8B83] mt-0.5 flex-shrink-0" />
         <div>
           <strong>Field Isolation Policy Active:</strong> To preserve objective physical verification,
           AI Verification-Priority Scores, portfolio analytics, and contractor histories are hidden from Field Inspectors.
@@ -329,13 +322,13 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
 
       {/* Assigned Site Visit Cards */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5 px-1">
-          <MapPin className="h-3.5 w-3.5 text-[#0755B8]" />
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#627D98] flex items-center gap-1.5 px-1">
+          <MapPin className="h-3.5 w-3.5 text-[#0F8B83]" />
           <span>Assigned Site Visits ({assignments.length})</span>
         </h3>
 
         {!loading && !loadError && assignments.length === 0 && (
-          <div className="bg-white border border-[#DCE3EC] rounded-lg p-6 text-center text-xs text-[#64748B]">
+          <div className="bg-white border border-[#D8E2EC] rounded-lg p-6 text-center text-xs text-[#627D98]">
             No active site inspections are currently assigned to your account.
           </div>
         )}
@@ -348,17 +341,17 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
               onClick={() => setSelectedAssignment(site.id)}
               className={`p-4 rounded-lg border transition cursor-pointer ${
                 isSelected
-                  ? 'bg-[#EFF5FD] border-[#0755B8] shadow-sm'
-                  : 'bg-white border-[#DCE3EC] hover:border-[#93C5FD]'
+                  ? 'bg-[#EBF2FA] border-[#0F8B83] shadow-sm'
+                  : 'bg-white border-[#D8E2EC] hover:border-[#93C5FD]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-[#0755B8] font-bold">
+                  <span className="font-mono text-xs text-[#0F8B83] font-bold">
                     {site.workCodeOrRef || site.targetId}
                   </span>
                   {idx === 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0755B8] text-white">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#0F8B83] text-white">
                       NEXT TASK
                     </span>
                   )}
@@ -367,13 +360,13 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
                   {site.status} • {site.priority} • {site.category}
                 </span>
               </div>
-              <div className="text-sm font-semibold text-[#17365D]">
+              <div className="text-sm font-semibold text-[#0B1729]">
                 {site.departmentCode || site.category} Inspection ({site.targetType})
               </div>
-              <div className="text-xs text-[#64748B] mt-1">
+              <div className="text-xs text-[#627D98] mt-1">
                 {[site.villageTown, site.blockTehsil, site.district, site.state].filter(Boolean).join(', ')}
               </div>
-              <div className="text-[11px] text-[#475569] mt-1.5">{site.routingReason}</div>
+              <div className="text-[11px] text-[#486581] mt-1.5">{site.routingReason}</div>
             </div>
           );
         })}
@@ -383,12 +376,12 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
       {activeSite && (
         <form
           onSubmit={handleInspectionSubmit}
-          className="bg-white border border-[#DCE3EC] rounded-lg p-4 sm:p-5 space-y-4 shadow-sm"
+          className="bg-white border border-[#D8E2EC] rounded-lg p-4 sm:p-5 space-y-4 shadow-sm"
         >
           {(activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST') && (
-            <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-md p-3.5 space-y-2.5">
+            <div className="bg-[#F3F6FA] border border-[#CBD5E1] rounded-md p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[#17365D]">
+                <div className="text-xs font-bold text-[#0B1729]">
                   Assigned Citizen Complaint: {complaintDetails?.referenceId || activeSite.workCodeOrRef}
                 </div>
                 <button
@@ -403,7 +396,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
                       // ignore
                     }
                   }}
-                  className="text-[11px] font-semibold text-[#0755B8] hover:underline"
+                  className="text-[11px] font-semibold text-[#0F8B83] hover:underline"
                 >
                   Load Complaint Details &amp; Evidence
                 </button>
@@ -419,7 +412,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
                       .join(', ')}
                   </div>
                   {complaintDetails.aiVerificationSummary && (
-                    <div className="bg-blue-50 border border-blue-200 rounded px-2.5 py-1.5 text-[11px] text-[#0755B8]">
+                    <div className="bg-blue-50 border border-blue-200 rounded px-2.5 py-1.5 text-[11px] text-[#0F8B83]">
                       <strong>AI Verification Summary:</strong> {complaintDetails.aiVerificationSummary}
                     </div>
                   )}
@@ -429,7 +422,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
                     </div>
                   )}
                   {complaintDetails.evidenceRefs.length > 0 && (
-                    <div className="text-[11px] text-[#475569]">
+                    <div className="text-[11px] text-[#486581]">
                       <strong>Citizen Evidence:</strong> {complaintDetails.evidenceRefs.join(', ')}
                     </div>
                   )}
@@ -441,7 +434,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
                         setSubmittedNote(`Started field verification for ${complaintDetails.referenceId} (FIELD_VERIFICATION_IN_PROGRESS).`);
                         loadAssignments();
                       }}
-                      className="px-3 py-1 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-[11px] font-semibold"
+                      className="px-3 py-1 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded text-[11px] font-semibold"
                     >
                       Mark Field Verification In Progress
                     </button>
@@ -450,23 +443,23 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
               )}
             </div>
           )}
-          <div className="flex items-center justify-between border-b border-[#DCE3EC] pb-3">
-            <h3 className="text-sm font-bold text-[#17365D] flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-[#0755B8]" />
+          <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
+            <h3 className="text-sm font-bold text-[#0B1729] flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-[#0F8B83]" />
               <span>Site Observation &amp; Evidence Submission</span>
             </h3>
-            <span className="text-[10px] font-mono text-[#0755B8] bg-[#EFF5FD] px-2 py-0.5 rounded border border-[#C8DCF7]">
+            <span className="text-[10px] font-mono text-[#0F8B83] bg-[#EBF2FA] px-2 py-0.5 rounded border border-[#C6D8EB]">
               {activeSite.workCodeOrRef || activeSite.targetId}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Observed Construction Stage</label>
+              <label className="block text-[11px] font-semibold text-[#486581] mb-1">Observed Construction Stage</label>
               <select
                 value={fieldStage}
                 onChange={(e) => setFieldStage(e.target.value)}
-                className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2.5 text-xs text-[#17365D] focus:bg-white focus:border-[#0755B8] focus:outline-none transition-colors"
+                className="w-full bg-[#F3F6FA] border border-[#CBD5E1] rounded-md px-3 py-2.5 text-xs text-[#0B1729] focus:bg-white focus:border-[#0F8B83] focus:outline-none transition-colors"
               >
                 <option value="EXCAVATION">Site Clearing / Excavation</option>
                 <option value="FOUNDATION">Foundation / Plinth</option>
@@ -477,26 +470,26 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Estimated Physical Progress (%)</label>
+              <label className="block text-[11px] font-semibold text-[#486581] mb-1">Estimated Physical Progress (%)</label>
               <input
                 type="number"
                 min={0}
                 max={100}
                 value={fieldProgress}
                 onChange={(e) => setFieldProgress(e.target.value)}
-                className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2.5 text-xs text-[#17365D] focus:bg-white focus:border-[#0755B8] focus:outline-none transition-colors"
+                className="w-full bg-[#F3F6FA] border border-[#CBD5E1] rounded-md px-3 py-2.5 text-xs text-[#0B1729] focus:bg-white focus:border-[#0F8B83] focus:outline-none transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#475569] mb-1">Inspector Field Remarks</label>
+            <label className="block text-[11px] font-semibold text-[#486581] mb-1">Inspector Field Remarks</label>
             <textarea
               rows={3}
               value={fieldNotes}
               onChange={(e) => setFieldNotes(e.target.value)}
               placeholder="Record physical measurements, site conditions, and MB verification notes..."
-              className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-3 py-2 text-xs text-[#17365D] placeholder-[#94A3B8] focus:bg-white focus:border-[#0755B8] focus:outline-none transition-colors"
+              className="w-full bg-[#F3F6FA] border border-[#CBD5E1] rounded-md px-3 py-2 text-xs text-[#0B1729] placeholder-[#94A3B8] focus:bg-white focus:border-[#0F8B83] focus:outline-none transition-colors"
             />
           </div>
 
@@ -515,8 +508,8 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
             label="Site Inspection Photo Evidence (Camera or File Upload)"
           />
 
-          <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] text-[#64748B]">
+          <div className="bg-[#F3F6FA] border border-[#CBD5E1] rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] text-[#627D98]">
               {gpsCoords
                 ? `Captured GPS: ${gpsCoords.lat.toFixed(5)}, ${gpsCoords.lon.toFixed(5)} (±${gpsCoords.acc}m)`
                 : 'GPS metadata optional — capture device coordinates if on site.'}
@@ -525,7 +518,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
               <button
                 type="button"
                 onClick={handleCaptureGps}
-                className="px-3 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[11px] font-semibold text-[#0755B8] hover:bg-[#EFF5FD] transition-colors"
+                className="px-3 py-1.5 bg-white border border-[#CBD5E1] rounded-md text-[11px] font-semibold text-[#0F8B83] hover:bg-[#EBF2FA] transition-colors"
               >
                 Capture Device GPS
               </button>
@@ -559,15 +552,15 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           )}
 
           {submittedNote && (
-            <div className="bg-[#F0FDF4] border border-[#BBF7D0] rounded-md p-3 text-xs text-[#166534] flex items-start gap-2">
-              <CheckSquare className="h-4 w-4 text-[#15803D] mt-0.5 flex-shrink-0" />
+            <div className="bg-[#F0FDF4] border border-[#BBF7D0] rounded-md p-3 text-xs text-[#0B6E68] flex items-start gap-2">
+              <CheckSquare className="h-4 w-4 text-[#0F8B83] mt-0.5 flex-shrink-0" />
               <span>{submittedNote}</span>
             </div>
           )}
 
           <button
             type="submit"
-            className="w-full py-3 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+            className="w-full py-3 rounded-md bg-[#0F8B83] hover:bg-[#0B6E68] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
           >
             <UploadCloud className="h-4 w-4" />
             <span>Submit Field Inspection to District Reviewer</span>
@@ -577,19 +570,19 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
 
       {/* Offline Sync Queue */}
       {drafts.length > 0 && (
-        <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 space-y-2 text-xs shadow-sm">
-          <div className="font-bold text-[#17365D]">Offline Inspection Queue ({drafts.length})</div>
+        <div className="bg-white border border-[#D8E2EC] rounded-lg p-4 space-y-2 text-xs shadow-sm">
+          <div className="font-bold text-[#0B1729]">Offline Inspection Queue ({drafts.length})</div>
           {drafts.slice(0, 5).map((d) => (
-            <div key={d.draftId} className="flex items-center justify-between bg-[#F8FAFC] p-2.5 rounded-md border border-[#DCE3EC]">
+            <div key={d.draftId} className="flex items-center justify-between bg-[#F3F6FA] p-2.5 rounded-md border border-[#D8E2EC]">
               <div>
-                <div className="font-mono font-bold text-[#0755B8]">{d.workCode} • {d.stageObserved} ({d.physicalProgressPct}%)</div>
-                <div className="text-[10px] text-[#64748B]">Status: {d.syncStatus} {d.errorMessage ? `• ${d.errorMessage}` : ''}</div>
+                <div className="font-mono font-bold text-[#0F8B83]">{d.workCode} • {d.stageObserved} ({d.physicalProgressPct}%)</div>
+                <div className="text-[10px] text-[#627D98]">Status: {d.syncStatus} {d.errorMessage ? `• ${d.errorMessage}` : ''}</div>
               </div>
               {d.syncStatus !== 'SYNCED' && (
                 <button
                   type="button"
                   onClick={() => handleSyncDraft(d)}
-                  className="px-2.5 py-1 bg-[#0755B8] hover:bg-[#064596] text-white rounded font-semibold text-[11px]"
+                  className="px-2.5 py-1 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded font-semibold text-[11px]"
                 >
                   Sync Now
                 </button>

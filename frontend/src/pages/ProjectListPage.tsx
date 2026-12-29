@@ -181,17 +181,17 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
   return (
     <div className="space-y-5">
       {/* Search & Filter Bar */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm space-y-3">
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           {/* Search Input */}
           <form onSubmit={handleSearchSubmit} className="flex-1 relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#858D86]" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#627D98]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by Work Code (e.g. MPLADS-2024-UP) or Title..."
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg pl-9 pr-4 py-2 text-xs text-[#343A35] placeholder-[#858D86] focus:outline-none focus:border-[#315B48]"
+              className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg pl-9 pr-4 py-2 text-xs text-[#0B1729] placeholder-[#627D98] focus:outline-none focus:border-[#0F8B83]"
             />
           </form>
 
@@ -201,7 +201,7 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
             <select
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
-              className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs text-[#343A35] focus:outline-none focus:border-[#315B48]"
+              className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg px-3 py-2 text-xs text-[#0B1729] focus:outline-none focus:border-[#0F8B83]"
             >
               <option value="">All Permitted Districts</option>
               <option value="Varanasi">Varanasi</option>
@@ -213,7 +213,7 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs text-[#343A35] focus:outline-none focus:border-[#315B48]"
+              className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg px-3 py-2 text-xs text-[#0B1729] focus:outline-none focus:border-[#0F8B83]"
             >
               <option value="">All Priorities</option>
               <option value="CRITICAL">Critical Priority</option>
@@ -227,7 +227,7 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs text-[#343A35] focus:outline-none focus:border-[#315B48]"
+              className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg px-3 py-2 text-xs text-[#0B1729] focus:outline-none focus:border-[#0F8B83]"
             >
               <option value="">All Statuses</option>
               <option value="IN_PROGRESS">In Progress</option>
@@ -237,7 +237,7 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
 
             <button
               onClick={() => loadProjects(page)}
-              className="bg-[#315B48] hover:bg-[#264839] text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 shadow-sm transition"
+              className="bg-[#0F8B83] hover:bg-[#0B6E68] text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 shadow-sm transition"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Query</span>
@@ -247,27 +247,27 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
 
         {/* Security / Access Denied Notification Banner */}
         {accessError && (
-          <div className="bg-[#F7EEEB] border border-[#E5CBC3] rounded-lg p-3 flex items-start space-x-2 text-[#8C4D3B] text-xs">
-            <AlertCircle className="h-4 w-4 text-[#A65D48] flex-shrink-0 mt-0.5" />
+          <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg p-3 flex items-start space-x-2 text-[#991B1B] text-xs">
+            <AlertCircle className="h-4 w-4 text-[#B91C1C] flex-shrink-0 mt-0.5" />
             <div>{accessError}</div>
           </div>
         )}
       </div>
 
       {/* Projects Table */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl overflow-hidden shadow-sm">
-        <div className="px-5 py-3 border-b border-[#E5E1D7] flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#343A35]">
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl overflow-hidden shadow-sm">
+        <div className="px-5 py-3 border-b border-[#D8E2EC] flex items-center justify-between text-xs">
+          <span className="font-semibold text-[#0B1729]">
             Matching Projects ({totalElements} found)
           </span>
-          <span className="text-[#5B635D] text-[11px]">
+          <span className="text-[#486581] text-[11px]">
             Page {page + 1} of {Math.max(1, totalPages)}
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAF8F5] text-[#5B635D] uppercase tracking-wider text-[10px] border-b border-[#E5E1D7]">
+            <thead className="bg-[#F3F6FA] text-[#486581] uppercase tracking-wider text-[10px] border-b border-[#D8E2EC]">
               <tr>
                 <th className="py-3 px-4">Work Code & Title</th>
                 <th className="py-3 px-3">District / State</th>
@@ -278,10 +278,10 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E1D7]">
+            <tbody className="divide-y divide-[#D8E2EC]">
               {projects.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#5B635D]">
+                  <td colSpan={7} className="py-8 text-center text-[#486581]">
                     No projects found matching the filter criteria.
                   </td>
                 </tr>
@@ -289,39 +289,39 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
                 projects.map((p) => (
                   <tr
                     key={p.id}
-                    className="hover:bg-[#FAF8F5] transition cursor-pointer"
+                    className="hover:bg-[#F3F6FA] transition cursor-pointer"
                     onClick={() => onSelectProject(p.id)}
                   >
                     <td className="py-3 px-4">
-                      <div className="font-mono text-xs font-bold text-[#315B48]">{p.workCode}</div>
-                      <div className="font-medium text-[#343A35] line-clamp-1 max-w-sm mt-0.5">
+                      <div className="font-mono text-xs font-bold text-[#0F8B83]">{p.workCode}</div>
+                      <div className="font-medium text-[#0B1729] line-clamp-1 max-w-sm mt-0.5">
                         {p.title}
                       </div>
                     </td>
 
                     <td className="py-3 px-3">
-                      <div className="text-[#343A35] font-medium">{p.district}</div>
-                      <div className="text-[10px] text-[#5B635D]">{p.state}</div>
+                      <div className="text-[#0B1729] font-medium">{p.district}</div>
+                      <div className="text-[10px] text-[#486581]">{p.state}</div>
                     </td>
 
                     <td className="py-3 px-3">
-                      <span className="text-[11px] text-[#5B635D] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E5E1D7] font-medium">
+                      <span className="text-[11px] text-[#486581] bg-[#F3F6FA] px-2 py-0.5 rounded border border-[#D8E2EC] font-medium">
                         {p.workCategory}
                       </span>
                     </td>
 
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-[#343A35]">{formatINR(p.sanctionedAmount)}</div>
-                      <div className="text-[10px] text-[#315B48]">
+                      <div className="font-semibold text-[#0B1729]">{formatINR(p.sanctionedAmount)}</div>
+                      <div className="text-[10px] text-[#0F8B83]">
                         Spent: {formatINR(p.cumulativeExpenditure)}
                       </div>
                     </td>
 
                     <td className="py-3 px-3">
-                      <div className="font-mono text-[#343A35] font-medium">
+                      <div className="font-mono text-[#0B1729] font-medium">
                         {p.reportedPhysicalProgressPct ?? 0}%
                       </div>
-                      <div className="text-[10px] text-[#5B635D]">{p.status}</div>
+                      <div className="text-[10px] text-[#486581]">{p.status}</div>
                     </td>
 
                     <td className="py-3 px-3">
@@ -337,7 +337,7 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
                           e.stopPropagation();
                           onSelectProject(p.id);
                         }}
-                        className="bg-[#315B48] hover:bg-[#264839] text-white px-2.5 py-1 rounded text-xs font-semibold shadow-sm transition"
+                        className="bg-[#0F8B83] hover:bg-[#0B6E68] text-white px-2.5 py-1 rounded text-xs font-semibold shadow-sm transition"
                       >
                         Dossier →
                       </button>
@@ -350,24 +350,24 @@ export const ProjectListPage: React.FC<ProjectListPageProps> = ({ onSelectProjec
         </div>
 
         {/* Pagination Controls */}
-        <div className="px-5 py-3 border-t border-[#E5E1D7] flex items-center justify-between text-xs bg-[#FAF8F5]">
+        <div className="px-5 py-3 border-t border-[#D8E2EC] flex items-center justify-between text-xs bg-[#F3F6FA]">
           <button
             disabled={page <= 0}
             onClick={() => loadProjects(page - 1)}
-            className="flex items-center space-x-1 px-3 py-1.5 rounded bg-[#FFFFFF] border border-[#E5E1D7] text-[#343A35] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F2EFE9]"
+            className="flex items-center space-x-1 px-3 py-1.5 rounded bg-[#FFFFFF] border border-[#D8E2EC] text-[#0B1729] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#E6EDF5]"
           >
             <ChevronLeft className="h-4 w-4" />
             <span>Previous</span>
           </button>
 
-          <span className="text-[#5B635D]">
+          <span className="text-[#486581]">
             Showing page {page + 1} of {Math.max(1, totalPages)}
           </span>
 
           <button
             disabled={page >= totalPages - 1}
             onClick={() => loadProjects(page + 1)}
-            className="flex items-center space-x-1 px-3 py-1.5 rounded bg-[#FFFFFF] border border-[#E5E1D7] text-[#343A35] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F2EFE9]"
+            className="flex items-center space-x-1 px-3 py-1.5 rounded bg-[#FFFFFF] border border-[#D8E2EC] text-[#0B1729] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#E6EDF5]"
           >
             <span>Next</span>
             <ChevronRight className="h-4 w-4" />

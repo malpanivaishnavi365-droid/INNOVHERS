@@ -62,7 +62,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 144, label }
   const cellPx = size / gridSize;
 
   return (
-    <div className="inline-flex flex-col items-center gap-2 p-3 bg-white border border-[#E5E1D7] rounded-xl">
+    <div className="inline-flex flex-col items-center gap-2 p-3 bg-white border border-[#D8E2EC] rounded-xl">
       <svg
         width={size}
         height={size}
@@ -81,7 +81,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({ value, size = 144, label }
                 y={r * cellPx}
                 width={cellPx + 0.2}
                 height={cellPx + 0.2}
-                fill="#264839"
+                fill="#0B1729"
               />
             ) : null
           )

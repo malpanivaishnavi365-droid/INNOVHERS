@@ -391,10 +391,10 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   ) => {
     const s = status || 'NOT_FOUND';
     const styles: Record<string, string> = {
-      VERIFIED: 'bg-[#E8EFEA] text-[#264839] border-[#BCD2C4]',
-      NEEDS_CONFIRMATION: 'bg-[#FAF4E8] text-[#875B1E] border-[#EAD7BC]',
+      VERIFIED: 'bg-[#E6FAF7] text-[#0B6E68] border-[#99E6DC]',
+      NEEDS_CONFIRMATION: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
       PENDING_VERIFICATION: 'bg-[#EEF2F6] text-[#3B4F66] border-[#CBD5E1]',
-      NOT_FOUND: 'bg-[#F5F3ED] text-[#6B7280] border-[#E5E1D7]',
+      NOT_FOUND: 'bg-[#F3F6FA] text-[#6B7280] border-[#D8E2EC]',
     };
     const labels: Record<string, string> = {
       VERIFIED: 'Verified',
@@ -410,13 +410,16 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   };
 
   return (
-    <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#315B48]">
-          <Sparkles className="h-4 w-4" />
+    <div className="civic-panel-3d overflow-hidden">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#0B1729] via-[#102A43] to-[#0F8B83] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="absolute inset-0 civic-grid-bg opacity-25 pointer-events-none" aria-hidden="true" />
+        <div className="relative flex items-center gap-2.5 text-sm font-bold text-white">
+          <span className="h-8 w-8 rounded-xl bg-[#14B8A6]/20 border border-[#5EEAD4]/40 flex items-center justify-center">
+            <Sparkles className="h-4 w-4 text-[#5EEAD4]" />
+          </span>
           <span>Multilingual AI Intake Assistant (Marathi / Hindi / English)</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px]">
+        <div className="relative flex items-center gap-1 p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-md text-xs">
           {[
             { code: 'mr', label: 'मराठी' },
             { code: 'hi', label: 'हिन्दी' },
@@ -426,10 +429,10 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
               key={l.code}
               type="button"
               onClick={() => setLanguage(l.code as 'mr' | 'hi' | 'en')}
-              className={`px-2.5 py-1 rounded-lg font-semibold border ${
+              className={`px-3 py-1 rounded-lg font-semibold transition-all ${
                 language === l.code
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-white text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-sm'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
               }`}
             >
               {l.label}
@@ -438,9 +441,10 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         </div>
       </div>
 
-      <form onSubmit={handleAnalyze} className="space-y-2.5 text-xs">
+      <div className="p-5 space-y-4">
+      <form onSubmit={handleAnalyze} className="space-y-3 text-xs">
         <textarea
-          rows={2}
+          rows={3}
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder={
@@ -450,34 +454,39 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
               ? 'अपनी आवश्यकता या अवलोकन हिन्दी में लिखें या बोलें...'
               : 'Describe a village development need or ground observation in Marathi, Hindi, or English...'
           }
-          className="w-full bg-white border border-[#E5E1D7] rounded-xl px-3 py-2 text-[#343A35]"
+          className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-4 py-3 text-sm text-[#0B1729] placeholder-[#627D98] transition-colors"
         />
-        {voiceError && <div className="text-[11px] text-[#874532]">{voiceError}</div>}
+        {voiceError && <div className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FCA5A5] rounded-xl px-3 py-2">{voiceError}</div>}
         {transcriptionSuccess && (
-          <div className="text-[11px] text-[#264839] font-medium">{transcriptionSuccess}</div>
+          <div className="text-xs text-[#0B6E68] bg-[#E6FAF7] border border-[#99E6DC] rounded-xl px-3 py-2 font-medium">{transcriptionSuccess}</div>
         )}
         {transcribing && (
-          <div className="text-[11px] text-[#315B48] font-semibold animate-pulse">
-            Transcribing voice complaint into {language.toUpperCase()}...
+          <div className="text-xs text-[#0F8B83] font-semibold animate-pulse flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#14B8A6]" />
+            <span>Transcribing voice complaint into {language.toUpperCase()}...</span>
           </div>
         )}
         {recordingAudio && (
-          <div className="flex items-center gap-2 text-[11px] text-[#264839]">
-            <span className="font-semibold">Recording {formatDuration(recordingSeconds)}</span>
-            <div className="h-2 flex-1 bg-[#E5E1D7] rounded-full overflow-hidden">
+          <div className="flex items-center gap-3 text-xs text-[#0B1729] bg-[#E6FAF7] border border-[#99E6DC] rounded-xl px-3.5 py-2.5">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B91C1C] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#B91C1C]" />
+            </span>
+            <span className="font-bold font-mono">Recording {formatDuration(recordingSeconds)}</span>
+            <div className="h-2 flex-1 bg-white rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#315B48] transition-all duration-75"
+                className="h-full bg-gradient-to-r from-[#0F8B83] to-[#14B8A6] transition-all duration-75"
                 style={{ width: `${Math.max(4, micLevel)}%` }}
               />
             </div>
           </div>
         )}
         {recordedAudioUrl && (
-          <div className="flex flex-wrap items-center gap-2 bg-white border border-[#E5E1D7] rounded-lg p-2">
-            <span className="text-[11px] font-semibold text-[#315B48]">
+          <div className="flex flex-wrap items-center gap-2.5 bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5">
+            <span className="text-[11px] font-bold text-[#0B6E68]">
               Recorded Audio{audioReferenceId ? ` (${audioReferenceId})` : ''}:
             </span>
-            <audio controls src={recordedAudioUrl} className="h-7 flex-1 min-w-[160px]" />
+            <audio controls src={recordedAudioUrl} className="h-8 flex-1 min-w-[160px]" />
             {lastRecordedBlobRef.current && (
               <button
                 type="button"
@@ -486,7 +495,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   lastRecordedBlobRef.current &&
                   runBackendTranscription(lastRecordedBlobRef.current, recordingSeconds)
                 }
-                className="px-2.5 py-1 rounded-md border border-[#E5E1D7] text-[11px] font-semibold text-[#343A35] hover:bg-[#F5F3ED] flex items-center gap-1 disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg border border-[#D8E2EC] bg-white text-[11px] font-semibold text-[#0B1729] hover:border-[#0F8B83] flex items-center gap-1 disabled:opacity-50"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Retry Transcription</span>
@@ -495,7 +504,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           </div>
         )}
         {originalTranscript && originalTranscript !== inputText.trim() && (
-          <div className="text-[11px] text-[#5B635D]">
+          <div className="text-[11px] text-[#486581]">
             Original Transcript preserved: &ldquo;{originalTranscript}&rdquo;
           </div>
         )}
@@ -503,13 +512,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           <button
             type="button"
             onClick={handleVoiceToggle}
-            className={`px-3 py-1.5 rounded-lg font-semibold border flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl font-semibold border flex items-center gap-1.5 transition-all ${
               recordingAudio
-                ? 'bg-[#A65D48] text-white border-[#A65D48]'
-                : 'bg-white text-[#343A35] border-[#E5E1D7]'
+                ? 'bg-[#B91C1C] text-white border-[#B91C1C] shadow-sm'
+                : 'bg-white text-[#0B1729] border-[#D8E2EC] hover:border-[#0F8B83]'
             }`}
           >
-            {recordingAudio ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#315B48]" />}
+            {recordingAudio ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#0F8B83]" />}
             <span>
               {recordingAudio
                 ? `Stop Recording (${formatDuration(recordingSeconds)})`
@@ -520,7 +529,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             <button
               type="button"
               onClick={handleCancelRecording}
-              className="px-3 py-1.5 rounded-lg font-semibold border border-[#E5E1D7] bg-white text-[#874532] hover:bg-[#F9ECE8] flex items-center gap-1"
+              className="px-3.5 py-2 rounded-xl font-semibold border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] hover:bg-[#FEE2E2] flex items-center gap-1"
             >
               <X className="h-3.5 w-3.5" />
               <span>Cancel Recording</span>
@@ -529,7 +538,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           <button
             type="submit"
             disabled={loading || recordingAudio || inputText.trim().length < 3}
-            className="px-4 py-1.5 bg-[#315B48] hover:bg-[#264839] text-white rounded-lg font-bold disabled:opacity-50"
+            className="px-5 py-2 text-xs font-bold civic-btn-futuristic disabled:opacity-50"
           >
             {loading ? 'Structuring Draft...' : 'Prepare Structured Draft'}
           </button>
@@ -537,7 +546,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             <button
               type="button"
               onClick={resetComplaintSession}
-              className="px-3 py-1.5 rounded-lg font-semibold border border-[#E5E1D7] bg-white text-[#5B635D] hover:bg-[#F5F3ED] flex items-center gap-1"
+              className="px-3.5 py-2 rounded-xl font-semibold border border-[#D8E2EC] bg-[#F3F6FA] text-[#486581] hover:text-[#0B1729] flex items-center gap-1"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Clear / New Complaint</span>
@@ -548,16 +557,16 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
 
       {/* Citizen Confirmation Gate */}
       {result && (
-        <div className="bg-white border border-[#BCD2C4] rounded-xl p-4 space-y-3 text-xs">
+        <div className="bg-white border border-[#99E6DC] rounded-2xl p-5 space-y-4 text-xs shadow-civic3d">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-[#264839]">
+            <span className="font-bold text-[#0B6E68]">
               Confirmation Gate — Review &amp; Edit Before Submitting
             </span>
-            <button type="button" onClick={() => setResult(null)} className="text-[#5B635D]">
+            <button type="button" onClick={() => setResult(null)} className="text-[#486581]">
               <X className="h-4 w-4" />
             </button>
           </div>
-          <p className="text-[11px] text-[#315B48]">{result.draft.responseMessage}</p>
+          <p className="text-[11px] text-[#0F8B83]">{result.draft.responseMessage}</p>
           {result.validationStatus && result.validationStatus !== 'VALID' && (
             <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-lg p-2.5 text-[11px] text-[#991B1B] space-y-1">
               <div className="font-bold">
@@ -567,7 +576,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             </div>
           )}
           {(result.priorityLevel || result.isConfidential) && (
-            <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2 text-[11px] flex flex-wrap items-center gap-2">
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2 text-[11px] flex flex-wrap items-center gap-2">
               {result.priorityLevel && (
                 <span>
                   <strong>Priority:</strong>{' '}
@@ -582,14 +591,14 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                 </span>
               )}
               {result.priorityExplanation && (
-                <span className="text-[#475569]">{result.priorityExplanation}</span>
+                <span className="text-[#486581]">{result.priorityExplanation}</span>
               )}
             </div>
           )}
           {result.followUpQuestions && result.followUpQuestions.length > 0 && (
-            <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 text-[11px] space-y-1">
-              <div className="font-semibold text-[#264839]">Follow-up Details Helpful for Officers:</div>
-              <ul className="list-disc pl-4 text-[#5B635D] space-y-0.5">
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5 text-[11px] space-y-1">
+              <div className="font-semibold text-[#0B6E68]">Follow-up Details Helpful for Officers:</div>
+              <ul className="list-disc pl-4 text-[#486581] space-y-0.5">
                 {result.followUpQuestions.map((q, idx) => (
                   <li key={idx}>{q}</li>
                 ))}
@@ -597,7 +606,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5">
             <div>
               <strong>Workflow:</strong> {result.draft.workflowType.replace(/_/g, ' ')}
             </div>
@@ -612,7 +621,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                     ? 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
                     : result.draft.urgency === 'MEDIUM'
                     ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
-                    : 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+                    : 'bg-[#F0FDF4] text-[#0F8B83] border-[#BBF7D0]'
                 }`}
               >
                 {result.draft.urgency}
@@ -620,7 +629,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             </div>
             <div>
               <strong>Language:</strong> {result.draft.detectedLanguage.toUpperCase()} •{' '}
-              <span className="text-[#5B635D]">Category Master Verified</span>
+              <span className="text-[#486581]">Category Master Verified</span>
             </div>
           </div>
 
@@ -628,20 +637,20 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             <input
               value={editableTitle}
               onChange={(e) => setEditableTitle(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5 font-semibold"
+              className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5 font-semibold"
               aria-label="Draft title"
             />
             <textarea
               rows={2}
               value={editableDesc}
               onChange={(e) => setEditableDesc(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5"
+              className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5"
               aria-label="Draft description"
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
               <div>
                 <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <label className="text-[10px] font-semibold text-[#5B635D]">Village</label>
+                  <label className="text-[10px] font-semibold text-[#486581]">Village</label>
                   {renderLocationStatusBadge(
                     result.gisValidation?.locationVerification?.village ||
                       result.draft.locationVerification?.village
@@ -651,13 +660,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   value={editableVillage}
                   onChange={(e) => setEditableVillage(e.target.value)}
                   placeholder="Village name"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5 font-semibold"
+                  className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5 font-semibold"
                   aria-label="Village Name"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <label className="text-[10px] font-semibold text-[#5B635D]">Block</label>
+                  <label className="text-[10px] font-semibold text-[#486581]">Block</label>
                   {renderLocationStatusBadge(
                     result.gisValidation?.locationVerification?.block ||
                       result.draft.locationVerification?.block
@@ -667,13 +676,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   value={editableBlock}
                   onChange={(e) => setEditableBlock(e.target.value)}
                   placeholder="Block"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5"
+                  className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5"
                   aria-label="Confirm block"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <label className="text-[10px] font-semibold text-[#5B635D]">Tehsil / Taluka</label>
+                  <label className="text-[10px] font-semibold text-[#486581]">Tehsil / Taluka</label>
                   {renderLocationStatusBadge(
                     result.gisValidation?.locationVerification?.tehsil ||
                       result.draft.locationVerification?.tehsil
@@ -683,13 +692,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   value={editableTehsil}
                   onChange={(e) => setEditableTehsil(e.target.value)}
                   placeholder="Tehsil / Taluka"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5"
+                  className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5"
                   aria-label="Confirm tehsil"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <label className="text-[10px] font-semibold text-[#5B635D]">District</label>
+                  <label className="text-[10px] font-semibold text-[#486581]">District</label>
                   {renderLocationStatusBadge(
                     result.gisValidation?.locationVerification?.district ||
                       result.draft.locationVerification?.district
@@ -699,13 +708,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   value={editableDistrict}
                   onChange={(e) => setEditableDistrict(e.target.value)}
                   placeholder="Confirm District"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5"
+                  className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5"
                   aria-label="Confirm district"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between gap-1 mb-0.5">
-                  <label className="text-[10px] font-semibold text-[#5B635D]">State</label>
+                  <label className="text-[10px] font-semibold text-[#486581]">State</label>
                   {renderLocationStatusBadge(
                     result.gisValidation?.locationVerification?.state ||
                       result.draft.locationVerification?.state
@@ -715,30 +724,30 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   value={editableState}
                   onChange={(e) => setEditableState(e.target.value)}
                   placeholder="State"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-2.5 py-1.5"
+                  className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-2.5 py-1.5"
                   aria-label="Confirm state"
                 />
               </div>
             </div>
             {result.gisValidation?.matchingDistricts && result.gisValidation.matchingDistricts.length > 1 && (
-              <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-2 text-[11px] text-[#875B1E]">
+              <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-2 text-[11px] text-[#92400E]">
                 Duplicate village match found across districts ({result.gisValidation.matchingDistricts.join(', ')}). Please confirm the exact District above.
               </div>
             )}
             {(result.draft.villageAmbiguous || result.gisValidation?.villageAmbiguous) && (
-              <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-2 text-[11px] text-[#875B1E]">
+              <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-2 text-[11px] text-[#92400E]">
                 Multiple village names detected ({(result.draft.villageCandidates || result.gisValidation?.villageCandidates || []).join(', ')}). Please enter or confirm the exact Village Name above.
               </div>
             )}
             {!editableVillage.trim() && !(result.draft.villageAmbiguous || result.gisValidation?.villageAmbiguous) && (
-              <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-2 text-[11px] text-[#875B1E]">
+              <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-2 text-[11px] text-[#92400E]">
                 No village name was detected in your complaint. Please enter or confirm your Village Name above.
               </div>
             )}
           </div>
 
           {result.gisValidation && (
-            <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 text-[11px] space-y-1">
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5 text-[11px] space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <strong>GIS Validation:</strong> {result.gisValidation.jurisdictionStatus}
@@ -748,10 +757,10 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                 </span>
               </div>
               {result.gisValidation.uncertaintyReason && (
-                <div className="text-[#875B1E]">{result.gisValidation.uncertaintyReason}</div>
+                <div className="text-[#92400E]">{result.gisValidation.uncertaintyReason}</div>
               )}
               {result.gisValidation.nearbyProjects && result.gisValidation.nearbyProjects.length > 0 && (
-                <div className="text-[#315B48]">
+                <div className="text-[#0F8B83]">
                   <strong>Nearby Projects:</strong>{' '}
                   {result.gisValidation.nearbyProjects.map((p) => `${p.referenceId} (${p.matchReason})`).join(', ')}
                 </div>
@@ -760,14 +769,14 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           )}
 
           {result.draft.missingInformation.length > 0 && (
-            <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-2 text-[11px] text-[#875B1E] flex items-center gap-1.5">
+            <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-2 text-[11px] text-[#92400E] flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>Missing details: {result.draft.missingInformation.join(', ')}</span>
             </div>
           )}
 
           {result.duplicateAnalysis.hasPotentialDuplicates && (
-            <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-2 text-[11px] text-[#875B1E]">
+            <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-2 text-[11px] text-[#92400E]">
               <strong>Potential Related Records:</strong> {result.duplicateAnalysis.relatedReferences.join(', ')} —{' '}
               {result.duplicateAnalysis.similarityExplanation}
             </div>
@@ -775,51 +784,81 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
 
           {/* Agentic Grievance Officer: RAG Case Memory, Policy Gate & SLA Prediction */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
-            <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2.5 space-y-1">
-              <div className="font-bold text-[#17365D]">Autonomous Execution &amp; Policy Gate</div>
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5 space-y-1">
+              <div className="font-bold text-[#0B1729] flex items-center justify-between gap-1">
+                <span>Autonomous Execution &amp; Policy Gate</span>
+                {result.policyEvaluation.activePolicyVersion && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#102A43] text-white text-[10px] font-bold">
+                    {result.policyEvaluation.activePolicyVersion}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`px-1.5 py-0.5 rounded font-semibold border text-[10px] ${
                     result.policyEvaluation.humanReviewRequired || result.policyEvaluation.sensitiveCase
                       ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
-                      : 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+                      : 'bg-[#F0FDF4] text-[#0F8B83] border-[#BBF7D0]'
                   }`}
                 >
                   {result.policyEvaluation.humanReviewRequired
                     ? 'Human Review Gate Active'
                     : result.policyEvaluation.outcome.replace(/_/g, ' ')}
                 </span>
-                <span className="text-[10px] text-[#64748B]">
+                <span className="text-[10px] text-[#627D98]">
                   Confidence: {result.policyEvaluation.confidenceBand}
                 </span>
               </div>
-              <div className="text-[#475569] leading-snug">{result.policyEvaluation.policyReason}</div>
+              {result.policyEvaluation.effectiveDepartmentId && (
+                <div className="text-[10px] text-[#102A43] bg-white border border-[#D8E2EC] rounded p-1.5 space-y-0.5">
+                  <div>
+                    <strong>Route:</strong> {result.policyEvaluation.effectiveDepartmentId}{' '}
+                    ({result.policyEvaluation.effectiveDepartmentName})
+                  </div>
+                  <div>
+                    <strong>SLA:</strong> {result.policyEvaluation.effectiveSlaDays}d → due{' '}
+                    <strong>{result.policyEvaluation.effectiveDueDate}</strong> •{' '}
+                    <strong>Esc:</strong> {result.policyEvaluation.escalationHours || '24|12'}
+                  </div>
+                  <div>
+                    <strong>Evidence:</strong> {result.policyEvaluation.evidenceMode || 'original_rules'} •{' '}
+                    <strong>Rule:</strong> {result.policyEvaluation.ruleSource}
+                  </div>
+                  {result.policyEvaluation.missingFields && result.policyEvaluation.missingFields.length > 0 && (
+                    <div className="text-[#92400E]">
+                      <strong>Missing fields:</strong>{' '}
+                      {result.policyEvaluation.missingFields.map((m) => m.fieldId).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="text-[#486581] leading-snug">{result.policyEvaluation.policyReason}</div>
             </div>
 
-            <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2.5 space-y-1">
-              <div className="font-bold text-[#17365D]">
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5 space-y-1">
+              <div className="font-bold text-[#0B1729]">
                 Vector RAG Memory • Past Precedents ({result.similarCases?.length || 0})
               </div>
               {result.similarCases && result.similarCases.length > 0 ? (
-                <ul className="space-y-1 text-[#475569]">
+                <ul className="space-y-1 text-[#486581]">
                   {result.similarCases.slice(0, 2).map((sc) => (
                     <li key={sc.referenceId} className="leading-snug">
-                      <span className="font-mono font-semibold text-[#0755B8]">{sc.referenceId}</span>{' '}
+                      <span className="font-mono font-semibold text-[#0F8B83]">{sc.referenceId}</span>{' '}
                       ({Math.round(sc.similarityScore * 100)}%): {sc.title}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <div className="text-[#64748B]">
+                <div className="text-[#627D98]">
                   {result.ragCaseExplanation || 'No matching historical cases found in indexed case memory.'}
                 </div>
               )}
             </div>
 
-            <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2.5 space-y-1">
-              <div className="font-bold text-[#17365D]">Proactive SLA Breach Alert</div>
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-2.5 space-y-1">
+              <div className="font-bold text-[#0B1729]">Proactive SLA Breach Alert</div>
               {result.slaPrediction ? (
-                <div className="text-[#475569] space-y-0.5">
+                <div className="text-[#486581] space-y-0.5">
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`px-1.5 py-0.5 rounded font-semibold border text-[10px] ${
@@ -835,7 +874,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   <div className="leading-snug">{result.slaPrediction.explanation}</div>
                 </div>
               ) : (
-                <div className="text-[#64748B]">
+                <div className="text-[#627D98]">
                   Urgency: <strong>{result.draft.urgency}</strong>. Proactive SLA breach monitoring activates upon department routing.
                 </div>
               )}
@@ -843,13 +882,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           </div>
 
           {routeError && (
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-lg p-2 text-[11px] text-[#874532]">
+            <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg p-2 text-[11px] text-[#991B1B]">
               {routeError}
             </div>
           )}
 
           {routedResult && (
-            <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-lg p-3 text-[11px] text-[#264839] space-y-1">
+            <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-lg p-3 text-[11px] text-[#0B6E68] space-y-1">
               <div className="font-bold">Grievance Submitted &amp; Routed</div>
               <div>
                 <strong>Reference:</strong> {routedResult.grievanceReference} • <strong>Tracking Token:</strong>{' '}
@@ -905,7 +944,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   setSubmittingRoute(false);
                 }
               }}
-              className="px-4 py-1.5 bg-[#315B48] text-white rounded-lg font-bold flex items-center gap-1.5 disabled:opacity-50"
+              className="px-4 py-1.5 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded-xl font-bold flex items-center gap-1.5 disabled:opacity-50"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{submittingRoute ? 'Routing...' : 'Confirm & Route Grievance'}</span>
@@ -913,20 +952,21 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             <button
               type="button"
               onClick={handleConfirm}
-              className="px-3 py-1.5 bg-[#E8EFEA] text-[#264839] border border-[#BCD2C4] rounded-lg font-semibold"
+              className="px-3 py-1.5 bg-[#E6FAF7] text-[#0B6E68] border border-[#99E6DC] rounded-xl font-semibold"
             >
               Populate Form Only
             </button>
             <button
               type="button"
               onClick={() => setResult(null)}
-              className="px-3 py-1.5 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg font-semibold text-[#5B635D]"
+              className="px-3.5 py-2 bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl font-semibold text-[#486581] hover:text-[#0B1729]"
             >
               Cancel
             </button>
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

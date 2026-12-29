@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  FileSpreadsheet,
   Upload,
   CheckCircle2,
   AlertTriangle,
@@ -22,6 +21,7 @@ import {
   TARGET_NIRIKSHAN_FIELDS,
 } from '../api/imports';
 import { useActiveUser } from '../hooks/useActiveUser';
+import { PageHeader } from '../components/ui/DesignSystem';
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
@@ -144,36 +144,32 @@ export const DataImportPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <FileSpreadsheet className="h-6 w-6 text-[#315B48]" />
-          <div>
-            <h2 className="text-base font-bold text-[#343A35]">Reusable Excel / CSV Dataset Import Wizard</h2>
-            <p className="text-[11px] text-[#5B635D]">
-              Flexible column mapping, schema &amp; duplicate validation, SHA-256 checksum protection, and batch rollback
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={loadBatches}
-          className="flex items-center gap-1.5 text-xs bg-[#FAF8F5] hover:bg-[#F2EFE9] px-3 py-1.5 rounded-lg border border-[#E5E1D7]"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh History</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Schema-Validated Ingestion"
+        title="Reusable Excel / CSV Dataset Import Wizard"
+        description="Flexible column mapping, schema & duplicate validation, SHA-256 checksum protection, and batch rollback"
+        actions={
+          <button
+            onClick={loadBatches}
+            className="flex items-center gap-1.5 text-xs font-semibold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl border border-white/20 backdrop-blur-md transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh History</span>
+          </button>
+        }
+      />
 
       {error && (
-        <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-xl p-3.5 text-xs text-[#874532] flex items-center gap-2">
+        <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-xl p-3.5 text-xs text-[#991B1B] flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Step 1: Upload & Source Provenance */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-4 text-xs">
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-[#343A35] text-sm">1. Select Dataset (.csv or .xlsx) &amp; Provenance</div>
+          <div className="font-bold text-[#0B1729] text-sm">1. Select Dataset (.csv or .xlsx) &amp; Provenance</div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -183,8 +179,8 @@ export const DataImportPage: React.FC = () => {
               }}
               className={`px-3 py-1 rounded-lg font-semibold border ${
                 importMode === 'PROJECT_TABULAR'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#0F8B83] text-white border-[#0F8B83]'
+                  : 'bg-[#F3F6FA] text-[#0B1729] border-[#D8E2EC]'
               }`}
             >
               Projects Dataset
@@ -197,8 +193,8 @@ export const DataImportPage: React.FC = () => {
               }}
               className={`px-3 py-1 rounded-lg font-semibold border ${
                 importMode === 'ADMIN_LOCATIONS'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#0F8B83] text-white border-[#0F8B83]'
+                  : 'bg-[#F3F6FA] text-[#0B1729] border-[#D8E2EC]'
               }`}
             >
               Administrative Locations (Village / Block / Tehsil / District / State)
@@ -207,21 +203,21 @@ export const DataImportPage: React.FC = () => {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block font-semibold text-[#5B635D] mb-1">Dataset File</label>
+            <label className="block font-semibold text-[#486581] mb-1">Dataset File</label>
             <input
               type="file"
               accept=".csv,.xlsx"
               onChange={handleFileChange}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs"
+              className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg px-3 py-2 text-xs"
             />
           </div>
           <div>
-            <label className="block font-semibold text-[#5B635D] mb-1">Source System / Provenance Label</label>
+            <label className="block font-semibold text-[#486581] mb-1">Source System / Provenance Label</label>
             <input
               type="text"
               value={sourceSystem}
               onChange={(e) => setSourceSystem(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 text-xs"
+              className="w-full bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg px-3 py-2 text-xs"
             />
           </div>
         </div>
@@ -231,7 +227,7 @@ export const DataImportPage: React.FC = () => {
               type="button"
               disabled={!selectedFile || loading}
               onClick={() => handlePreview()}
-              className="px-4 py-2 rounded-lg bg-[#315B48] hover:bg-[#264839] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 rounded-lg bg-[#0F8B83] hover:bg-[#0B6E68] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>{loading ? 'Analyzing File...' : 'Parse & Preview Mapping'}</span>
@@ -241,7 +237,7 @@ export const DataImportPage: React.FC = () => {
               type="button"
               disabled={!selectedFile || loading}
               onClick={handleCommit}
-              className="px-4 py-2 rounded-lg bg-[#315B48] hover:bg-[#264839] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 rounded-lg bg-[#0F8B83] hover:bg-[#0B6E68] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>{loading ? 'Importing Locations...' : 'Import Administrative Locations'}</span>
@@ -251,8 +247,8 @@ export const DataImportPage: React.FC = () => {
       </div>
 
       {locationResult && (
-        <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-4 text-xs text-[#264839] flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-[#315B48] shrink-0" />
+        <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-xl p-4 text-xs text-[#0B6E68] flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-[#0F8B83] shrink-0" />
           <span>
             <strong>Location Batch {locationResult.batchReference} ({locationResult.status}):</strong> Imported{' '}
             {locationResult.importedCount} location(s), skipped {locationResult.skippedDuplicates} duplicate(s),{' '}
@@ -263,55 +259,55 @@ export const DataImportPage: React.FC = () => {
 
       {/* Step 2: Flexible Column Mapping & Validation Report */}
       {preview && (
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E1D7] pb-3">
-            <div className="font-bold text-[#343A35] text-sm">
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E2EC] pb-3">
+            <div className="font-bold text-[#0B1729] text-sm">
               2. Column Mapping &amp; Validation Preview ({preview.fileFormat})
             </div>
-            <div className="font-mono text-[10px] text-[#5B635D]">
+            <div className="font-mono text-[10px] text-[#486581]">
               SHA-256: {preview.fileChecksum.slice(0, 16)}...
             </div>
           </div>
 
           {preview.duplicateFileDetected && (
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-lg p-3 text-[#874532]">
+            <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg p-3 text-[#991B1B]">
               <strong>Repeat Import Blocked:</strong> This exact file checksum was already imported in active batch{' '}
               <code className="font-mono">{preview.existingBatchId}</code>. Roll back the previous batch before re-importing.
             </div>
           )}
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3">
-              <div className="text-[10px] text-[#5B635D] uppercase">Total Rows</div>
-              <div className="text-lg font-extrabold text-[#343A35]">{preview.totalRows}</div>
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-3">
+              <div className="text-[10px] text-[#486581] uppercase">Total Rows</div>
+              <div className="text-lg font-extrabold text-[#0B1729]">{preview.totalRows}</div>
             </div>
-            <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-lg p-3">
-              <div className="text-[10px] text-[#264839] uppercase">Valid Rows</div>
-              <div className="text-lg font-extrabold text-[#264839]">{preview.validRows}</div>
+            <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-lg p-3">
+              <div className="text-[10px] text-[#0B6E68] uppercase">Valid Rows</div>
+              <div className="text-lg font-extrabold text-[#0B6E68]">{preview.validRows}</div>
             </div>
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-lg p-3">
-              <div className="text-[10px] text-[#874532] uppercase">Validation Errors</div>
-              <div className="text-lg font-extrabold text-[#874532]">{preview.errorRows}</div>
+            <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg p-3">
+              <div className="text-[10px] text-[#991B1B] uppercase">Validation Errors</div>
+              <div className="text-lg font-extrabold text-[#991B1B]">{preview.errorRows}</div>
             </div>
-            <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-3">
-              <div className="text-[10px] text-[#8A5A1B] uppercase">Duplicates Skipped</div>
-              <div className="text-lg font-extrabold text-[#8A5A1B]">{preview.duplicateRows}</div>
+            <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-3">
+              <div className="text-[10px] text-[#92400E] uppercase">Duplicates Skipped</div>
+              <div className="text-lg font-extrabold text-[#92400E]">{preview.duplicateRows}</div>
             </div>
           </div>
 
           {preview.missingEngineDependencies.length > 0 && (
-            <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-3 text-[#875B1E]">
+            <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-3 text-[#92400E]">
               <strong>AI Engine Compatibility Notice (No Data Fabricated):</strong>{' '}
               {preview.missingEngineDependencies.join(' • ')}
             </div>
           )}
 
           <div className="space-y-2">
-            <div className="font-semibold text-[#343A35]">Map Uploaded Columns to NIRIKSHAN Fields</div>
+            <div className="font-semibold text-[#0B1729]">Map Uploaded Columns to NIRIKSHAN Fields</div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {preview.detectedHeaders.map((header) => (
-                <div key={header} className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-[#343A35] truncate" title={header}>
+                <div key={header} className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-2.5 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-[#0B1729] truncate" title={header}>
                     {header}
                   </span>
                   <select
@@ -321,7 +317,7 @@ export const DataImportPage: React.FC = () => {
                       if (!e.target.value) delete next[header];
                       setMapping(next);
                     }}
-                    className="bg-white border border-[#E5E1D7] rounded px-2 py-1 text-[11px] max-w-[180px]"
+                    className="bg-white border border-[#D8E2EC] rounded px-2 py-1 text-[11px] max-w-[180px]"
                   >
                     {TARGET_NIRIKSHAN_FIELDS.map((f) => (
                       <option key={f.value || 'ignore'} value={f.value}>
@@ -335,7 +331,7 @@ export const DataImportPage: React.FC = () => {
             <button
               type="button"
               onClick={() => handlePreview(mapping)}
-              className="px-3 py-1.5 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] font-semibold text-[#343A35]"
+              className="px-3 py-1.5 rounded-lg bg-[#F3F6FA] border border-[#D8E2EC] font-semibold text-[#0B1729]"
             >
               Re-Validate Mapping
             </button>
@@ -343,10 +339,10 @@ export const DataImportPage: React.FC = () => {
 
           {preview.errors.length > 0 && (
             <div className="space-y-1.5">
-              <div className="font-semibold text-[#874532]">Row-Level Validation Errors ({preview.errors.length})</div>
-              <div className="max-h-48 overflow-y-auto border border-[#E2C5BD] rounded-lg divide-y divide-[#F2DFD9]">
+              <div className="font-semibold text-[#991B1B]">Row-Level Validation Errors ({preview.errors.length})</div>
+              <div className="max-h-48 overflow-y-auto border border-[#FCA5A5] rounded-lg divide-y divide-[#F2DFD9]">
                 {preview.errors.map((err, idx) => (
-                  <div key={idx} className="p-2 bg-[#FDF9F8] text-[11px] text-[#874532]">
+                  <div key={idx} className="p-2 bg-[#FDF9F8] text-[11px] text-[#991B1B]">
                     <strong>Row {err.rowNumber}</strong> [{err.errorCode}]: {err.errorMessage}
                   </div>
                 ))}
@@ -359,7 +355,7 @@ export const DataImportPage: React.FC = () => {
               type="button"
               disabled={loading || preview.duplicateFileDetected || preview.validRows === 0}
               onClick={handleCommit}
-              className="px-4 py-2 rounded-lg bg-[#315B48] hover:bg-[#264839] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 rounded-lg bg-[#0F8B83] hover:bg-[#0B6E68] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Confirm &amp; Import {preview.validRows} Valid Record(s)</span>
@@ -369,7 +365,7 @@ export const DataImportPage: React.FC = () => {
       )}
 
       {commitResult && (
-        <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-4 text-xs text-[#264839] flex items-start gap-2">
+        <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-xl p-4 text-xs text-[#0B6E68] flex items-start gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <strong>Import Batch {commitResult.batchReference} ({commitResult.status}):</strong> Imported{' '}
@@ -380,19 +376,19 @@ export const DataImportPage: React.FC = () => {
       )}
 
       {/* Step 3: Import Batches & Rollback */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3 text-xs">
-        <div className="font-bold text-[#343A35] text-sm">Import Batch Provenance &amp; Rollback History</div>
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3 text-xs">
+        <div className="font-bold text-[#0B1729] text-sm">Import Batch Provenance &amp; Rollback History</div>
         {batches.length === 0 ? (
-          <div className="text-[#5B635D]">No import batches recorded yet.</div>
+          <div className="text-[#486581]">No import batches recorded yet.</div>
         ) : (
           <div className="space-y-2">
             {batches.map((b) => (
-              <div key={b.batchId} className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
+              <div key={b.batchId} className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-mono font-bold text-[#315B48]">
+                  <div className="font-mono font-bold text-[#0F8B83]">
                     {b.batchReference} • {b.status} ({b.fileFormat || 'TABULAR'})
                   </div>
-                  <div className="text-[11px] text-[#5B635D]">
+                  <div className="text-[11px] text-[#486581]">
                     Source: {b.sourceSystem} • Records: {b.recordsCount} • By: {b.importedBy}
                   </div>
                 </div>
@@ -401,7 +397,7 @@ export const DataImportPage: React.FC = () => {
                     type="button"
                     disabled={loading}
                     onClick={() => handleRollback(b)}
-                    className="px-3 py-1.5 rounded-lg bg-[#F9ECE8] text-[#874532] border border-[#E2C5BD] font-semibold inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] font-semibold inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Rollback Batch</span>

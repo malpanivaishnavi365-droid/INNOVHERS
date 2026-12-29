@@ -3,6 +3,7 @@ import { RefreshCw, Lock, Search } from 'lucide-react';
 import { MethodologyBanner } from '../../components/MethodologyBanner';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { GovernmentCharts } from '../../components/GovernmentCharts';
+import { PageHeader } from '../../components/ui/DesignSystem';
 import { formatINR } from '../../components/cards/FinancialSummaryCard';
 import { AnalyticsSummaryDto, ProjectSummaryDto } from '../../types/project';
 import { fetchAnalyticsSummary } from '../../api/analytics';
@@ -93,59 +94,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="space-y-8 text-[#102A43]">
       <MethodologyBanner />
 
-      <div className="border-b border-[#D9E2E3] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">Ministry overview</h1>
-          <p className="text-base text-[#334E68] mt-1">
-            Urgent works appear first, followed by national portfolio totals and district tables.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onNavigateToMap}
-            className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-sm font-medium text-[#102A43]"
-          >
-            Open GIS map
-          </button>
-          <button
-            type="button"
-            onClick={loadData}
-            className="px-4 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-sm font-semibold inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="National Command Console"
+        title="Ministry overview"
+        description="Urgent works appear first, followed by national portfolio totals and district tables."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={onNavigateToMap}
+              className="px-4 py-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 text-sm font-semibold text-white backdrop-blur-md transition-colors"
+            >
+              Open GIS map
+            </button>
+            <button
+              type="button"
+              onClick={loadData}
+              className="px-4 py-2 text-sm font-semibold civic-btn-futuristic inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </>
+        }
+      />
 
       {accessDenied && (
-        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 flex items-start gap-3 text-sm text-[#B91C1C]">
+        <div className="bg-white border border-[#B91C1C]/40 rounded-2xl p-4 flex items-start gap-3 text-sm text-[#B91C1C]">
           <Lock className="h-4 w-4 mt-0.5 shrink-0" />
           <div>
             <strong>Nationwide admin access required:</strong> Backend returned 403 Forbidden. Enable{' '}
-            <code className="font-mono bg-[#F7F9F8] px-1 rounded">NIRIKSHAN_ADMIN_NATIONWIDE_ACCESS=true</code> if intended.
+            <code className="font-mono bg-[#F3F6FA] px-1 rounded">NIRIKSHAN_ADMIN_NATIONWIDE_ACCESS=true</code> if intended.
           </div>
         </div>
       )}
 
       {error && (
-        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 flex items-center justify-between gap-3 text-sm text-[#B91C1C]">
+        <div className="bg-white border border-[#B91C1C]/40 rounded-2xl p-4 flex items-center justify-between gap-3 text-sm text-[#B91C1C]">
           <span>{error}</span>
-          <button type="button" onClick={loadData} className="px-3 py-1.5 border border-[#D9E2E3] rounded-[6px] bg-white text-[#102A43]">
+          <button type="button" onClick={loadData} className="px-3 py-1.5 border border-[#D8E2EC] rounded-xl bg-white text-[#102A43]">
             Retry
           </button>
         </div>
       )}
 
       {/* Urgent & High-Priority Items First */}
-      <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#D9E2E3] flex items-center justify-between">
+      <section className="bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#D8E2EC] flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-[#102A43]">Urgent &amp; high-priority works</h2>
             <p className="text-sm text-[#486581]">Items flagged Critical, High, or Delayed</p>
           </div>
-          <span className="px-2.5 py-1 rounded-[6px] bg-[#FEE2E2] text-[#B91C1C] text-sm font-medium">
+          <span className="px-2.5 py-1 rounded-xl bg-[#FEE2E2] text-[#B91C1C] text-sm font-medium">
             {urgentProjects.length} urgent
           </span>
         </div>
@@ -153,13 +153,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {urgentProjects.length === 0 ? (
           <div className="p-5 text-base text-[#486581]">No urgent or delayed works in the current view.</div>
         ) : (
-          <div className="divide-y divide-[#D9E2E3]">
+          <div className="divide-y divide-[#D8E2EC]">
             {urgentProjects.slice(0, 5).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => onSelectProject(p.id)}
-                className="w-full text-left px-5 py-3.5 hover:bg-[#F7F9F8] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                className="w-full text-left px-5 py-3.5 hover:bg-[#F3F6FA] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div>
                   <div className="text-base font-medium text-[#102A43]">{p.title}</div>
@@ -178,23 +178,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </section>
 
       {/* Clean Divided Summary Strip */}
-      <section className="bg-white border border-[#D9E2E3] rounded-[10px] divide-y divide-[#D9E2E3] sm:divide-y-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:divide-x">
-        <div className="p-5">
-          <div className="text-sm text-[#486581]">Total projects</div>
-          <div className="text-2xl font-semibold text-[#102A43] mt-1">{totalProjects}</div>
+      <section className="civic-panel-3d overflow-hidden divide-y divide-[#E6EDF5] sm:divide-y-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:divide-x">
+        <div className="p-5 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#0B1729] to-[#102A43]" />
+          <div className="text-xs font-bold uppercase tracking-wider text-[#627D98]">Total projects</div>
+          <div className="text-3xl font-extrabold text-[#0B1729] mt-1.5 tabular-nums">{totalProjects}</div>
         </div>
-        <div className="p-5">
-          <div className="text-sm text-[#486581]">Sanctioned amount</div>
-          <div className="text-2xl font-semibold text-[#102A43] mt-1">{formatINR(summary?.totalSanctionedAmount)}</div>
+        <div className="p-5 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#0F8B83] to-[#14B8A6]" />
+          <div className="text-xs font-bold uppercase tracking-wider text-[#627D98]">Sanctioned amount</div>
+          <div className="text-3xl font-extrabold text-[#0B1729] mt-1.5 tabular-nums">{formatINR(summary?.totalSanctionedAmount)}</div>
         </div>
-        <div className="p-5">
-          <div className="text-sm text-[#486581]">Reported expenditure</div>
-          <div className="text-2xl font-semibold text-[#102A43] mt-1">{formatINR(summary?.totalCumulativeExpenditure)}</div>
+        <div className="p-5 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#102A43] to-[#0F8B83]" />
+          <div className="text-xs font-bold uppercase tracking-wider text-[#627D98]">Reported expenditure</div>
+          <div className="text-3xl font-extrabold text-[#0F8B83] mt-1.5 tabular-nums">{formatINR(summary?.totalCumulativeExpenditure)}</div>
         </div>
-        <div className="p-5">
-          <div className="text-sm text-[#486581]">High priority / pending</div>
-          <div className="text-2xl font-semibold text-[#B45309] mt-1">
-            {highPriorityTotal} <span className="text-sm font-normal text-[#486581]">({pendingVerification} unassessed)</span>
+        <div className="p-5 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#B45309] to-[#F59E0B]" />
+          <div className="text-xs font-bold uppercase tracking-wider text-[#627D98]">High priority / pending</div>
+          <div className="text-3xl font-extrabold text-[#B45309] mt-1.5 tabular-nums">
+            {highPriorityTotal} <span className="text-xs font-medium text-[#486581]">({pendingVerification} unassessed)</span>
           </div>
         </div>
       </section>
@@ -203,26 +207,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* District Overview & Full Searchable Table */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#D9E2E3] flex items-center justify-between">
+        <section className="bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#D8E2EC] flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[#102A43]">District summary</h2>
-            <button type="button" onClick={onNavigateToAnalytics} className="text-sm font-medium text-[#0F6E6A] hover:underline">
+            <button type="button" onClick={onNavigateToAnalytics} className="text-sm font-medium text-[#0F8B83] hover:underline">
               Full analytics
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#D9E2E3] bg-[#F7F9F8] text-sm font-semibold text-[#334E68]">
+                <tr className="border-b border-[#D8E2EC] bg-[#F3F6FA] text-sm font-semibold text-[#334E68]">
                   <th className="py-3 px-4">District</th>
                   <th className="py-3 px-3">Works</th>
                   <th className="py-3 px-3">High/Crit</th>
                   <th className="py-3 px-3">Sanctioned</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#D9E2E3] text-sm">
+              <tbody className="divide-y divide-[#D8E2EC] text-sm">
                 {summary?.districts?.map((d) => (
-                  <tr key={d.district} className="hover:bg-[#F7F9F8]">
+                  <tr key={d.district} className="hover:bg-[#F3F6FA]">
                     <td className="py-3 px-4 font-medium text-[#102A43]">
                       {d.district} <span className="text-[#486581] font-normal">({d.state})</span>
                     </td>
@@ -236,11 +240,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </section>
 
-        <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-          <div className="p-5 border-b border-[#D9E2E3] space-y-3">
+        <section className="bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+          <div className="p-5 border-b border-[#D8E2EC] space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-[#102A43]">All public works</h2>
-              <button type="button" onClick={onNavigateToProjects} className="text-sm font-medium text-[#0F6E6A] hover:underline">
+              <button type="button" onClick={onNavigateToProjects} className="text-sm font-medium text-[#0F8B83] hover:underline">
                 View all
               </button>
             </div>
@@ -259,16 +263,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {filteredProjects.length === 0 ? (
             <div className="p-6 text-base text-[#486581]">No matching works found.</div>
           ) : (
-            <div className="divide-y divide-[#D9E2E3]">
+            <div className="divide-y divide-[#D8E2EC]">
               {filteredProjects.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => onSelectProject(p.id)}
-                  className="w-full text-left px-5 py-3.5 hover:bg-[#F7F9F8] flex items-center justify-between gap-3"
+                  className="w-full text-left px-5 py-3.5 hover:bg-[#F3F6FA] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-xs text-[#0F6E6A] font-semibold">{p.workCode}</div>
+                    <div className="font-mono text-xs text-[#0F8B83] font-semibold">{p.workCode}</div>
                     <div className="text-base font-medium text-[#102A43] truncate">{p.title}</div>
                     <div className="text-sm text-[#486581]">{p.district}, {p.state}</div>
                   </div>

@@ -52,17 +52,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   const simulatorAllowed = isRoleSimulatorEnabled();
 
   return (
-    <header className="bg-[#102A43] text-white border-b border-[#1E3A56] px-4 md:px-6 py-3 sticky top-0 z-50">
+    <header className="bg-[#0B1729]/95 backdrop-blur-xl text-white border-b border-[#14B8A6]/25 px-4 md:px-6 py-3 sticky top-0 z-50 shadow-[0_8px_24px_-12px_rgba(3,9,20,0.45)]">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-3.5 min-w-0">
           <button
             type="button"
-            className="flex items-center gap-3 text-left shrink-0"
+            className="flex items-center gap-3 text-left shrink-0 group"
             onClick={() => onSelectTab('dashboard')}
             title="NIRIKSHAN Officer Console"
           >
-            <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
-            <span className="hidden sm:inline-block text-xs font-medium px-2.5 py-0.5 rounded-[6px] bg-white/10 text-[#E8EEEF]">
+            <img
+              src="/branding/nirikshan-logo-white.svg"
+              alt="NIRIKSHAN"
+              className="h-7 w-auto transition-transform group-hover:scale-[1.02]"
+            />
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#14B8A6]/15 border border-[#5EEAD4]/30 text-[#5EEAD4]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
               Officer portal
             </span>
           </button>
@@ -71,10 +76,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('detail')}
-              className={`hidden md:inline-flex items-center px-3 py-1.5 rounded-[6px] text-sm font-medium transition-colors ${
+              className={`hidden md:inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
                 currentTab === 'detail'
-                  ? 'bg-[#0F6E6A] text-white'
-                  : 'bg-white/10 text-white hover:bg-white/15'
+                  ? 'bg-[#0F8B83] text-white border-[#5EEAD4]/50 shadow-tealGlow'
+                  : 'bg-white/10 text-[#E6EDF5] border-white/15 hover:bg-white/15'
               }`}
             >
               Work: {selectedProjectCode}
@@ -86,10 +91,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {simulatorAllowed ? (
             <RoleSwitcher />
           ) : (
-            <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-[6px] px-3 py-1.5 text-sm text-white">
+            <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white backdrop-blur-md">
               <div className="text-left">
-                <div className="font-medium leading-tight">{user.name}</div>
-                <div className="text-xs text-[#BCCACE]">{user.badge}</div>
+                <div className="font-semibold leading-tight">{user.name}</div>
+                <div className="text-[10px] text-[#9FB3C8]">{user.badge}</div>
               </div>
             </div>
           )}
@@ -103,25 +108,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSelectTab('gov_login');
               }
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-sm font-medium bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-[#B91C1C]/80 border border-white/15 hover:border-[#FCA5A5]/40 text-white transition-all"
             title="Sign out"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </div>
 
-      <nav className="flex lg:hidden items-center gap-1 mt-3 pt-2.5 border-t border-white/10 overflow-x-auto">
+      <nav className="flex lg:hidden items-center gap-1.5 mt-3 pt-2.5 border-t border-white/10 overflow-x-auto pb-0.5">
         {visibleItems.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-sm font-medium whitespace-nowrap ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
               currentTab === item.id
-                ? 'bg-[#0F6E6A] text-white'
-                : 'text-[#E8EEEF] hover:bg-white/10'
+                ? 'bg-[#14B8A6] text-[#0B1729] shadow-tealGlow'
+                : 'text-[#CBD5E1] bg-white/5 hover:bg-white/10'
             }`}
           >
             {item.icon}

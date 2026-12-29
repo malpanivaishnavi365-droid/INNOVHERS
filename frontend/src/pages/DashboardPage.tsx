@@ -187,38 +187,38 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* KPI Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Projects */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase tracking-wider mb-2">
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#486581] uppercase tracking-wider mb-2">
             <span>Portfolio Scope</span>
-            <FolderKanban className="h-4 w-4 text-[#315B48]" />
+            <FolderKanban className="h-4 w-4 text-[#0F8B83]" />
           </div>
           <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-extrabold text-[#343A35]">{summary?.totalProjects ?? 0}</span>
-            <span className="text-xs text-[#5B635D]">Total Projects</span>
+            <span className="text-3xl font-extrabold text-[#0B1729]">{summary?.totalProjects ?? 0}</span>
+            <span className="text-xs text-[#486581]">Total Projects</span>
           </div>
-          <div className="mt-3 text-xs text-[#5B635D] flex items-center justify-between border-t border-[#E5E1D7] pt-2">
+          <div className="mt-3 text-xs text-[#486581] flex items-center justify-between border-t border-[#D8E2EC] pt-2">
             <span>Physical Avg Progress:</span>
-            <span className="font-semibold text-[#315B48]">
+            <span className="font-semibold text-[#0F8B83]">
               {summary?.averagePhysicalProgressPct?.toFixed(1) ?? 0}%
             </span>
           </div>
         </div>
 
         {/* High Verification Priority */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase tracking-wider mb-2">
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#486581] uppercase tracking-wider mb-2">
             <span>Priority Queue</span>
-            <ShieldAlert className="h-4 w-4 text-[#A65D48]" />
+            <ShieldAlert className="h-4 w-4 text-[#B91C1C]" />
           </div>
           <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-extrabold text-[#A65D48]">{highPriorityTotal}</span>
-            <span className="text-xs font-semibold text-[#8C4D3B] bg-[#F7EEEB] px-2 py-0.5 rounded border border-[#E5CBC3]">
+            <span className="text-3xl font-extrabold text-[#B91C1C]">{highPriorityTotal}</span>
+            <span className="text-xs font-semibold text-[#991B1B] bg-[#FEE2E2] px-2 py-0.5 rounded border border-[#FCA5A5]">
               High / Critical
             </span>
           </div>
-          <div className="mt-3 text-xs text-[#5B635D] flex items-center justify-between border-t border-[#E5E1D7] pt-2">
+          <div className="mt-3 text-xs text-[#486581] flex items-center justify-between border-t border-[#D8E2EC] pt-2">
             <span>Physical audit candidates:</span>
-            <span className="font-semibold text-[#8C4D3B]">
+            <span className="font-semibold text-[#991B1B]">
               {summary?.totalProjects
                 ? `${((highPriorityTotal / summary.totalProjects) * 100).toFixed(0)}%`
                 : '0%'}
@@ -227,29 +227,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* Financial Utilization */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase tracking-wider mb-2">
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#486581] uppercase tracking-wider mb-2">
             <span>Sanctioned Funds</span>
-            <IndianRupee className="h-4 w-4 text-[#315B48]" />
+            <IndianRupee className="h-4 w-4 text-[#0F8B83]" />
           </div>
           <div className="flex items-baseline space-x-2">
-            <span className="text-2xl font-extrabold text-[#343A35]">
+            <span className="text-2xl font-extrabold text-[#0B1729]">
               {formatINR(summary?.totalSanctionedAmount)}
             </span>
           </div>
-          <div className="mt-3 text-xs text-[#5B635D] flex items-center justify-between border-t border-[#E5E1D7] pt-2">
+          <div className="mt-3 text-xs text-[#486581] flex items-center justify-between border-t border-[#D8E2EC] pt-2">
             <span>Spent to date:</span>
-            <span className="font-semibold text-[#315B48]">
+            <span className="font-semibold text-[#0F8B83]">
               {formatINR(summary?.totalCumulativeExpenditure)}
             </span>
           </div>
         </div>
 
         {/* Data Completeness */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#5B635D] uppercase tracking-wider mb-2">
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#486581] uppercase tracking-wider mb-2">
             <span>Evidence Index (C_data)</span>
-            <Database className="h-4 w-4 text-[#C18B45]" />
+            <Database className="h-4 w-4 text-[#B45309]" />
           </div>
           <div className="mt-1">
             <CompletenessGauge
@@ -261,22 +261,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               status="COMPLETE_EVALUATION"
             />
           </div>
-          <div className="mt-3 text-[11px] text-[#5B635D] border-t border-[#E5E1D7] pt-2">
+          <div className="mt-3 text-[11px] text-[#486581] border-t border-[#D8E2EC] pt-2">
             Based on MBs, vouchers & geotagged photos
           </div>
         </div>
       </div>
 
       {/* Priority Distribution Cards */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#343A35] flex items-center space-x-2">
-            <TrendingUp className="h-4 w-4 text-[#315B48]" />
+          <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+            <TrendingUp className="h-4 w-4 text-[#0F8B83]" />
             <span>Verification Priority Distribution (0–100 Score Tiers)</span>
           </h3>
           <button
             onClick={loadData}
-            className="flex items-center space-x-1 text-xs text-[#5B635D] hover:text-[#343A35]"
+            className="flex items-center space-x-1 text-xs text-[#486581] hover:text-[#0B1729]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -284,44 +284,44 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div className="bg-[#F7EEEB] border border-[#E5CBC3] rounded-lg p-3">
-            <div className="text-[11px] font-semibold text-[#8C4D3B] uppercase">Critical (80–100)</div>
-            <div className="text-2xl font-extrabold text-[#8C4D3B] mt-1">
+          <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg p-3">
+            <div className="text-[11px] font-semibold text-[#991B1B] uppercase">Critical (80–100)</div>
+            <div className="text-2xl font-extrabold text-[#991B1B] mt-1">
               {summary?.riskDistribution?.CRITICAL ?? 0}
             </div>
-            <div className="text-[10px] text-[#A65D48] mt-1">Immediate field audit</div>
+            <div className="text-[10px] text-[#B91C1C] mt-1">Immediate field audit</div>
           </div>
 
-          <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-3">
-            <div className="text-[11px] font-semibold text-[#9E6E2D] uppercase">High (60–79)</div>
-            <div className="text-2xl font-extrabold text-[#9E6E2D] mt-1">
+          <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-3">
+            <div className="text-[11px] font-semibold text-[#92400E] uppercase">High (60–79)</div>
+            <div className="text-2xl font-extrabold text-[#92400E] mt-1">
               {summary?.riskDistribution?.HIGH ?? 0}
             </div>
-            <div className="text-[10px] text-[#C18B45] mt-1">Priority queue</div>
+            <div className="text-[10px] text-[#B45309] mt-1">Priority queue</div>
           </div>
 
-          <div className="bg-[#EFF4F8] border border-[#C6D8E3] rounded-lg p-3">
-            <div className="text-[11px] font-semibold text-[#3B596F] uppercase">Moderate (35–59)</div>
-            <div className="text-2xl font-extrabold text-[#3B596F] mt-1">
+          <div className="bg-[#EBF2FA] border border-[#C6D8EB] rounded-lg p-3">
+            <div className="text-[11px] font-semibold text-[#102A43] uppercase">Moderate (35–59)</div>
+            <div className="text-2xl font-extrabold text-[#102A43] mt-1">
               {summary?.riskDistribution?.MODERATE ?? 0}
             </div>
-            <div className="text-[10px] text-[#4A6B82] mt-1">Routine inspection</div>
+            <div className="text-[10px] text-[#102A43] mt-1">Routine inspection</div>
           </div>
 
-          <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-lg p-3">
-            <div className="text-[11px] font-semibold text-[#264839] uppercase">Low (0–34)</div>
-            <div className="text-2xl font-extrabold text-[#264839] mt-1">
+          <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-lg p-3">
+            <div className="text-[11px] font-semibold text-[#0B6E68] uppercase">Low (0–34)</div>
+            <div className="text-2xl font-extrabold text-[#0B6E68] mt-1">
               {summary?.riskDistribution?.LOW ?? 0}
             </div>
-            <div className="text-[10px] text-[#315B48] mt-1">Normal monitoring</div>
+            <div className="text-[10px] text-[#0F8B83] mt-1">Normal monitoring</div>
           </div>
 
-          <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3">
-            <div className="text-[11px] font-semibold text-[#5B635D] uppercase">Not Evaluated</div>
-            <div className="text-2xl font-extrabold text-[#343A35] mt-1">
+          <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-3">
+            <div className="text-[11px] font-semibold text-[#486581] uppercase">Not Evaluated</div>
+            <div className="text-2xl font-extrabold text-[#0B1729] mt-1">
               {summary?.riskDistribution?.NOT_EVALUATED ?? 0}
             </div>
-            <div className="text-[10px] text-[#5B635D] mt-1">Pending first assessment</div>
+            <div className="text-[10px] text-[#486581] mt-1">Pending first assessment</div>
           </div>
         </div>
       </div>
@@ -329,15 +329,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Two Column Layout: Recent Assessments & District Comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Recent Priority Assessments */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
-            <h3 className="text-sm font-bold text-[#343A35] flex items-center space-x-2">
-              <ShieldAlert className="h-4 w-4 text-[#315B48]" />
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
+            <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+              <ShieldAlert className="h-4 w-4 text-[#0F8B83]" />
               <span>Priority Inspection Queue</span>
             </h3>
             <button
               onClick={onNavigateToProjects}
-              className="text-xs text-[#315B48] hover:text-[#264839] flex items-center space-x-1 font-medium"
+              className="text-xs text-[#0F8B83] hover:text-[#0B6E68] flex items-center space-x-1 font-medium"
             >
               <span>View All</span>
               <ArrowRight className="h-3 w-3" />
@@ -349,19 +349,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <div
                 key={p.id}
                 onClick={() => onSelectProject(p.id)}
-                className="bg-[#FAF8F5] hover:bg-[#F2EFE9] p-3.5 rounded-lg border border-[#E5E1D7] transition cursor-pointer flex items-center justify-between group"
+                className="bg-[#F3F6FA] hover:bg-[#E6EDF5] p-3.5 rounded-lg border border-[#D8E2EC] transition cursor-pointer flex items-center justify-between group"
               >
                 <div className="space-y-1 pr-2">
                   <div className="flex items-center space-x-2">
-                    <span className="font-mono text-xs text-[#315B48] font-semibold">
+                    <span className="font-mono text-xs text-[#0F8B83] font-semibold">
                       {p.workCode}
                     </span>
-                    <span className="text-[10px] text-[#5B635D]">• {p.district}, {p.state}</span>
+                    <span className="text-[10px] text-[#486581]">• {p.district}, {p.state}</span>
                   </div>
-                  <div className="text-xs font-medium text-[#343A35] line-clamp-1">
+                  <div className="text-xs font-medium text-[#0B1729] line-clamp-1">
                     {p.title}
                   </div>
-                  <div className="text-[11px] text-[#5B635D] flex items-center space-x-3">
+                  <div className="text-[11px] text-[#486581] flex items-center space-x-3">
                     <span>Sanction: {formatINR(p.sanctionedAmount)}</span>
                     <span>Progress: {p.reportedPhysicalProgressPct ?? 0}%</span>
                   </div>
@@ -372,7 +372,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     level={p.latestAssessment?.priorityLevel}
                     score={p.latestAssessment?.verificationPriorityScore}
                   />
-                  <ArrowRight className="h-4 w-4 text-[#858D86] group-hover:text-[#343A35] transition" />
+                  <ArrowRight className="h-4 w-4 text-[#627D98] group-hover:text-[#0B1729] transition" />
                 </div>
               </div>
             ))}
@@ -380,15 +380,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* District Comparison Table */}
-        <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
-            <h3 className="text-sm font-bold text-[#343A35] flex items-center space-x-2">
-              <MapPin className="h-4 w-4 text-[#315B48]" />
+        <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
+            <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+              <MapPin className="h-4 w-4 text-[#0F8B83]" />
               <span>District Jurisdiction Overview</span>
             </h3>
             <button
               onClick={onNavigateToMap}
-              className="text-xs text-[#315B48] hover:text-[#264839] flex items-center space-x-1 font-medium"
+              className="text-xs text-[#0F8B83] hover:text-[#0B6E68] flex items-center space-x-1 font-medium"
             >
               <span>Explore GIS Map</span>
               <ArrowRight className="h-3 w-3" />
@@ -397,7 +397,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAF8F5] text-[#5B635D] uppercase tracking-wider text-[10px] border-b border-[#E5E1D7]">
+              <thead className="bg-[#F3F6FA] text-[#486581] uppercase tracking-wider text-[10px] border-b border-[#D8E2EC]">
                 <tr>
                   <th className="py-2.5 px-3">District</th>
                   <th className="py-2.5 px-2">Projects</th>
@@ -406,17 +406,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <th className="py-2.5 px-2">C_data</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E1D7]">
+              <tbody className="divide-y divide-[#D8E2EC]">
                 {summary?.districts?.map((d) => (
-                  <tr key={d.district} className="hover:bg-[#FAF8F5]">
-                    <td className="py-2.5 px-3 font-semibold text-[#343A35]">
+                  <tr key={d.district} className="hover:bg-[#F3F6FA]">
+                    <td className="py-2.5 px-3 font-semibold text-[#0B1729]">
                       <div>{d.district}</div>
-                      <div className="text-[10px] text-[#5B635D]">{d.state}</div>
+                      <div className="text-[10px] text-[#486581]">{d.state}</div>
                     </td>
-                    <td className="py-2.5 px-2 font-mono text-[#343A35]">{d.totalProjects}</td>
-                    <td className="py-2.5 px-2 font-mono text-[#8C4D3B] font-bold">{d.highRiskCount}</td>
-                    <td className="py-2.5 px-2 text-[#343A35]">{formatINR(d.totalSanctionedAmount)}</td>
-                    <td className="py-2.5 px-2 font-mono text-[#9E6E2D] font-bold">
+                    <td className="py-2.5 px-2 font-mono text-[#0B1729]">{d.totalProjects}</td>
+                    <td className="py-2.5 px-2 font-mono text-[#991B1B] font-bold">{d.highRiskCount}</td>
+                    <td className="py-2.5 px-2 text-[#0B1729]">{formatINR(d.totalSanctionedAmount)}</td>
+                    <td className="py-2.5 px-2 font-mono text-[#92400E] font-bold">
                       {(d.averageCompletenessIndex * 100).toFixed(0)}%
                     </td>
                   </tr>

@@ -174,27 +174,34 @@ export const CitizenAiLabSection: React.FC = () => {
   const v = demoResult?.verification;
 
   return (
-    <section id="citizen-ai-lab" className="bg-white border border-[#DCE3EC] rounded-lg shadow-sm overflow-hidden">
+    <section id="citizen-ai-lab" className="civic-panel-3d overflow-hidden">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#17365D] via-[#0F4C81] to-[#0755B8] text-white px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="inline-flex items-center space-x-2">
-            <FlaskConical className="h-5 w-5 text-[#FBBF24]" />
-            <h3 className="text-base font-bold tracking-tight">NIRIKSHAN AI Verification Lab</h3>
-            <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#E99A32] text-white">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#0B1729] via-[#102A43] to-[#0F8B83] text-white px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="absolute inset-0 civic-grid-bg opacity-30 pointer-events-none" aria-hidden="true" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-scan-line pointer-events-none"
+        />
+        <div className="relative space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="h-8 w-8 rounded-xl bg-[#14B8A6]/20 border border-[#5EEAD4]/40 flex items-center justify-center">
+              <FlaskConical className="h-4 w-4 text-[#5EEAD4]" />
+            </span>
+            <h3 className="text-lg font-extrabold tracking-tight text-white">NIRIKSHAN AI Verification Lab</h3>
+            <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-[#14B8A6]/20 border border-[#5EEAD4]/40 text-[#99F6E4]">
               AI-FIRST PROTOTYPE DEMO
             </span>
           </div>
-          <p className="text-xs text-slate-200 max-w-3xl">
+          <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-3xl leading-relaxed">
             Upload any CSV or XLSX dataset. NIRIKSHAN AI automatically recognizes columns, classifies categories, detects duplicates &amp; anomalies, prioritizes cases, and assigns Field Inspectors with zero manual mapping.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="relative flex flex-wrap items-center gap-2.5 shrink-0">
           <a
             href={getSampleDatasetUrl()}
             download="nirikshan_sample_public_works.csv"
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 border border-white/25 text-xs font-semibold text-white transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-md text-xs font-semibold text-white transition"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Sample Dataset Download</span>
@@ -203,28 +210,28 @@ export const CitizenAiLabSection: React.FC = () => {
             type="button"
             onClick={handleUseBuiltInSample}
             disabled={loadingPreview || runningAi}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded bg-[#E99A32] hover:bg-[#D98822] text-xs font-bold text-white transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#E6FAF7] text-xs font-bold text-[#0B1729] transition shadow-sm disabled:opacity-50"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[#0F8B83]" />
             <span>Load Sample &amp; Preview</span>
           </button>
         </div>
       </div>
 
-      <div className="p-5 space-y-5">
+      <div className="p-5 sm:p-6 space-y-5">
         {/* Automatic 7-Day Jan Aavashyakta Temporary Batch Bar */}
         {activeBatch && (
-          <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-start space-x-2.5 text-xs text-[#1E3A8A]">
-              <CalendarClock className="h-4 w-4 shrink-0 mt-0.5 text-[#0755B8]" />
+          <div className="bg-[#EBF2FA] border border-[#C6D8EB] rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start space-x-2.5 text-xs text-[#102A43]">
+              <CalendarClock className="h-4 w-4 shrink-0 mt-0.5 text-[#0F8B83]" />
               <div>
-                <div className="font-bold">
-                  Active 7-Day Jan Aavashyakta Temporary File: {activeBatch.fileName || 'BATCH-001.csv'}{' '}
-                  <span className="ml-1 px-2 py-0.5 rounded bg-[#0755B8] text-white text-[10px]">
+                <div className="font-bold flex flex-wrap items-center gap-2">
+                  <span>Active 7-Day Jan Aavashyakta Temporary File: {activeBatch.fileName || 'BATCH-001.csv'}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#0B1729] text-[#5EEAD4] text-[10px] font-semibold">
                     {activeBatch.recordCount} complaint(s) • {activeBatch.daysRemaining ?? 7}d left in 7-day window
                   </span>
                 </div>
-                <div className="text-[11px] text-[#334155] mt-0.5">
+                <div className="text-[11px] text-[#334E68] mt-1">
                   Every citizen complaint submitted in Jan Aavashyakta is automatically stored in this 7-day temporary file, auto-loaded into Choose File, verified by AI (Delay, Duplicate, Cost Anomaly), and divided among Water, Road, Health &amp; category Field Inspectors.
                 </div>
               </div>
@@ -253,7 +260,7 @@ export const CitizenAiLabSection: React.FC = () => {
                     setRunningAi(false);
                   }
                 }}
-                className="shrink-0 px-3.5 py-2 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-xs font-bold transition disabled:opacity-50"
+                className="shrink-0 px-4 py-2.5 text-xs font-bold civic-btn-futuristic disabled:opacity-50"
               >
                 Auto-Verify 7-Day Batch &amp; Route to Inspectors
               </button>
@@ -289,14 +296,14 @@ export const CitizenAiLabSection: React.FC = () => {
         </div>
 
         {/* Upload Bar */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-[#F8FAFC] border border-[#E2E8F0] rounded p-4">
-          <div className="md:col-span-6 space-y-1.5">
-            <label className="block text-xs font-bold text-[#17365D]">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-[#F3F6FA] border-2 border-dashed border-[#CBD5E1] hover:border-[#14B8A6] transition-colors rounded-2xl p-5">
+          <div className="md:col-span-6 space-y-2">
+            <label className="block text-xs font-bold text-[#0B1729]">
               Upload Public-Works Dataset (.csv or .xlsx)
             </label>
-            <div className="flex items-center space-x-3">
-              <label className="cursor-pointer inline-flex items-center space-x-2 px-3.5 py-2 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-xs font-semibold transition">
-                <Upload className="h-3.5 w-3.5" />
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B1729] hover:bg-[#102A43] text-white rounded-xl text-xs font-semibold transition shadow-sm">
+                <Upload className="h-3.5 w-3.5 text-[#2DD4BF]" />
                 <span>Choose File</span>
                 <input
                   type="file"
@@ -306,25 +313,28 @@ export const CitizenAiLabSection: React.FC = () => {
                 />
               </label>
               {selectedFile ? (
-                <div className="text-xs text-[#1E293B]">
+                <div className="text-xs text-[#0B1729]">
                   <span className="font-semibold">{selectedFile.name}</span>{' '}
-                  <span className="text-[#64748B]">({formatFileSize(selectedFile.size)})</span>
+                  <span className="text-[#486581]">({formatFileSize(selectedFile.size)})</span>
                 </div>
               ) : (
-                <span className="text-xs text-[#64748B]">No file chosen</span>
+                <span className="text-xs text-[#627D98]">No file chosen</span>
               )}
             </div>
           </div>
 
           <div className="md:col-span-3">
             {uploadPct > 0 && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-[#475569]">
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[11px] font-medium text-[#334E68]">
                   <span>Upload &amp; AI Schema Scan</span>
-                  <span>{uploadPct}%</span>
+                  <span className="tabular-nums">{uploadPct}%</span>
                 </div>
-                <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full bg-[#0755B8] transition-all" style={{ width: `${uploadPct}%` }} />
+                <div className="h-2 w-full bg-[#D8E2EC] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#0F8B83] to-[#14B8A6] transition-all duration-300"
+                    style={{ width: `${uploadPct}%` }}
+                  />
                 </div>
               </div>
             )}
@@ -335,7 +345,7 @@ export const CitizenAiLabSection: React.FC = () => {
               type="button"
               disabled={!preview || preview.validRecords === 0 || runningAi}
               onClick={handleRunVerification}
-              className="w-full md:w-auto inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-[#15803D] hover:bg-[#166534] text-white rounded text-xs font-bold shadow-sm transition disabled:opacity-50"
+              className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-bold civic-btn-futuristic disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
               <span>{runningAi ? 'Running AI Pipeline...' : 'Start AI Verification'}</span>
@@ -352,12 +362,12 @@ export const CitizenAiLabSection: React.FC = () => {
 
         {/* Meaningful Multi-Stage Processing Progress */}
         {runningAi && (
-          <div className="p-4 rounded bg-blue-50 border border-blue-200 space-y-2.5">
-            <div className="flex items-center space-x-2 text-xs font-bold text-[#0755B8]">
-              <div className="h-4 w-4 border-2 border-[#0755B8] border-t-transparent rounded-full animate-spin" />
+          <div className="p-4 rounded-2xl bg-[#0B1729] border border-[#14B8A6]/35 space-y-3 text-white">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#5EEAD4]">
+              <div className="h-4 w-4 border-2 border-[#14B8A6] border-t-transparent rounded-full animate-spin" />
               <span>AI Verification Pipeline Running...</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {AI_STAGES.map((stage, idx) => {
                 const step = idx + 1;
                 const active = aiStageIndex === step;
@@ -365,12 +375,12 @@ export const CitizenAiLabSection: React.FC = () => {
                 return (
                   <div
                     key={stage}
-                    className={`px-3 py-2 rounded border text-[11px] font-medium ${
+                    className={`px-3 py-2.5 rounded-xl border text-[11px] font-medium transition-all ${
                       done
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        ? 'bg-[#0F8B83]/25 border-[#14B8A6] text-[#99F6E4]'
                         : active
-                        ? 'bg-white border-[#0755B8] text-[#0755B8] font-bold'
-                        : 'bg-white/60 border-slate-200 text-slate-500'
+                        ? 'bg-white/10 border-[#5EEAD4] text-white font-bold shadow-tealGlow'
+                        : 'bg-white/5 border-white/10 text-[#9FB3C8]'
                     }`}
                   >
                     {step}. {stage}
@@ -394,8 +404,8 @@ export const CitizenAiLabSection: React.FC = () => {
             </div>
 
             {preview.detectedHeaders.length > 0 && (
-              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3 space-y-2">
-                <div className="text-[11px] font-bold text-[#17365D] uppercase tracking-wider">
+              <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded p-3 space-y-2">
+                <div className="text-[11px] font-bold text-[#0B1729] uppercase tracking-wider">
                   Detected Columns &amp; Automatic Schema Mapping
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -422,14 +432,14 @@ export const CitizenAiLabSection: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
-                { label: 'Total Records', val: preview.totalRecords, cls: 'text-[#17365D]' },
-                { label: 'Valid Records', val: preview.validRecords, cls: 'text-[#15803D]' },
-                { label: 'Invalid Records', val: preview.invalidRecords, cls: 'text-red-600' },
-                { label: 'Duplicate IDs', val: preview.duplicateIdsCount, cls: 'text-amber-700' },
+                { label: 'Total Records', val: preview.totalRecords, cls: 'text-[#0B1729]' },
+                { label: 'Valid Records', val: preview.validRecords, cls: 'text-[#0F8B83]' },
+                { label: 'Invalid Records', val: preview.invalidRecords, cls: 'text-[#B91C1C]' },
+                { label: 'Duplicate IDs', val: preview.duplicateIdsCount, cls: 'text-[#B45309]' },
               ].map((stat) => (
-                <div key={stat.label} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3">
-                  <div className="text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">{stat.label}</div>
-                  <div className={`text-lg font-bold mt-0.5 ${stat.cls}`}>{stat.val}</div>
+                <div key={stat.label} className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-3.5">
+                  <div className="text-[10px] uppercase tracking-wider text-[#627D98] font-bold">{stat.label}</div>
+                  <div className={`text-xl font-extrabold mt-0.5 tabular-nums ${stat.cls}`}>{stat.val}</div>
                 </div>
               ))}
             </div>
@@ -453,11 +463,11 @@ export const CitizenAiLabSection: React.FC = () => {
 
         {/* Final AI Verification & Auto-Assignment Dashboard */}
         {v && (
-          <div className="space-y-4 pt-2 border-t border-[#E2E8F0]">
+          <div className="space-y-4 pt-2 border-t border-[#D8E2EC]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
-                <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
-                <h4 className="text-sm font-bold text-[#17365D]">
+                <CheckCircle2 className="h-4 w-4 text-[#0F8B83]" />
+                <h4 className="text-sm font-bold text-[#0B1729]">
                   AI Verification &amp; Inspector Assignment Results ({v.totalProcessed} records processed)
                 </h4>
               </div>
@@ -466,7 +476,7 @@ export const CitizenAiLabSection: React.FC = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search work code, category, district, inspector..."
-                className="text-xs border border-[#CBD5E1] rounded px-3 py-1.5 bg-white text-[#1E293B] sm:w-72"
+                className="text-xs border border-[#D8E2EC] rounded-xl px-3.5 py-2 bg-[#F3F6FA] focus:bg-white text-[#0B1729] sm:w-72 focus:outline-none focus:border-[#0F8B83]"
               />
             </div>
 
@@ -490,63 +500,63 @@ export const CitizenAiLabSection: React.FC = () => {
             </div>
 
             {/* Results Table */}
-            <div className="border border-[#E2E8F0] rounded overflow-x-auto">
+            <div className="border border-[#D8E2EC] rounded-2xl overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8FAFC] text-[#475569] uppercase tracking-wider text-[10px] border-b border-[#E2E8F0]">
+                <thead className="bg-[#F3F6FA] text-[#486581] uppercase tracking-wider text-[10px] border-b border-[#D8E2EC]">
                   <tr>
-                    <th className="py-2.5 px-3">Work Code</th>
-                    <th className="py-2.5 px-3">Project / Category</th>
-                    <th className="py-2.5 px-3">Priority</th>
-                    <th className="py-2.5 px-3">AI Anomaly / Duplicate</th>
-                    <th className="py-2.5 px-3">Auto-Assigned Field Inspector</th>
-                    <th className="py-2.5 px-3">Findings</th>
+                    <th className="py-3 px-3.5">Work Code</th>
+                    <th className="py-3 px-3.5">Project / Category</th>
+                    <th className="py-3 px-3.5">Priority</th>
+                    <th className="py-3 px-3.5">AI Anomaly / Duplicate</th>
+                    <th className="py-3 px-3.5">Auto-Assigned Field Inspector</th>
+                    <th className="py-3 px-3.5">Findings</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
+                <tbody className="divide-y divide-[#E6EDF5]">
                   {filteredResults.map((r) => {
                     const isOpen = expandedCode === r.workCode;
                     return (
                       <React.Fragment key={r.workCode}>
-                        <tr className="hover:bg-[#F8FAFC]">
-                          <td className="py-2.5 px-3 font-mono font-semibold text-[#17365D]">{r.workCode}</td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-[#1E293B]">{r.title}</div>
-                            <div className="text-[11px] text-[#64748B]">
+                        <tr className="hover:bg-[#E6FAF7]/40 transition-colors">
+                          <td className="py-3 px-3.5 font-mono font-semibold text-[#0B1729]">{r.workCode}</td>
+                          <td className="py-3 px-3.5">
+                            <div className="font-semibold text-[#0B1729]">{r.title}</div>
+                            <div className="text-[11px] text-[#627D98]">
                               {r.workCategory} • {r.district || '-'}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-3 px-3.5">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${
                                 PRIORITY_BADGE[r.priority || 'NORMAL'] || PRIORITY_BADGE.NORMAL
                               }`}
                             >
                               {r.priority || 'NORMAL'}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-3 px-3.5">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${
                                 STATUS_BADGE[r.verificationStatus] || 'bg-slate-100 text-slate-700 border-slate-200'
                               }`}
                             >
                               {r.verificationStatus}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center space-x-1 font-semibold text-[#0755B8]">
+                          <td className="py-3 px-3.5">
+                            <div className="flex items-center space-x-1 font-semibold text-[#0F8B83]">
                               <UserCheck className="h-3.5 w-3.5 shrink-0" />
                               <span>{r.assignedInspector || 'Pending Routing'}</span>
                             </div>
-                            <div className="text-[10px] text-[#64748B]">
+                            <div className="text-[10px] text-[#627D98]">
                               Dept: {r.assignedDepartment || 'GENERAL'}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-3 px-3.5">
                             <button
                               type="button"
                               onClick={() => setExpandedCode(isOpen ? null : r.workCode)}
-                              className="inline-flex items-center space-x-1 text-[11px] font-semibold text-[#0755B8] hover:underline"
+                              className="inline-flex items-center space-x-1 text-[11px] font-semibold text-[#0F8B83] hover:text-[#0B6E68] hover:underline"
                             >
                               <span>{r.findings.length} finding(s)</span>
                               {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -554,28 +564,28 @@ export const CitizenAiLabSection: React.FC = () => {
                           </td>
                         </tr>
                         {isOpen && (
-                          <tr className="bg-[#F8FAFC]">
-                            <td colSpan={6} className="p-3 space-y-2">
+                          <tr className="bg-[#F3F6FA]">
+                            <td colSpan={6} className="p-3.5 space-y-2">
                               {r.assignmentReason && (
-                                <div className="text-[11px] text-[#0755B8] bg-blue-50 border border-blue-200 rounded px-2.5 py-1.5">
+                                <div className="text-[11px] text-[#0B6E68] bg-[#E6FAF7] border border-[#99E6DC] rounded-xl px-3 py-2">
                                   <strong>Routing Audit:</strong> {r.assignmentReason}
                                 </div>
                               )}
                               {r.findings.length === 0 ? (
-                                <div className="text-[11px] text-[#475569]">
+                                <div className="text-[11px] text-[#486581]">
                                   No anomalies detected across available engine inputs.
                                 </div>
                               ) : (
                                 r.findings.map((f, idx) => (
-                                  <div key={idx} className="bg-white border border-[#E2E8F0] rounded p-2.5 text-[11px] space-y-1">
-                                    <div className="flex items-center justify-between font-bold text-[#17365D]">
+                                  <div key={idx} className="bg-white border border-[#D8E2EC] rounded-xl p-3 text-[11px] space-y-1">
+                                    <div className="flex items-center justify-between font-bold text-[#0B1729]">
                                       <span>{f.engineName} — {f.findingCategory}</span>
                                       {f.confidence !== null && (
-                                        <span className="text-[#475569]">Confidence: {(f.confidence * 100).toFixed(0)}%</span>
+                                        <span className="text-[#486581]">Confidence: {(f.confidence * 100).toFixed(0)}%</span>
                                       )}
                                     </div>
-                                    <p className="text-[#334155]">{f.explanation}</p>
-                                    <div className="text-[10px] text-[#0755B8] font-medium">
+                                    <p className="text-[#334E68]">{f.explanation}</p>
+                                    <div className="text-[10px] text-[#0F8B83] font-semibold">
                                       Recommended Action: {f.recommendedAction}
                                     </div>
                                   </div>

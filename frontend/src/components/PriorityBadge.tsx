@@ -16,38 +16,38 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({ level = 'NOT_EVALU
     { bg: string; text: string; border: string; icon: React.ReactNode; label: string }
   > = {
     CRITICAL: {
-      bg: 'bg-[#F7EEEB]',
-      text: 'text-[#8C4D3B]',
-      border: 'border-[#E5CBC3]',
-      icon: <ShieldAlert className="h-3.5 w-3.5 text-[#A65D48]" />,
+      bg: 'bg-[#FEE2E2]',
+      text: 'text-[#991B1B]',
+      border: 'border-[#FCA5A5]',
+      icon: <ShieldAlert className="h-3.5 w-3.5 text-[#B91C1C]" />,
       label: 'Critical Priority',
     },
     HIGH: {
-      bg: 'bg-[#FAF4E8]',
-      text: 'text-[#9E6E2D]',
-      border: 'border-[#EAD7BC]',
-      icon: <ShieldAlert className="h-3.5 w-3.5 text-[#C18B45]" />,
+      bg: 'bg-[#FEF3C7]',
+      text: 'text-[#92400E]',
+      border: 'border-[#FCD34D]',
+      icon: <ShieldAlert className="h-3.5 w-3.5 text-[#B45309]" />,
       label: 'High Priority',
     },
     MODERATE: {
-      bg: 'bg-[#EFF4F8]',
-      text: 'text-[#3B596F]',
-      border: 'border-[#C6D8E3]',
-      icon: <AlertTriangle className="h-3.5 w-3.5 text-[#4A6B82]" />,
+      bg: 'bg-[#EBF2FA]',
+      text: 'text-[#102A43]',
+      border: 'border-[#C6D8EB]',
+      icon: <AlertTriangle className="h-3.5 w-3.5 text-[#102A43]" />,
       label: 'Moderate Priority',
     },
     LOW: {
-      bg: 'bg-[#E8EFEA]',
-      text: 'text-[#264839]',
-      border: 'border-[#BCD2C4]',
-      icon: <CheckCircle className="h-3.5 w-3.5 text-[#315B48]" />,
+      bg: 'bg-[#E6FAF7]',
+      text: 'text-[#0B6E68]',
+      border: 'border-[#99E6DC]',
+      icon: <CheckCircle className="h-3.5 w-3.5 text-[#0F8B83]" />,
       label: 'Low Priority',
     },
     NOT_EVALUATED: {
-      bg: 'bg-[#F0ECE1]',
-      text: 'text-[#5A625C]',
-      border: 'border-[#D8D5CB]',
-      icon: <Info className="h-3.5 w-3.5 text-[#6E7570]" />,
+      bg: 'bg-[#F3F6FA]',
+      text: 'text-[#486581]',
+      border: 'border-[#D8E2EC]',
+      icon: <Info className="h-3.5 w-3.5 text-[#627D98]" />,
       label: 'Not Evaluated',
     },
   };
@@ -56,12 +56,12 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({ level = 'NOT_EVALU
 
   return (
     <span
-      className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${current.bg} ${current.text} ${current.border}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${current.bg} ${current.text} ${current.border}`}
     >
       {current.icon}
       <span>{current.label}</span>
       {showScore && score !== null && score !== undefined && (
-        <span className="ml-1 px-1.5 py-0.2 rounded bg-black/5 font-mono text-[11px] text-[#343A35] border border-black/10">
+        <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-white/70 font-mono text-[10px] font-bold text-[#0B1729] border border-black/10 tabular-nums">
           {score.toFixed(1)}
         </span>
       )}

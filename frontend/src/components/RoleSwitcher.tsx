@@ -21,7 +21,6 @@ export const RoleSwitcher: React.FC = () => {
     setView('main');
   };
 
-  // Group identities
   const adminNationwide = PRESET_USERS.admin_nationwide;
   const analystUp = PRESET_USERS.analyst_up;
   const reviewerVaranasi = PRESET_USERS.reviewer_varanasi;
@@ -37,156 +36,106 @@ export const RoleSwitcher: React.FC = () => {
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => {
           setIsOpen(!isOpen);
           setView('main');
         }}
-        className="flex items-center space-x-2 bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs text-[#343A35] transition-colors shadow-sm"
+        className="flex items-center gap-2 bg-white hover:bg-[#F3F6FA] border border-[#D8E2EC] hover:border-[#0F8B83]/50 rounded-xl px-3 py-1.5 text-xs text-[#0B1729] transition-colors shadow-sm"
         title="Switch Government Authority Identity for Security & Jurisdiction Testing"
       >
-        <Shield className="h-3.5 w-3.5 text-[#315B48]" />
+        <Shield className="h-3.5 w-3.5 text-[#0F8B83] shrink-0" />
         <div className="text-left">
-          <div className="font-semibold text-[#343A35] leading-tight flex items-center space-x-1.5">
-            <span>{isUnauthenticated ? 'Select Government Role (Dev)' : currentUser.name}</span>
+          <div className="font-bold text-[#0B1729] leading-tight">
+            {isUnauthenticated ? 'Select Government Role (Dev)' : currentUser.name}
           </div>
-          <div className="text-[10px] text-[#315B48] font-mono font-medium">
+          <div className="text-[10px] text-[#0F8B83] font-mono font-semibold">
             {isUnauthenticated ? 'Choose an officer role to simulate' : currentUser.badge}
           </div>
         </div>
-        <ChevronDown className="h-3.5 w-3.5 text-[#5B635D] ml-1" />
+        <ChevronDown className="h-3.5 w-3.5 text-[#627D98] ml-1 shrink-0" />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-[#E5E1D7]">
+        <div className="absolute right-0 mt-2 w-80 max-h-[75vh] overflow-y-auto bg-white border border-[#D8E2EC] rounded-2xl shadow-civic3d z-50 divide-y divide-[#E6EDF5]">
           {view === 'main' ? (
             <>
-              <div className="px-3.5 py-2.5 bg-[#FAF8F5] text-[11px] font-semibold text-[#5B635D] uppercase tracking-wider flex items-center justify-between">
+              <div className="px-4 py-2.5 bg-[#0B1729] text-[11px] font-bold text-white uppercase tracking-wider flex items-center justify-between">
                 <span>Simulate Government Identity</span>
-                <span className="text-[10px] text-[#315B48] lowercase font-mono">RBAC Testing</span>
+                <span className="text-[10px] text-[#5EEAD4] lowercase font-mono">RBAC Testing</span>
               </div>
 
-              <div className="p-1 space-y-0.5">
-                {/* 1. Ministry Admin (Nationwide) */}
-                <button
-                  onClick={() => handleSelect(adminNationwide)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === adminNationwide.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{adminNationwide.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{adminNationwide.badge}</div>
-                  </div>
-                  {currentUser.id === adminNationwide.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
-                </button>
+              <div className="p-1.5 space-y-1">
+                {[adminNationwide, analystUp, reviewerVaranasi, reviewerGorakhpur].map((identity) => (
+                  <button
+                    key={identity.id}
+                    type="button"
+                    onClick={() => handleSelect(identity)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors ${
+                      currentUser.id === identity.id
+                        ? 'bg-[#E6FAF7] text-[#0B1729] border border-[#99E6DC]'
+                        : 'hover:bg-[#F3F6FA] text-[#0B1729] border border-transparent'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-bold text-[#0B1729]">{identity.name}</div>
+                      <div className="text-[11px] text-[#486581]">{identity.badge}</div>
+                    </div>
+                    {currentUser.id === identity.id && (
+                      <Check className="h-4 w-4 text-[#0F8B83] flex-shrink-0" />
+                    )}
+                  </button>
+                ))}
 
-                {/* 2. State Risk Analyst (Uttar Pradesh) */}
                 <button
-                  onClick={() => handleSelect(analystUp)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === analystUp.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{analystUp.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{analystUp.badge}</div>
-                  </div>
-                  {currentUser.id === analystUp.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
-                </button>
-
-                {/* 3. District Reviewer (Varanasi) */}
-                <button
-                  onClick={() => handleSelect(reviewerVaranasi)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === reviewerVaranasi.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{reviewerVaranasi.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{reviewerVaranasi.badge}</div>
-                  </div>
-                  {currentUser.id === reviewerVaranasi.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
-                </button>
-
-                {/* 4. District Reviewer (Gorakhpur) */}
-                <button
-                  onClick={() => handleSelect(reviewerGorakhpur)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === reviewerGorakhpur.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{reviewerGorakhpur.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{reviewerGorakhpur.badge}</div>
-                  </div>
-                  {currentUser.id === reviewerGorakhpur.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
-                </button>
-
-                {/* 5. Field Inspector (Single first-level option opening submenu) */}
-                <button
+                  type="button"
                   onClick={() => setView('field_inspectors')}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
+                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors ${
                     isCurrentInspector
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
+                      ? 'bg-[#E6FAF7] text-[#0B1729] border border-[#99E6DC]'
+                      : 'hover:bg-[#F3F6FA] text-[#0B1729] border border-transparent'
                   }`}
                 >
                   <div className="flex-1 pr-2">
-                    <div className="font-semibold text-[#343A35] flex items-center gap-1.5">
+                    <div className="font-bold text-[#0B1729] flex items-center gap-1.5">
                       <span>Field Inspector</span>
                       {isCurrentInspector && (
-                        <span className="text-[10px] font-mono bg-[#315B48] text-white px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] font-mono bg-[#0F8B83] text-white px-1.5 py-0.5 rounded-md">
                           Active
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#5B635D]">
+                    <div className="text-[11px] text-[#486581]">
                       {isCurrentInspector ? currentUser.name : `Select Field Inspector Jurisdiction (${fieldInspectors.length})`}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-[#315B48]">
+                  <div className="flex items-center gap-1 text-[#0F8B83]">
                     {isCurrentInspector && <Check className="h-3.5 w-3.5" />}
-                    <ChevronRight className="h-4 w-4 text-[#858D86]" />
+                    <ChevronRight className="h-4 w-4 text-[#627D98]" />
                   </div>
                 </button>
               </div>
 
-              <div className="px-3 py-2 bg-[#FAF8F5] text-[10px] text-[#5B635D] leading-normal">
-                <strong>Security Rule:</strong> District Reviewers &amp; Inspectors can only access their assigned jurisdiction. Cross-district access triggers fail-closed 403 Forbidden.
+              <div className="px-4 py-2.5 bg-[#F3F6FA] text-[10px] text-[#486581] leading-normal">
+                <strong className="text-[#0B1729]">Security Rule:</strong> District Reviewers &amp; Inspectors can only access their assigned jurisdiction. Cross-district access triggers fail-closed 403 Forbidden.
               </div>
             </>
           ) : (
             <>
-              {/* Field Inspector Submenu */}
-              <div className="px-3.5 py-2.5 bg-[#FAF8F5] flex items-center justify-between">
+              <div className="px-4 py-2.5 bg-[#0B1729] flex items-center justify-between">
                 <button
+                  type="button"
                   onClick={() => setView('main')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#315B48] hover:text-[#264839] transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5EEAD4] hover:text-white transition-colors"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Back to All Roles</span>
                 </button>
-                <span className="text-[10px] text-[#5B635D] font-mono">Field Jurisdiction</span>
+                <span className="text-[10px] text-[#9FB3C8] font-mono">Field Jurisdiction</span>
               </div>
 
-              <div className="p-2 space-y-1">
-                <div className="px-2 pt-1 pb-1.5 text-[11px] font-bold text-[#343A35]">
+              <div className="p-2 space-y-1.5">
+                <div className="px-2 pt-1 pb-1 text-[11px] font-bold text-[#0B1729]">
                   Select Field Inspector Identity
                 </div>
                 {fieldInspectors.map((inspector) => {
@@ -194,27 +143,28 @@ export const RoleSwitcher: React.FC = () => {
                   return (
                     <button
                       key={inspector.id}
+                      type="button"
                       onClick={() => handleSelect(inspector)}
-                      className={`w-full text-left px-3 py-2.5 rounded-lg text-xs flex items-center justify-between transition-colors border ${
+                      className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-center justify-between transition-colors border ${
                         isSelected
-                          ? 'bg-[#E8EFEA] border-[#BCD2C4] text-[#343A35]'
-                          : 'bg-[#FAF8F5] border-[#E5E1D7] hover:bg-[#F2EFE9] text-[#343A35]'
+                          ? 'bg-[#E6FAF7] border-[#99E6DC] text-[#0B1729]'
+                          : 'bg-[#F3F6FA] border-[#D8E2EC] hover:bg-white text-[#0B1729]'
                       }`}
                     >
                       <div>
-                        <div className="font-semibold text-[#343A35]">{inspector.name}</div>
-                        <div className="text-[11px] text-[#5B635D]">{inspector.badge}</div>
-                        <div className="text-[10px] text-[#315B48] font-mono mt-0.5">
-                          Assigned: {inspector.district}, UP
+                        <div className="font-bold text-[#0B1729]">{inspector.name}</div>
+                        <div className="text-[11px] text-[#486581]">{inspector.badge}</div>
+                        <div className="text-[10px] text-[#0F8B83] font-mono font-semibold mt-0.5">
+                          Assigned: {inspector.district}{inspector.state ? `, ${inspector.state}` : ''}
                         </div>
                       </div>
-                      {isSelected && <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />}
+                      {isSelected && <Check className="h-4 w-4 text-[#0F8B83] flex-shrink-0" />}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="px-3 py-2 bg-[#FAF8F5] text-[10px] text-[#5B635D] leading-normal">
+              <div className="px-4 py-2.5 bg-[#F3F6FA] text-[10px] text-[#486581] leading-normal">
                 Activating a Field Inspector grants mobile evidence submission and field survey logging for that specific district.
               </div>
             </>

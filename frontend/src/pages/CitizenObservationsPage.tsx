@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, Search, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Eye, Search, ShieldCheck, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
 import {
   submitCitizenObservation,
   trackCitizenObservation,
@@ -8,6 +8,7 @@ import {
 } from '../api/citizen';
 import { submitCitizenDispute } from '../api/agentic';
 import { fetchPublicProjectsList, PublicProjectDetailDto } from '../data/publicProjects';
+import { CitizenHeroBanner, CitizenStatusPill } from '../components/citizen/CitizenPrimitives';
 
 interface CitizenObservationsPageProps {
   initialProjectId?: string;
@@ -91,53 +92,53 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-2">
-        <div className="text-xs font-bold uppercase tracking-wider text-[#A65D48]">
-          Existing Sanctioned Works Only — Separate from Jan Aavashyakta
-        </div>
-        <h1 className="text-2xl font-extrabold text-[#343A35]">
-          Citizen Ground Observations
-        </h1>
-        <p className="text-xs text-[#5B635D] max-w-2xl">
-          Report factual ground-level observations about an existing MPLADS work (for example, a missing site board or locked facility). Submissions are routed privately to the authorized District Reviewer queue and are never published raw as verified facts or accusations.
-        </p>
-      </div>
+    <div className="space-y-6 animate-fade-up">
+      <CitizenHeroBanner
+        eyebrow="Existing Sanctioned Works Only — Separate from Jan Aavashyakta"
+        title="Citizen Ground Observations"
+        description="Report factual ground-level observations about an existing MPLADS work (for example, a missing site board or locked facility). Submissions are routed privately to the authorized District Reviewer queue and are never published raw as verified facts or accusations."
+        badge={<CitizenStatusPill tone="amber" icon={<Lock className="h-3 w-3" />}>Private Reviewer Queue</CitizenStatusPill>}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <form onSubmit={handleSubmit} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4 text-xs">
-          <div className="flex items-center gap-2 font-bold text-sm text-[#343A35]">
-            <Eye className="h-4 w-4 text-[#A65D48]" />
-            <span>Submit Factual Ground Observation</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form onSubmit={handleSubmit} className="lg:col-span-7 civic-panel-3d p-6 md:p-7 space-y-5 text-xs">
+          <div className="flex items-center gap-2.5 border-b border-[#E6EDF5] pb-4">
+            <span className="h-9 w-9 rounded-xl bg-[#FEF3C7] text-[#B45309] flex items-center justify-center">
+              <Eye className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <h2 className="font-bold text-base text-[#0B1729]">Submit Factual Ground Observation</h2>
+              <p className="text-[11px] text-[#627D98]">All fields are reviewed privately before any field action.</p>
+            </div>
           </div>
 
           {created && (
-            <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-4 space-y-1 text-[#264839]">
-              <div className="flex items-center gap-1.5 font-bold">
-                <CheckCircle2 className="h-4 w-4 text-[#315B48]" />
+            <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-2xl p-4 space-y-1.5 text-[#0B6E68]">
+              <div className="flex items-center gap-1.5 font-bold text-sm">
+                <CheckCircle2 className="h-4 w-4 text-[#0F8B83]" />
                 <span>Observation Routed for Review</span>
               </div>
               <div>Reference ID: <strong className="font-mono">{created.referenceId}</strong></div>
-              <div>Private ownership token: <strong className="font-mono break-all">{created.trackingToken}</strong></div>
+              <div>Private ownership token: <strong className="font-mono break-all bg-white px-2 py-0.5 rounded-md border border-[#99E6DC]">{created.trackingToken}</strong></div>
               <div className="text-[11px] font-semibold">Save this token. It is needed to reopen a closed observation and cannot be recovered later.</div>
               <div className="text-[11px]">{created.disclaimer}</div>
             </div>
           )}
 
           {submitError && (
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-xl p-3 text-[#874532] flex items-center gap-2">
+            <div className="bg-[#FEF2F2] border border-[#FCA5A5] rounded-xl p-3.5 text-[#991B1B] flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{submitError}</span>
             </div>
           )}
 
           <div>
-            <label className="block font-semibold text-[#343A35] mb-1">Select Existing MPLADS Work *</label>
+            <label className="block text-xs font-bold text-[#0B1729] mb-1.5">Select Existing MPLADS Work *</label>
             <select
               required
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+              className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#0B1729]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -148,11 +149,11 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
           </div>
 
           <div>
-            <label className="block font-semibold text-[#343A35] mb-1">Observation Category *</label>
+            <label className="block text-xs font-bold text-[#0B1729] mb-1.5">Observation Category *</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+              className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#0B1729]"
             >
               {OBSERVATION_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
@@ -161,7 +162,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
           </div>
 
           <div>
-            <label className="block font-semibold text-[#343A35] mb-1">Factual Description *</label>
+            <label className="block text-xs font-bold text-[#0B1729] mb-1.5">Factual Description *</label>
             <textarea
               required
               minLength={10}
@@ -169,73 +170,84 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe what you observed on site factually (dates, visible status, accessibility)..."
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+              className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#0B1729]"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-[#343A35] mb-1">
+            <label className="block text-xs font-bold text-[#0B1729] mb-1.5">
               Optional Contact (Kept Strictly Private)
             </label>
             <input
               value={contact}
               onChange={(e) => setContact(e.target.value)}
-              className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+              className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#0B1729]"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 bg-[#A65D48] hover:bg-[#8E4C39] text-white rounded-xl font-bold transition disabled:opacity-50"
+            className="px-6 py-3 text-sm font-bold civic-btn-futuristic disabled:opacity-50"
           >
             {submitting ? 'Submitting...' : 'Submit Ground Observation'}
           </button>
         </form>
 
-        <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-3 text-xs">
-            <div className="flex items-center gap-2 font-bold text-sm text-[#343A35]">
-              <Search className="h-4 w-4 text-[#315B48]" />
-              <span>Track Observation Status</span>
+        <div className="lg:col-span-5 space-y-5">
+          <div className="civic-panel-3d p-6 space-y-4 text-xs">
+            <div className="flex items-center gap-2.5 border-b border-[#E6EDF5] pb-3.5">
+              <span className="h-9 w-9 rounded-xl bg-[#E6FAF7] text-[#0F8B83] flex items-center justify-center">
+                <Search className="h-4 w-4" />
+              </span>
+              <h2 className="font-bold text-base text-[#0B1729]">Track Observation Status</h2>
             </div>
+
             <form onSubmit={handleTrack} className="flex gap-2">
               <input
                 required
                 value={trackRef}
                 onChange={(e) => setTrackRef(e.target.value)}
                 placeholder="OBS-2026-..."
-                className="flex-1 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
+                className="flex-1 bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 font-mono text-sm text-[#0B1729]"
               />
-              <button type="submit" className="px-4 py-2 bg-[#315B48] text-white rounded-lg font-bold">
+              <button
+                type="submit"
+                className="px-5 py-2.5 bg-[#0B1729] hover:bg-[#0F8B83] text-white rounded-xl text-sm font-semibold transition-colors"
+              >
                 Track
               </button>
             </form>
-            {trackError && <div className="text-[#874532]">{trackError}</div>}
+
+            {trackError && <div className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FCA5A5] rounded-xl p-3">{trackError}</div>}
+
             {tracked && (
-              <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl p-3 space-y-1">
-                <div className="font-mono font-bold text-[#315B48]">{tracked.referenceId}</div>
-                <div>Status: <strong>{tracked.status}</strong></div>
-                <div>Moderation: <strong>{tracked.moderationStatus}</strong></div>
-                <div className="text-[11px] text-[#5B635D]">
+              <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-sm text-[#0B1729]">{tracked.referenceId}</span>
+                  <CitizenStatusPill tone="teal">{tracked.status}</CitizenStatusPill>
+                </div>
+                <div className="text-xs text-[#334E68]">Moderation: <strong className="text-[#0B1729]">{tracked.moderationStatus}</strong></div>
+                <div className="text-[11px] text-[#627D98] pt-1 border-t border-[#D8E2EC]">
                   Submitted: {new Date(tracked.submittedAt).toLocaleString()}
                 </div>
               </div>
             )}
+
             {tracked && ['CLOSED', 'RESOLVED'].includes(tracked.status.toUpperCase()) && (
-              <div className="border border-[#E5E1D7] rounded-xl p-3 space-y-2">
-                <div className="font-semibold">Dispute this closed observation</div>
+              <div className="border border-[#D8E2EC] bg-[#F3F6FA] rounded-2xl p-4 space-y-2.5">
+                <div className="font-bold text-sm text-[#0B1729]">Dispute this closed observation</div>
                 <input
                   value={ownershipToken}
                   onChange={(e) => setOwnershipToken(e.target.value)}
                   placeholder="Private ownership token"
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
+                  className="w-full bg-white border border-[#D8E2EC] rounded-xl px-3.5 py-2 font-mono text-xs"
                 />
                 <textarea
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
                   placeholder="Explain why the observation should be reopened (10–2000 characters)"
-                  className="w-full min-h-20 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full min-h-20 bg-white border border-[#D8E2EC] rounded-xl px-3.5 py-2 text-xs"
                 />
                 <button
                   type="button"
@@ -250,21 +262,21 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
                       setDisputeMessage('Unable to submit dispute. Check the ownership token and try again later.');
                     }
                   }}
-                  className="px-4 py-2 bg-[#315B48] text-white rounded-lg font-bold disabled:opacity-50"
+                  className="px-4 py-2 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded-xl font-bold disabled:opacity-50 transition-colors"
                 >
                   Submit Dispute
                 </button>
-                {disputeMessage && <div className="text-[11px] text-[#264839]">{disputeMessage}</div>}
+                {disputeMessage && <div className="text-[11px] text-[#0B6E68] font-medium">{disputeMessage}</div>}
               </div>
             )}
           </div>
 
-          <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-4 text-[11px] text-[#5B635D] space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-[#343A35]">
-              <ShieldCheck className="h-4 w-4 text-[#315B48]" />
+          <div className="rounded-2xl bg-[#0B1729] text-[#E6EDF5] border border-[#14B8A6]/25 p-5 text-xs space-y-2 shadow-civic3d">
+            <div className="flex items-center gap-2 font-bold text-white">
+              <ShieldCheck className="h-4 w-4 text-[#2DD4BF]" />
               <span>Moderation &amp; Privacy Safeguard</span>
             </div>
-            <p>
+            <p className="text-[#CBD5E1] leading-relaxed">
               Citizen observations are treated as verification signals for authorized District Reviewers—never as automatic proof of irregularity. Personal contact details are never disclosed publicly.
             </p>
           </div>

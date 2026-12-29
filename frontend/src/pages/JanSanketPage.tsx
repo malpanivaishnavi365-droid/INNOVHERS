@@ -3,6 +3,7 @@ import { fetchAnalyticsSummary, fetchDistrictAnalytics } from '../api/analytics'
 import { fetchDepartmentLeaderboard, DepartmentLeaderboardEntry } from '../api/agentic';
 import { fetchProjects } from '../api/projects';
 import { AnalyticsSummaryDto, DistrictAnalyticsDto, ProjectSummaryDto } from '../types/project';
+import { PageHeader } from '../components/ui/DesignSystem';
 
 interface JanSanketPageProps {
   onOpenMap?: () => void;
@@ -90,23 +91,33 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
 
   return (
     <div className="space-y-8 text-[#102A43]">
-      <div className="border-b border-[#D9E2E3] pb-5">
-        <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">JanSanket</h1>
-        <p className="text-base text-[#334E68] mt-1">
-          JanSanket: areas where problems keep repeating. Real records are shown separately from predicted risks.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Hotspot & Repeat-Issue Intelligence"
+        title="JanSanket"
+        description="Areas where problems keep repeating. Real records are shown separately from predicted risks."
+        actions={
+          onOpenMap ? (
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="px-4 py-2 text-xs font-bold civic-btn-futuristic"
+            >
+              Open GIS map
+            </button>
+          ) : undefined
+        }
+      />
 
       {error && (
-        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 text-base text-[#B91C1C]">
+        <div className="bg-white border border-[#B91C1C]/40 rounded-2xl p-4 text-base text-[#B91C1C]">
           {error}
         </div>
       )}
 
       {/* Map / Hotspot overview first, Filters beside it */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9E2E3] pb-3">
+        <div className="lg:col-span-8 bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E2EC] pb-3">
             <div>
               <h2 className="text-lg font-semibold text-[#102A43]">Area hotspot overview</h2>
               <p className="text-sm text-[#486581]">
@@ -117,7 +128,7 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
               <button
                 type="button"
                 onClick={onOpenMap}
-                className="px-4 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-sm font-semibold"
+                className="px-4 py-2 rounded-xl bg-[#0F8B83] hover:bg-[#0B6E68] text-white text-sm font-semibold"
               >
                 Open full GIS map
               </button>
@@ -132,14 +143,14 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#D9E2E3] text-sm font-semibold text-[#334E68]">
+                  <tr className="border-b border-[#D8E2EC] text-sm font-semibold text-[#334E68]">
                     <th className="py-2.5 pr-4">District</th>
                     <th className="py-2.5 pr-4">Real records</th>
                     <th className="py-2.5 pr-4">High-priority / risk</th>
                     <th className="py-2.5">Share</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#D9E2E3] text-base">
+                <tbody className="divide-y divide-[#D8E2EC] text-base">
                   {filteredDistricts.slice(0, 10).map((d) => {
                     const total = Math.max(1, d.totalProjects || 0);
                     const pct = Math.round(((d.highRiskCount || 0) / total) * 100);
@@ -152,8 +163,8 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
                         <td className="py-3 pr-4 text-sm text-[#102A43]">{d.totalProjects}</td>
                         <td className="py-3 pr-4 text-sm font-medium text-[#B45309]">{d.highRiskCount || 0}</td>
                         <td className="py-3 w-36">
-                          <div className="h-2 w-full rounded bg-[#E8EEEF] overflow-hidden">
-                            <div className="h-full bg-[#159D98]" style={{ width: `${Math.max(6, pct)}%` }} />
+                          <div className="h-2 w-full rounded bg-[#E6EDF5] overflow-hidden">
+                            <div className="h-full bg-[#14B8A6]" style={{ width: `${Math.max(6, pct)}%` }} />
                           </div>
                         </td>
                       </tr>
@@ -166,7 +177,7 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
         </div>
 
         {/* Filters beside map/overview */}
-        <aside className="lg:col-span-4 bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-5">
+        <aside className="lg:col-span-4 bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-5">
           <div>
             <h2 className="text-lg font-semibold text-[#102A43]">Filter areas</h2>
             <p className="text-sm text-[#486581] mt-0.5">
@@ -214,7 +225,7 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#D9E2E3] space-y-2 text-sm text-[#334E68]">
+          <div className="pt-4 border-t border-[#D8E2EC] space-y-2 text-sm text-[#334E68]">
             <div className="font-semibold text-[#102A43]">Data distinction</div>
             <p>
               <strong>Real records:</strong> Official works and complaints stored in PostgreSQL.
@@ -227,15 +238,15 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
       </section>
 
       {/* Predicted SLA & Repeat Risk Section (clearly separated from Real Records) */}
-      <section className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9E2E3] pb-3">
+      <section className="bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E2EC] pb-3">
           <div>
             <h2 className="text-lg font-semibold text-[#102A43]">Predicted SLA &amp; delay alerts</h2>
             <p className="text-sm text-[#486581]">
               Flagged by AI for early supervisor attention before deadlines pass
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-[6px] bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
+          <span className="px-2.5 py-1 rounded-xl bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
             Predicted risk (not confirmed fact)
           </span>
         </div>
@@ -243,7 +254,7 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
         {predictedRisks.length === 0 && leaderboard.length === 0 ? (
           <div className="py-4 text-base text-[#486581]">No high-risk delay predictions in this view.</div>
         ) : (
-          <div className="divide-y divide-[#D9E2E3]">
+          <div className="divide-y divide-[#D8E2EC]">
             {leaderboard.slice(0, 5).map((dept) => (
               <div
                 key={`${dept.departmentName}-${dept.category}`}
@@ -258,10 +269,10 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
                   </div>
                 </div>
                 <span
-                  className={`text-sm font-medium px-2.5 py-1 rounded-[6px] self-start ${
+                  className={`text-sm font-medium px-2.5 py-1 rounded-xl self-start ${
                     dept.onTimeSlaPct < 80
                       ? 'bg-[#FEE2E2] text-[#B91C1C]'
-                      : 'bg-[#F7F9F8] text-[#0F6E6A] border border-[#D9E2E3]'
+                      : 'bg-[#F3F6FA] text-[#0F8B83] border border-[#D8E2EC]'
                   }`}
                 >
                   {dept.onTimeSlaPct < 80 ? 'At risk of delay' : 'Within SLA'}
@@ -273,7 +284,7 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
                 key={p.id}
                 type="button"
                 onClick={() => onSelectProject?.(p.id)}
-                className="w-full text-left py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#F7F9F8]"
+                className="w-full text-left py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#F3F6FA]"
               >
                 <div>
                   <div className="text-base font-medium text-[#102A43]">{p.title}</div>

@@ -68,12 +68,18 @@ const DrishtiAiPage = lazy(() =>
 const NyayaLensPage = lazy(() =>
   import('./pages/NyayaLensPage').then((m) => ({ default: m.NyayaLensPage }))
 );
+const PolicyLabPage = lazy(() =>
+  import('./pages/PolicyLabPage').then((m) => ({ default: m.PolicyLabPage }))
+);
 
 const PageLoader: React.FC = () => (
-  <div className="flex items-center justify-center py-20 text-xs text-[#486581]">
-    <div className="animate-pulse flex items-center space-x-2">
-      <div className="h-2.5 w-2.5 rounded-full bg-[#159D98]" />
-      <span>Loading view...</span>
+  <div className="flex items-center justify-center py-24 text-sm text-[#486581]">
+    <div className="civic-glass rounded-2xl px-6 py-4 flex items-center gap-3">
+      <div className="relative flex h-3 w-3">
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#14B8A6] opacity-75" />
+        <span className="relative inline-flex rounded-full h-3 w-3 bg-[#0F8B83]" />
+      </div>
+      <span className="font-medium text-[#102A43]">Loading view...</span>
     </div>
   </div>
 );
@@ -252,7 +258,13 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col font-sans selection:bg-[#0755B8] selection:text-white">
+        <div
+      className={`min-h-screen flex flex-col font-sans ${
+        portal === 'citizen'
+          ? 'bg-[#F3F6FA] text-[#0B1729] selection:bg-[#0F8B83] selection:text-white'
+          : 'bg-[#F3F6FA] text-[#0B1729] selection:bg-[#0F8B83] selection:text-white'
+      }`}
+    >
       {/* Independent Portal Header */}
       {portal === 'citizen' ? (
         <CitizenNavbar
@@ -271,24 +283,23 @@ export const App: React.FC = () => {
           selectedProjectCode={selectedProjectId ? 'Active Dossier' : null}
         />
       ) : (
-        <header className="bg-[#0755B8] text-white border-b border-[#064596] px-4 md:px-6 py-3 sticky top-0 z-50 shadow-sm">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="h-9 w-9 rounded bg-[#17365D] flex items-center justify-center font-bold text-white shadow-sm text-base border border-white/20">
-                नि
-              </div>
-              <div>
-                <h1 className="text-lg font-bold tracking-tight text-white flex items-center space-x-2">
-                  <span>NIRIKSHAN</span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/15 text-white border border-white/25">
-                    Government Portal
-                  </span>
-                </h1>
-                <p className="text-[10px] text-blue-100">
+        <header className="relative overflow-hidden bg-[#0B1729] text-white border-b border-[#14B8A6]/30 px-4 md:px-6 py-3.5 sticky top-0 z-50 shadow-glassDark">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
+              <div className="border-l border-white/15 pl-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#5EEAD4]">
+                  Government Portal
+                </div>
+                <p className="text-[11px] text-[#9FB3C8]">
                   Authorized Government Governance &amp; Verification Console
                 </p>
               </div>
             </div>
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-[#CBD5E1]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+              RBAC Protected
+            </span>
           </div>
         </header>
       )}
@@ -335,6 +346,9 @@ export const App: React.FC = () => {
               )}
               {currentTab === 'nyayalens' && allowedTabs.includes('nyayalens') && (
                 <NyayaLensPage />
+              )}
+              {currentTab === 'policy_lab' && allowedTabs.includes('policy_lab') && (
+                <PolicyLabPage />
               )}
               {currentTab === 'observability' && allowedTabs.includes('observability') && (
                 <ObservabilityPage />
@@ -418,31 +432,68 @@ export const App: React.FC = () => {
 
       {/* Independent Portal Footer */}
       {portal === 'citizen' ? (
-        <footer className="border-t-2 border-[#159D98] bg-[#102A43] py-6 px-6 text-xs text-[#E8EEEF]">
-          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-5 w-auto" />
-              <span className="text-[#E8EEEF]/80">• Civic Intelligence &amp; Citizen Grievance Redressal</span>
+        <footer className="relative overflow-hidden bg-[#0B1729] text-[#E6EDF5] border-t border-[#14B8A6]/30">
+          <div className="absolute inset-0 civic-grid-bg opacity-30 pointer-events-none" aria-hidden="true" />
+          <div className="absolute -top-24 right-1/4 h-48 w-96 rounded-full bg-[#14B8A6]/10 blur-3xl pointer-events-none" aria-hidden="true" />
+          <div className="relative max-w-[1360px] mx-auto px-4 sm:px-6 py-10">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
+              <div className="md:col-span-5 space-y-3">
+                <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
+                <p className="text-sm text-[#9FB3C8] max-w-md leading-relaxed">
+                  Civic Intelligence, Public Works Transparency &amp; Multilingual Citizen Grievance Redressal Platform.
+                </p>
+              </div>
+              <div className="md:col-span-4 space-y-2.5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#14B8A6]">
+                  Citizen Services
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#CBD5E1]">
+                  <button type="button" onClick={() => handleSelectTab('projects')} className="hover:text-[#14B8A6] transition-colors">
+                    Public works
+                  </button>
+                  <button type="button" onClick={() => handleSelectTab('map')} className="hover:text-[#14B8A6] transition-colors">
+                    GIS map
+                  </button>
+                  <button type="button" onClick={() => handleSelectTab('jan_aavashyakta')} className="hover:text-[#14B8A6] transition-colors">
+                    Jan Aavashyakta
+                  </button>
+                  <button type="button" onClick={() => handleSelectTab('observations')} className="hover:text-[#14B8A6] transition-colors">
+                    Observations
+                  </button>
+                </div>
+              </div>
+              <div className="md:col-span-3 space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#14B8A6]">
+                  Transparency Standard
+                </div>
+                <p className="text-xs text-[#9FB3C8] leading-relaxed">
+                  Decision-support platform operating on approved public project snapshots and verified audit trails.
+                </p>
+              </div>
             </div>
-            <div className="text-[11px] text-[#68B8AE]">
-              Approved Public Project Snapshots &amp; Multilingual Citizen Redressal
+            <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#829AB1]">
+              <span>NIRIKSHAN Civic Transparency Portal</span>
+              <span className="text-[#2DD4BF]">Approved Public Project Snapshots &amp; Multilingual Redressal</span>
             </div>
           </div>
         </footer>
       ) : (
-        <footer className="border-t border-[#E8EEEF] bg-white py-3.5 px-6 text-center text-xs text-[#486581]">
+        <footer className="border-t border-[#D8E2EC] bg-white py-3.5 px-6 text-center text-xs text-[#486581]">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <img src="/branding/nirikshan-eye.svg" alt="NIRIKSHAN" className="h-4 w-auto" />
-              <strong className="text-[#102A43]">NIRIKSHAN</strong>
+              <strong className="text-[#0B1729]">NIRIKSHAN</strong>
               <span>• Civic Intelligence &amp; Governance Console</span>
             </div>
             <div className="text-[11px] text-[#486581] flex items-center gap-3">
-              <span>Role-Based Access Control Active</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+                Role-Based Access Control Active
+              </span>
               {isGovernmentAuthenticated && allowedTabs.includes('nyayalens') && (
                 <button
                   onClick={() => handleSelectTab('nyayalens')}
-                  className="text-[#159D98] font-semibold hover:underline"
+                  className="text-[#0F8B83] font-semibold hover:text-[#0B6E68] hover:underline"
                 >
                   NyayaLens Audit
                 </button>

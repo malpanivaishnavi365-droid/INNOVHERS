@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchProjects, fetchProjectEvidence } from '../api/projects';
 import { ProjectEvidenceDto, ProjectSummaryDto } from '../types/project';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
+import { PageHeader } from '../components/ui/DesignSystem';
 
 export const DrishtiAiPage: React.FC = () => {
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([]);
@@ -42,15 +43,14 @@ export const DrishtiAiPage: React.FC = () => {
 
   return (
     <div className="space-y-8 text-[#102A43]">
-      <div className="border-b border-[#D9E2E3] pb-5">
-        <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">Drishti AI</h1>
-        <p className="text-base text-[#334E68] mt-1">
-          Drishti AI: photo checks awaiting officer review. Automated checks are marked “Not yet verified” until an officer inspects them.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Visual Evidence Intelligence"
+        title="Drishti AI"
+        description="Photo checks awaiting officer review. Automated checks are marked “Not yet verified” until an officer inspects them."
+      />
 
       {/* Work selector & upload */}
-      <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+      <div className="bg-white border border-[#D8E2EC] rounded-2xl p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
         <div className="space-y-2">
           <label htmlFor="drishti-project" className="block text-sm font-medium text-[#102A43]">
             Select public work
@@ -84,10 +84,10 @@ export const DrishtiAiPage: React.FC = () => {
 
       {/* Large photo on left, findings beside it */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#D9E2E3] pb-3">
+        <div className="lg:col-span-7 bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
             <h2 className="text-lg font-semibold text-[#102A43]">Site photograph</h2>
-            <span className="px-2.5 py-1 rounded-[6px] bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
+            <span className="px-2.5 py-1 rounded-xl bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
               Not yet verified
             </span>
           </div>
@@ -95,7 +95,7 @@ export const DrishtiAiPage: React.FC = () => {
           {loadingEvidence ? (
             <div className="py-16 text-center text-base text-[#486581]">Loading stored photographs...</div>
           ) : previewUrl ? (
-            <div className="rounded-[6px] border border-[#D9E2E3] overflow-hidden bg-[#F7F9F8]">
+            <div className="rounded-xl border border-[#D8E2EC] overflow-hidden bg-[#F3F6FA]">
               <img
                 src={previewUrl}
                 alt="Site inspection photograph"
@@ -103,7 +103,7 @@ export const DrishtiAiPage: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="py-16 text-center text-base text-[#486581] border border-dashed border-[#D9E2E3] rounded-[6px] bg-[#F7F9F8]">
+            <div className="py-16 text-center text-base text-[#486581] border border-dashed border-[#D8E2EC] rounded-xl bg-[#F3F6FA]">
               No photograph selected or stored for this work yet. Upload a photo above to inspect it.
             </div>
           )}
@@ -118,10 +118,10 @@ export const DrishtiAiPage: React.FC = () => {
                     setCapturedPhoto(null);
                     setSelectedPhotoIdx(idx);
                   }}
-                  className={`px-3 py-1.5 rounded-[6px] text-sm border ${
+                  className={`px-3 py-1.5 rounded-xl text-sm border ${
                     !capturedPhoto && idx === selectedPhotoIdx
-                      ? 'bg-[#0F6E6A] text-white border-[#0F6E6A]'
-                      : 'bg-white text-[#102A43] border-[#D9E2E3]'
+                      ? 'bg-[#0F8B83] text-white border-[#0F8B83]'
+                      : 'bg-white text-[#102A43] border-[#D8E2EC]'
                   }`}
                 >
                   {ph.stageName || `Photo ${idx + 1}`}
@@ -132,15 +132,15 @@ export const DrishtiAiPage: React.FC = () => {
         </div>
 
         {/* Findings beside photo */}
-        <aside className="lg:col-span-5 bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
-          <div className="border-b border-[#D9E2E3] pb-3">
+        <aside className="lg:col-span-5 bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-4">
+          <div className="border-b border-[#D8E2EC] pb-3">
             <h2 className="text-lg font-semibold text-[#102A43]">Photo findings</h2>
             <p className="text-sm text-[#486581]">
               Officer verification status: <strong className="text-[#B45309]">Not yet verified</strong>
             </p>
           </div>
 
-          <dl className="divide-y divide-[#D9E2E3] text-base">
+          <dl className="divide-y divide-[#D8E2EC] text-base">
             <div className="py-3 flex justify-between gap-4">
               <dt className="text-[#486581]">Source</dt>
               <dd className="font-medium text-[#102A43] text-right">

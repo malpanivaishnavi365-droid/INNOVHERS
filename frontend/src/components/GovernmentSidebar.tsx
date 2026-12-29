@@ -43,6 +43,7 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
         { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
         { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'policy_lab', label: 'Policy Lab', subtitle: 'Live V1–V4 policy updates', icon: <Shield className="h-4 w-4" /> },
         { id: 'projects', label: 'Public works', subtitle: 'All projects & dossiers', icon: <FolderKanban className="h-4 w-4" /> },
         { id: 'analytics', label: 'Analytics', subtitle: 'Trends & budget checks', icon: <BarChart3 className="h-4 w-4" /> },
         { id: 'map', label: 'GIS map', subtitle: 'Location & site map', icon: <Map className="h-4 w-4" /> },
@@ -56,6 +57,7 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
         { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
         { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'policy_lab', label: 'Policy Lab', subtitle: 'Live V1–V4 policy updates', icon: <Shield className="h-4 w-4" /> },
         { id: 'analytics', label: 'Analytics', subtitle: 'SLA & trend analysis', icon: <BarChart3 className="h-4 w-4" /> },
         { id: 'citizen_queue', label: 'Grievances', subtitle: 'Escalations & queue', icon: <ClipboardCheck className="h-4 w-4" /> },
         { id: 'projects', label: 'State works', icon: <FolderKanban className="h-4 w-4" /> },
@@ -70,6 +72,7 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
         { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
         { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'policy_lab', label: 'Policy Lab', subtitle: 'Live V1–V4 policy updates', icon: <Shield className="h-4 w-4" /> },
         { id: 'projects', label: 'District works', icon: <FolderKanban className="h-4 w-4" /> },
         { id: 'map', label: 'GIS map', icon: <Map className="h-4 w-4" /> },
         { id: 'bulk_verification', label: 'Bulk AI check', icon: <Shield className="h-4 w-4" /> },
@@ -98,20 +101,22 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
 
   return (
     <aside
-      className={`hidden lg:flex flex-col bg-[#102A43] text-white border-r border-[#1E3A56] shrink-0 transition-all duration-150 ${
-        collapsed ? 'w-16' : 'w-64'
+      className={`hidden lg:flex flex-col bg-[#0B1729] text-white border-r border-[#163554] shrink-0 transition-all duration-200 ${
+        collapsed ? 'w-[72px]' : 'w-64'
       }`}
     >
-      <div className="px-3 py-3 border-b border-white/10 flex items-center justify-between gap-2">
+      <div className="px-3.5 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
         {collapsed ? (
-          <img src="/branding/nirikshan-eye.svg" alt="NIRIKSHAN" className="h-6 w-auto mx-auto bg-white rounded-[6px] p-0.5" />
+          <img src="/branding/nirikshan-eye.svg" alt="NIRIKSHAN" className="h-6 w-auto mx-auto bg-white rounded-lg p-0.5" />
         ) : (
-          <span className="text-sm font-medium text-[#D9E2E3]">Officer workspace</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#5EEAD4]">
+            Officer workspace
+          </span>
         )}
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="p-1.5 rounded-[6px] hover:bg-white/10 text-[#D9E2E3] ml-auto"
+          className="p-1.5 rounded-lg hover:bg-white/10 text-[#9FB3C8] hover:text-white ml-auto transition-colors"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -127,20 +132,28 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
               type="button"
               onClick={() => onSelectTab(item.id)}
               title={item.label}
-              className={`w-full text-left flex items-start ${
+              className={`relative w-full text-left flex items-start ${
                 collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
-              } rounded-[6px] transition-colors ${
+              } rounded-xl transition-all ${
                 active
-                  ? 'bg-[#0F6E6A] text-white'
-                  : 'text-[#E8EEEF] hover:bg-white/10'
+                  ? 'bg-gradient-to-r from-[#0F8B83]/90 to-[#0F8B83]/60 text-white shadow-[0_6px_20px_-6px_rgba(20,184,166,0.5)] ring-1 ring-[#5EEAD4]/35'
+                  : 'text-[#CBD5E1] hover:bg-white/10 hover:text-white'
               }`}
             >
-              <span className="shrink-0 mt-0.5">{item.icon}</span>
+              {active && !collapsed && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#5EEAD4]"
+                />
+              )}
+              <span className={`shrink-0 mt-0.5 ${active ? 'text-[#CCFBF1]' : 'text-[#5EEAD4]/80'}`}>
+                {item.icon}
+              </span>
               {!collapsed && (
                 <div className="min-w-0">
-                  <div className="text-sm font-medium leading-snug truncate">{item.label}</div>
+                  <div className="text-sm font-semibold leading-snug truncate">{item.label}</div>
                   {item.subtitle && (
-                    <div className={`text-xs leading-tight mt-0.5 truncate ${active ? 'text-white/85' : 'text-[#BCCACE]'}`}>
+                    <div className={`text-[11px] leading-tight mt-0.5 truncate ${active ? 'text-white/85' : 'text-[#829AB1]'}`}>
                       {item.subtitle}
                     </div>
                   )}
@@ -152,9 +165,14 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
       </nav>
 
       {!collapsed && (
-        <div className="p-3 border-t border-white/10 text-xs text-[#BCCACE]">
-          <div>Signed-in role</div>
-          <div className="font-mono text-white mt-0.5">{role}</div>
+        <div className="p-3.5 border-t border-white/10 bg-[#08111F]/60">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#829AB1]">
+            Signed-in role
+          </div>
+          <div className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#5EEAD4]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+            <span>{role}</span>
+          </div>
         </div>
       )}
     </aside>

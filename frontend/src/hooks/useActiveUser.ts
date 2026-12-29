@@ -30,6 +30,7 @@ export type AllowedTab =
   | 'jansanket'
   | 'drishti_ai'
   | 'nyayalens'
+  | 'policy_lab'
   | 'jan_aavashyakta'
   | 'observations'
   | 'citizen_queue'
@@ -42,9 +43,9 @@ export const getTabsForRole = (role: AppRole): AllowedTab[] => {
   switch (role) {
     case 'NIRIKSHAN_ADMIN':
     case 'RISK_ANALYST':
-      return ['dashboard', 'projects', 'map', 'analytics', 'jansanket', 'drishti_ai', 'nyayalens', 'citizen_queue', 'imports', 'bulk_verification', 'observability'];
+      return ['dashboard', 'projects', 'map', 'analytics', 'jansanket', 'drishti_ai', 'nyayalens', 'policy_lab', 'citizen_queue', 'imports', 'bulk_verification', 'observability'];
     case 'DISTRICT_REVIEWER':
-      return ['dashboard', 'projects', 'map', 'jansanket', 'drishti_ai', 'nyayalens', 'citizen_queue', 'imports', 'bulk_verification', 'observability'];
+      return ['dashboard', 'projects', 'map', 'jansanket', 'drishti_ai', 'nyayalens', 'policy_lab', 'citizen_queue', 'imports', 'bulk_verification', 'observability'];
     case 'FIELD_INSPECTOR':
       return ['dashboard', 'drishti_ai', 'map'];
     case 'GUEST':

@@ -8,6 +8,7 @@ import {
   PublicRequestItem,
   ReviewerObservationItem,
 } from '../api/citizen';
+import { PageHeader } from '../components/ui/DesignSystem';
 
 export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
@@ -109,49 +110,47 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
 
   return (
     <div className="space-y-8 text-[#102A43]">
-      <div className="border-b border-[#D9E2E3] pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">Grievance queue</h1>
-          <p className="text-base text-[#334E68] mt-1">
-            Urgent and waiting complaints appear first, followed by the full searchable queue.
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('requests')}
-            className={`px-4 py-2 rounded-[6px] text-sm font-medium ${
-              tab === 'requests'
-                ? 'bg-[#0F6E6A] text-white'
-                : 'bg-white border border-[#D9E2E3] text-[#102A43]'
-            }`}
-          >
-            Complaints ({requests.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('observations')}
-            className={`px-4 py-2 rounded-[6px] text-sm font-medium ${
-              tab === 'observations'
-                ? 'bg-[#0F6E6A] text-white'
-                : 'bg-white border border-[#D9E2E3] text-[#102A43]'
-            }`}
-          >
-            Ground observations ({observations.length})
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="District Officer Review Workspace"
+        title="Grievance queue"
+        description="Urgent and waiting complaints appear first, followed by the full searchable queue."
+        actions={
+          <div className="flex gap-1.5 p-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setTab('requests')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                tab === 'requests'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-sm'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
+              }`}
+            >
+              Complaints ({requests.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('observations')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                tab === 'observations'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-sm'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
+              }`}
+            >
+              Ground observations ({observations.length})
+            </button>
+          </div>
+        }
+      />
 
       {error && (
-        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 text-base text-[#B91C1C] flex items-center gap-2">
+        <div className="bg-white border border-[#B91C1C]/40 rounded-2xl p-4 text-base text-[#B91C1C] flex items-center gap-2">
           <AlertCircle className="h-5 w-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {feedback && (
-        <div className="bg-white border border-[#0F6E6A]/40 rounded-[10px] p-4 text-base text-[#0F6E6A] flex items-center gap-2">
+        <div className="bg-white border border-[#0F8B83]/40 rounded-2xl p-4 text-base text-[#0F8B83] flex items-center gap-2">
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -160,13 +159,13 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       {tab === 'requests' ? (
         <div className="space-y-8">
           {/* Urgent & Human Review First */}
-          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#D9E2E3] flex items-center justify-between">
+          <section className="bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D8E2EC] flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-[#102A43]">Urgent &amp; waiting for review</h2>
                 <p className="text-sm text-[#486581]">Handle these items first</p>
               </div>
-              <span className="px-2.5 py-1 rounded-[6px] bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
+              <span className="px-2.5 py-1 rounded-xl bg-[#FEF3C7] text-[#B45309] text-sm font-medium">
                 {urgentRequests.length} urgent
               </span>
             </div>
@@ -176,13 +175,13 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
             ) : urgentRequests.length === 0 ? (
               <div className="p-6 text-base text-[#486581]">No urgent complaints waiting for review.</div>
             ) : (
-              <div className="divide-y divide-[#D9E2E3]">
+              <div className="divide-y divide-[#D8E2EC]">
                 {urgentRequests.slice(0, 6).map((r) => (
                   <div key={r.id} className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold text-[#102A43]">{r.referenceId}</span>
-                        <span className="px-2 py-0.5 rounded-[6px] bg-[#FEE2E2] text-[#B91C1C] text-xs font-medium">
+                        <span className="px-2 py-0.5 rounded-xl bg-[#FEE2E2] text-[#B91C1C] text-xs font-medium">
                           {r.status}
                         </span>
                       </div>
@@ -195,14 +194,14 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
-                        className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-sm font-medium"
+                        className="px-3.5 py-2 rounded-xl bg-[#0F8B83] hover:bg-[#0B6E68] text-white text-sm font-medium"
                       >
                         Approve &amp; verify
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRequestAction(r.id, 'CLARIFICATION_REQUIRED', 'CLARIFICATION_NEEDED')}
-                        className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] text-sm font-medium"
+                        className="px-3.5 py-2 rounded-xl border border-[#D8E2EC] bg-white hover:bg-[#F3F6FA] text-[#102A43] text-sm font-medium"
                       >
                         Ask citizen
                       </button>
@@ -214,8 +213,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           </section>
 
           {/* Full Table with Filters */}
-          <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-            <div className="p-5 border-b border-[#D9E2E3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <section className="bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+            <div className="p-5 border-b border-[#D8E2EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-[#102A43]">All complaints ({filteredRequests.length})</h2>
               <div className="flex flex-wrap gap-2">
                 <div className="relative">
@@ -249,7 +248,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#D9E2E3] bg-[#F7F9F8] text-sm font-semibold text-[#334E68]">
+                      <tr className="border-b border-[#D8E2EC] bg-[#F3F6FA] text-sm font-semibold text-[#334E68]">
                         <th className="py-3 px-4">Reference</th>
                         <th className="py-3 px-4">Complaint</th>
                         <th className="py-3 px-4">Location</th>
@@ -257,9 +256,9 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                         <th className="py-3 px-4">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#D9E2E3] text-base">
+                    <tbody className="divide-y divide-[#D8E2EC] text-base">
                       {filteredRequests.map((r) => (
-                        <tr key={r.id} className="hover:bg-[#F7F9F8]">
+                        <tr key={r.id} className="hover:bg-[#F3F6FA]">
                           <td className="py-3.5 px-4 font-mono text-sm font-medium">{r.referenceId}</td>
                           <td className="py-3.5 px-4">
                             <div className="font-medium text-[#102A43]">{r.title}</div>
@@ -273,7 +272,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleRequestAction(r.id, 'UNDER_VERIFICATION', 'APPROVED_PUBLIC')}
-                              className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                              className="px-3 py-1.5 rounded-xl bg-[#0F8B83] text-white text-sm font-medium"
                             >
                               Approve
                             </button>
@@ -285,7 +284,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                 </div>
 
                 {/* Mobile list */}
-                <div className="md:hidden divide-y divide-[#D9E2E3]">
+                <div className="md:hidden divide-y divide-[#D8E2EC]">
                   {filteredRequests.map((r) => (
                     <div key={r.id} className="p-4 space-y-2">
                       <div className="flex justify-between text-sm">
@@ -304,7 +303,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           </section>
         </div>
       ) : (
-        <section className="bg-white border border-[#D9E2E3] rounded-[10px] divide-y divide-[#D9E2E3]">
+        <section className="bg-white border border-[#D8E2EC] rounded-2xl divide-y divide-[#D8E2EC]">
           {observations.length === 0 ? (
             <div className="p-6 text-base text-[#486581]">No ground observations waiting for review.</div>
           ) : (
@@ -321,14 +320,14 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleObservationAction(obs.id, 'VERIFIED', 'APPROVED_PUBLIC')}
-                    className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
+                    className="px-3.5 py-2 rounded-xl bg-[#0F8B83] text-white text-sm font-medium"
                   >
                     Verify
                   </button>
                   <button
                     type="button"
                     onClick={() => handleObservationAction(obs.id, 'REJECTED', 'REJECTED')}
-                    className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-sm font-medium"
+                    className="px-3.5 py-2 rounded-xl border border-[#D8E2EC] bg-white text-[#102A43] text-sm font-medium"
                   >
                     Reject
                   </button>

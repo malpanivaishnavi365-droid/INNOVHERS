@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchSanitizedObservability, SanitizedTraceItem } from '../api/agentic';
+import { PageHeader } from '../components/ui/DesignSystem';
 
 export const NyayaLensPage: React.FC = () => {
   const [traces, setTraces] = useState<SanitizedTraceItem[]>([]);
@@ -34,37 +35,36 @@ export const NyayaLensPage: React.FC = () => {
 
   return (
     <div className="space-y-8 text-[#102A43]">
-      <div className="border-b border-[#D9E2E3] pb-5">
-        <h1 className="text-2xl sm:text-3xl font-semibold text-[#102A43]">NyayaLens</h1>
-        <p className="text-base text-[#334E68] mt-1">
-          Why this decision? See the decision, the reason, the rule used, and whether a human reviewed it.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Explainability & Decision Audit"
+        title="NyayaLens"
+        description="Why this decision? See the decision, the reason, the rule used, and whether a human reviewed it."
+      />
 
       {error && (
-        <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 text-base text-[#B91C1C]">
+        <div className="bg-white border border-[#B91C1C]/40 rounded-2xl p-4 text-base text-[#B91C1C]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-6 text-base text-[#486581]">
+        <div className="bg-white border border-[#D8E2EC] rounded-2xl p-6 text-base text-[#486581]">
           Loading decision records...
         </div>
       ) : traces.length === 0 ? (
-        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-8 text-base text-[#486581]">
+        <div className="bg-white border border-[#D8E2EC] rounded-2xl p-8 text-base text-[#486581]">
           No AI decisions have been recorded yet. Submit a complaint to see the decision trail here.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Selected decision explanation */}
-          <div className="lg:col-span-5 bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
-            <h2 className="text-lg font-semibold text-[#102A43] border-b border-[#D9E2E3] pb-3">
+          <div className="lg:col-span-5 bg-white border border-[#D8E2EC] rounded-2xl p-5 space-y-4">
+            <h2 className="text-lg font-semibold text-[#102A43] border-b border-[#D8E2EC] pb-3">
               Why this decision?
             </h2>
 
             {selectedTrace && (
-              <dl className="divide-y divide-[#D9E2E3] text-base">
+              <dl className="divide-y divide-[#D8E2EC] text-base">
                 <div className="py-3">
                   <dt className="text-sm text-[#486581]">The decision</dt>
                   <dd className="font-semibold text-[#102A43] mt-1">{selectedTrace.executionResult}</dd>
@@ -85,10 +85,10 @@ export const NyayaLensPage: React.FC = () => {
                   <dt className="text-sm text-[#486581]">Human review</dt>
                   <dd>
                     <span
-                      className={`px-2.5 py-1 rounded-[6px] text-sm font-medium ${
+                      className={`px-2.5 py-1 rounded-xl text-sm font-medium ${
                         isHumanReviewed(selectedTrace)
                           ? 'bg-[#FEF3C7] text-[#B45309]'
-                          : 'bg-[#F7F9F8] text-[#0F6E6A] border border-[#D9E2E3]'
+                          : 'bg-[#F3F6FA] text-[#0F8B83] border border-[#D8E2EC]'
                       }`}
                     >
                       {isHumanReviewed(selectedTrace) ? 'Sent to human reviewer' : 'Standard routing'}
@@ -104,13 +104,13 @@ export const NyayaLensPage: React.FC = () => {
           </div>
 
           {/* Full list/table of decisions */}
-          <div className="lg:col-span-7 bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#D9E2E3]">
+          <div className="lg:col-span-7 bg-white border border-[#D8E2EC] rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D8E2EC]">
               <h2 className="text-lg font-semibold text-[#102A43]">Recent system decisions</h2>
               <p className="text-sm text-[#486581]">Select any row to read the full explanation</p>
             </div>
 
-            <div className="divide-y divide-[#D9E2E3]">
+            <div className="divide-y divide-[#D8E2EC]">
               {traces.map((t) => {
                 const active = selectedTrace?.traceId === t.traceId && selectedTrace?.executedAt === t.executedAt;
                 return (
@@ -119,7 +119,7 @@ export const NyayaLensPage: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedTrace(t)}
                     className={`w-full text-left px-5 py-3.5 transition-colors ${
-                      active ? 'bg-[#F7F9F8] border-l-4 border-l-[#0F6E6A]' : 'hover:bg-[#F7F9F8]'
+                      active ? 'bg-[#F3F6FA] border-l-4 border-l-[#0F8B83]' : 'hover:bg-[#F3F6FA]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">

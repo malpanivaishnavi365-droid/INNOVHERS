@@ -73,10 +73,24 @@ export interface CitizenIntakeResult {
   };
   policyEvaluation: {
     sensitiveCase: boolean;
+    identityProtected?: boolean;
     confidenceBand: string;
     outcome: string;
     humanReviewRequired: boolean;
     policyReason: string;
+    activePolicyVersion?: string | null;
+    effectiveDepartmentId?: string | null;
+    effectiveDepartmentName?: string | null;
+    effectiveOwner?: string | null;
+    effectiveSlaDays?: number | null;
+    effectiveDueDate?: string | null;
+    ruleSource?: string | null;
+    evidenceMode?: string | null;
+    escalationHours?: string | null;
+    requiredFields?: string[];
+    missingFields?: { fieldId: string; prompt: string; type: string; constraint?: string }[];
+    invalidFields?: { fieldId: string; prompt: string; reason: string; constraint?: string }[];
+    mockWebhookId?: string | null;
   };
   gisValidation?: {
     jurisdictionStatus: string;

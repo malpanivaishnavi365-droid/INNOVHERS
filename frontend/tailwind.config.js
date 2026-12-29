@@ -17,9 +17,25 @@ export default {
           'sans-serif',
         ],
         serif: ['"Source Serif 4"', 'Georgia', 'serif'],
-        display: ['"Source Serif 4"', 'Georgia', 'serif'],
+        display: ['"Plus Jakarta Sans"', '"Public Sans"', '"Noto Sans Devanagari"', 'sans-serif'],
+        heading: ['"Plus Jakarta Sans"', '"Public Sans"', '"Noto Sans Devanagari"', 'sans-serif'],
       },
       colors: {
+        civic: {
+          midnight: '#0B1729',
+          navy: '#102A43',
+          navySoft: '#163554',
+          teal: '#0F8B83',
+          tealDark: '#0B6E68',
+          brightTeal: '#14B8A6',
+          tealGlow: '#2DD4BF',
+          bg: '#F3F6FA',
+          surface: '#FFFFFF',
+          line: '#D8E2EC',
+          lineSoft: '#E6EDF5',
+          muted: '#486581',
+          subtle: '#627D98',
+        },
         nirikshan: {
           navy: '#102A43',
           teal: '#159D98',
@@ -62,6 +78,39 @@ export default {
       boxShadow: {
         civic: '0 1px 2px rgba(16, 42, 67, 0.04)',
         civicMd: '0 1px 3px rgba(16, 42, 67, 0.06)',
+        glass: '0 8px 32px rgba(11, 23, 41, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.65)',
+        glassDark: '0 18px 45px rgba(3, 9, 20, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+        civic3d: '0 14px 34px -10px rgba(11, 23, 41, 0.14), 0 4px 12px -4px rgba(15, 139, 131, 0.08)',
+        tealGlow: '0 0 28px rgba(20, 184, 166, 0.28)',
+      },
+      keyframes: {
+        'fade-up': {
+          '0%': { opacity: '0', transform: 'translateY(14px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'float-slow': {
+          '0%, 100%': { transform: 'translateY(0px)' },
+          '50%': { transform: 'translateY(-8px)' },
+        },
+        'pulse-ring': {
+          '0%': { transform: 'scale(0.9)', opacity: '0.85' },
+          '100%': { transform: 'scale(1.85)', opacity: '0' },
+        },
+        shimmer: {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+        'scan-line': {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(200%)' },
+        },
+      },
+      animation: {
+        'fade-up': 'fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'float-slow': 'float-slow 6s ease-in-out infinite',
+        'pulse-ring': 'pulse-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite',
+        shimmer: 'shimmer 2.2s linear infinite',
+        'scan-line': 'scan-line 2.8s ease-in-out infinite',
       },
     },
   },

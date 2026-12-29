@@ -22,6 +22,7 @@ from app.agents.batch_grievance_processor import (
     process_grievance_batch,
 )
 from app.data.dataset_loader import DATASET_REGISTRY
+from app.policy_lab.engine import POLICY_LAB, evaluate_policy_case
 from app.engines.orchestrator import run_assessment
 from app.engines.bulk_verifier import (
     BulkAssessmentRequest,
@@ -224,6 +225,60 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
             evidenceCompleteness=0.7 if not draft.missingInformation else 0.4,
         )
     )
+    # Enrich with active HackFusion Live Policy Update Lab snapshot (V1 / V2 / V3 / V4)
+    effective_taluka = request.taluka or draft.tehsil or draft.block or draft.district or "Nanded"
+    lab_eval = None
+    if draft.categoryId and draft.categoryId in POLICY_LAB.active_snapshot.categories:
+        lab_eval = evaluate_policy_case(
+            POLICY_LAB.active_snapshot,
+            category_id=draft.categoryId,
+            taluka=effective_taluka,
+            submitted_on="2026-12-29",
+            answers_json=request.answersJson,
+            reference_date="2026-12-29",
+        )
+        policy.activePolicyVersion = lab_eval["policyVersion"]
+        policy.effectiveDepartmentId = lab_eval["effectiveDepartmentId"]
+        policy.effectiveDepartmentName = lab_eval["effectiveDepartmentName"]
+        policy.effectiveOwner = lab_eval["effectiveOwner"]
+        policy.effectiveSlaDays = lab_eval["effectiveSlaDays"]
+        policy.effectiveDueDate = lab_eval["dueDate"]
+        policy.ruleSource = lab_eval["ruleSource"]
+        policy.evidenceMode = lab_eval["evidenceMode"]
+        policy.escalationHours = lab_eval["escalationHours"]
+        policy.requiredFields = lab_eval["requiredFields"]
+        policy.missingFields = lab_eval["missingFields"]
+        policy.invalidFields = lab_eval["invalidFields"]
+        policy.mockWebhookId = lab_eval["mockWebhookId"]
+        draft.recommendedDepartmentCode = lab_eval["effectiveDepartmentId"]
+        if lab_eval["humanReviewRequired"]:
+            policy.humanReviewRequired = True
+            policy.outcome = "MANDATORY_HUMAN_REVIEW" if (lab_eval["sensitive"] or lab_eval["identityHiding"]) else policy.outcome
+            policy.autoClosePermitted = False
+            policy.identityProtected = bool(policy.identityProtected or lab_eval["identityProtected"])
+        if lab_eval["localRuleMatched"]:
+            policy.policyReason = (
+                f"[{lab_eval['policyVersion']} {lab_eval['ruleSource']}] Routed to {lab_eval['effectiveDepartmentId']} "
+                f"({lab_eval['effectiveDepartmentName']}), SLA={lab_eval['effectiveSlaDays']}d (due {lab_eval['dueDate']}). "
+                + policy.policyReason
+            )
+        else:
+            policy.policyReason = (
+                f"[{lab_eval['policyVersion']}] {lab_eval['effectiveDepartmentId']} ({lab_eval['effectiveDepartmentName']}), "
+                f"SLA={lab_eval['effectiveSlaDays']}d (due {lab_eval['dueDate']}), evidence={lab_eval['evidenceMode']}, "
+                f"escalation={lab_eval['escalationHours']}. " + policy.policyReason
+            )
+        for mf in lab_eval["missingFields"]:
+            q = f"[{lab_eval['policyVersion']} required: {mf['fieldId']}] {mf['prompt']} ({mf['type']}{', ' + mf['constraint'] if mf.get('constraint') else ''})"
+            if q not in follow_ups:
+                follow_ups.append(q)
+            if mf["fieldId"] not in draft.missingInformation:
+                draft.missingInformation.append(mf["fieldId"])
+        for inv in lab_eval["invalidFields"]:
+            q = f"[{lab_eval['policyVersion']} invalid: {inv['fieldId']}] {inv['reason']}"
+            if q not in follow_ups:
+                follow_ups.append(q)
+
     record_agent_span(
         trace_id,
         "PolicyAgent",
@@ -232,7 +287,7 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         confidence=classification.confidence,
         policy_reason=policy.policyReason,
         policy_outcome=policy.outcome,
-        output_summary=f"outcome={policy.outcome}, sensitive={policy.sensitiveCase}",
+        output_summary=f"version={policy.activePolicyVersion or 'V1'}, dept={policy.effectiveDepartmentId}, outcome={policy.outcome}, sensitive={policy.sensitiveCase}",
     )
 
     t4 = SpanTimer()
@@ -263,11 +318,12 @@ async def citizen_intake_orchestration(request: CitizenIntakeRequest):
         if str(r.get("category") or "").upper() == draft.category.upper()
     ]
     rule = DATASET_REGISTRY.get_rule(draft.categoryId) if draft.categoryId else None
+    effective_sla_days = (lab_eval["effectiveSlaDays"] if lab_eval else (rule.sla_days if rule else 0))
     sla_pred = run_sla_prediction(
         SlaPredictionRequest(
             referenceId=trace_id,
             ageHours=0.0,
-            slaDeadlineHours=float(rule.sla_days * 24 if rule else 0),
+            slaDeadlineHours=float(effective_sla_days * 24),
             departmentPendingCount=len(dup_result.relatedReferences),
             historicalSampleCount=len(hist_matches),
         )
@@ -564,3 +620,237 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
         message=msg,
         error=meta.error,
     )
+
+
+# ==============================================================================
+# HackFusion 4.0 — Live Policy Update Lab (V1 -> V2 -> V3 -> V4 + invalid_V3)
+# Never imports policy_cases.csv; preserves original 800 history rows.
+# ==============================================================================
+from typing import Any, Dict, Optional
+from fastapi import File, Form, UploadFile
+from pydantic import BaseModel
+from app.policy_lab.engine import POLICY_LAB, evaluate_policy_case
+
+
+class PolicyLabEvalRequest(BaseModel):
+    categoryId: str
+    taluka: str = "Nanded"
+    submittedOn: str = "2026-12-26"
+    answersJson: Any = None
+    referenceDate: str = "2026-12-29"
+    escalationLevel: int = 0
+
+
+class PolicyLabOpenCaseRequest(BaseModel):
+    caseId: str
+    title: str
+    categoryId: str
+    taluka: str = "Nanded"
+    locality: str = ""
+    submittedOn: str = "2026-12-26"
+    answersJson: Dict[str, Any] = {}
+
+
+class PolicyLabEscalationRequest(BaseModel):
+    triggerId: str
+    reason: str = "Dispute or missed deadline"
+
+
+@api_router.get("/ai/policy-lab/status", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_status():
+    return POLICY_LAB.status()
+
+
+@api_router.post("/ai/policy-lab/activate/{version}", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_activate(version: str):
+    return POLICY_LAB.activate_preset(version)
+
+
+@api_router.post("/ai/policy-lab/test-invalid/{scenario}", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_test_invalid(scenario: str):
+    return POLICY_LAB.test_invalid_v3(scenario)
+
+
+@api_router.post("/ai/policy-lab/evaluate", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_evaluate(request: PolicyLabEvalRequest):
+    return evaluate_policy_case(
+        POLICY_LAB.active_snapshot,
+        category_id=request.categoryId,
+        taluka=request.taluka,
+        submitted_on=request.submittedOn,
+        answers_json=request.answersJson,
+        reference_date=request.referenceDate,
+        escalation_level=request.escalationLevel,
+    )
+
+
+@api_router.post("/ai/policy-lab/upload", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_upload(
+    version: str = Form(...),
+    departmentsFile: UploadFile = File(...),
+    categoriesFile: UploadFile = File(...),
+    localRulesFile: Optional[UploadFile] = File(None),
+    fieldsFile: Optional[UploadFile] = File(None),
+):
+    dept_csv = (await departmentsFile.read()).decode("utf-8-sig")
+    cat_csv = (await categoriesFile.read()).decode("utf-8-sig")
+    local_csv = (await localRulesFile.read()).decode("utf-8-sig") if localRulesFile else None
+    fields_csv = (await fieldsFile.read()).decode("utf-8-sig") if fieldsFile else None
+    return POLICY_LAB.activate_bundle(
+        version.strip(),
+        dept_csv=dept_csv,
+        cat_csv=cat_csv,
+        local_csv=local_csv,
+        fields_csv=fields_csv,
+    )
+
+
+@api_router.post("/ai/policy-lab/open-cases", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_add_open_case(request: PolicyLabOpenCaseRequest):
+    from app.policy_lab.engine import OpenDemoCase
+
+    case = OpenDemoCase(
+        case_id=request.caseId.strip(),
+        title=request.title.strip(),
+        category_id=request.categoryId.strip(),
+        taluka=request.taluka.strip(),
+        locality=request.locality.strip(),
+        submitted_on=request.submittedOn.strip(),
+        answers_json=request.answersJson or {},
+    )
+    POLICY_LAB.open_cases[case.case_id] = case
+    POLICY_LAB._reevaluate_all_open_cases(record_diff=False)
+    return {"status": "SAVED", "openCases": POLICY_LAB.list_open_cases()}
+
+
+@api_router.post("/ai/policy-lab/open-cases/{case_id}/trigger-escalation", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_trigger_escalation(case_id: str, request: PolicyLabEscalationRequest):
+    return POLICY_LAB.trigger_escalation(case_id, request.triggerId, request.reason)
+
+
+@api_router.post("/ai/policy-lab/compare", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_compare(request: PolicyLabEvalRequest):
+    """Evaluates the exact same complaint query side-by-side across V1, V2, V3, and V4 without mutating active state."""
+    from pathlib import Path
+    from app.policy_lab.engine import get_updates_dir, validate_and_build_snapshot
+
+    results = []
+    v1_dir = Path(__file__).resolve().parents[2] / "data"
+    v1_snap, _ = validate_and_build_snapshot(
+        "V1",
+        dept_csv=(v1_dir / "department_directory.csv").read_text(encoding="utf-8-sig"),
+        cat_csv=(v1_dir / "grievance_category_master.csv").read_text(encoding="utf-8-sig"),
+    )
+    if v1_snap:
+        results.append(
+            evaluate_policy_case(
+                v1_snap,
+                category_id=request.categoryId,
+                taluka=request.taluka,
+                submitted_on=request.submittedOn,
+                answers_json=request.answersJson,
+                reference_date=request.referenceDate,
+            )
+        )
+
+    base = get_updates_dir()
+    for ver in ("V2", "V3", "V4"):
+        folder = base / ver
+        if not folder.is_dir():
+            continue
+        snap, errs = validate_and_build_snapshot(
+            ver,
+            dept_csv=(folder / "department_directory.csv").read_text(encoding="utf-8-sig"),
+            cat_csv=(folder / "grievance_category_master.csv").read_text(encoding="utf-8-sig"),
+            local_csv=(folder / "local_rules.csv").read_text(encoding="utf-8-sig") if (folder / "local_rules.csv").is_file() else None,
+            fields_csv=(folder / "fields.csv").read_text(encoding="utf-8-sig") if (folder / "fields.csv").is_file() else None,
+        )
+        if snap and not errs:
+            results.append(
+                evaluate_policy_case(
+                    snap,
+                    category_id=request.categoryId,
+                    taluka=request.taluka,
+                    submitted_on=request.submittedOn,
+                    answers_json=request.answersJson,
+                    reference_date=request.referenceDate,
+                )
+            )
+    return {"activeVersion": POLICY_LAB.active_snapshot.version, "comparisons": results}
+
+
+@api_router.post("/ai/policy-lab/verify-cases/{version}", status_code=status.HTTP_200_OK, tags=["Policy Lab"])
+async def policy_lab_verify_cases(version: str, limit: int = Query(500, ge=10, le=8000)):
+    """Read-only batch check of supplied policy_cases.csv; NEVER imports rows as policy or history."""
+    import csv as _csv
+    from app.policy_lab.engine import get_updates_dir, validate_and_build_snapshot
+
+    ver = version.strip().upper()
+    folder = get_updates_dir() / ver
+    cases_path = folder / "policy_cases.csv"
+    if not cases_path.is_file():
+        raise HTTPException(status_code=404, detail=f"policy_cases.csv not found for {ver}")
+
+    snap, errs = validate_and_build_snapshot(
+        ver,
+        dept_csv=(folder / "department_directory.csv").read_text(encoding="utf-8-sig"),
+        cat_csv=(folder / "grievance_category_master.csv").read_text(encoding="utf-8-sig"),
+        local_csv=(folder / "local_rules.csv").read_text(encoding="utf-8-sig") if (folder / "local_rules.csv").is_file() else None,
+        fields_csv=(folder / "fields.csv").read_text(encoding="utf-8-sig") if (folder / "fields.csv").is_file() else None,
+    )
+    if snap is None:
+        raise HTTPException(status_code=400, detail=f"Invalid policy snapshot {ver}: {errs}")
+
+    checked = local_matches = protected = missing_cnt = invalid_cnt = unsafe_auto_closes = 0
+    sample_rows = []
+    with cases_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        for row in _csv.DictReader(fh):
+            if checked >= limit:
+                break
+            out = evaluate_policy_case(
+                snap,
+                category_id=row["category_id"],
+                taluka=row["taluka"],
+                submitted_on=row["submitted_on"],
+                answers_json=row["answers_json"],
+                reference_date="2026-12-29",
+            )
+            checked += 1
+            if out.get("localRuleMatched"):
+                local_matches += 1
+            if out.get("identityProtected"):
+                protected += 1
+                if out.get("autoClosePermitted"):
+                    unsafe_auto_closes += 1
+            if out.get("missingFields"):
+                missing_cnt += 1
+            if out.get("invalidFields"):
+                invalid_cnt += 1
+            if len(sample_rows) < 5:
+                sample_rows.append({
+                    "testId": row.get("test_id"),
+                    "state": row.get("state"),
+                    "categoryId": row.get("category_id"),
+                    "taluka": row.get("taluka"),
+                    "dept": out.get("effectiveDepartmentId"),
+                    "dueDate": out.get("dueDate"),
+                    "review": out.get("humanReviewRequired"),
+                    "protected": out.get("identityProtected"),
+                    "missing": [m["fieldId"] for m in out.get("missingFields", [])],
+                    "invalid": [i["fieldId"] for i in out.get("invalidFields", [])],
+                    "evidenceMode": out.get("evidenceMode"),
+                    "escalation": out.get("escalationHours"),
+                })
+
+    return {
+        "version": ver,
+        "checkedRows": checked,
+        "localRuleMatches": local_matches,
+        "protectedCases": protected,
+        "unsafeAutoCloses": unsafe_auto_closes,
+        "casesWithMissingFields": missing_cnt,
+        "casesWithInvalidFields": invalid_cnt,
+        "readOnlyNote": "Evaluated read-only; policy_cases.csv was NOT imported as policy or history.",
+        "samples": sample_rows,
+    }
+

@@ -329,29 +329,36 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-[#315B48]">
+    <div className="space-y-6 animate-fade-up">
+      {/* Dark Futuristic Header Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-[#0B1729] text-white border border-[#14B8A6]/25 shadow-civic3d p-6 md:p-8 space-y-5">
+        <div className="absolute inset-0 civic-grid-bg opacity-35 pointer-events-none" aria-hidden="true" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-20 right-16 h-56 w-56 rounded-full bg-[#14B8A6]/20 blur-3xl pointer-events-none"
+        />
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
               Citizen Development Request Board
             </div>
-            <h1 className="text-2xl font-extrabold text-[#343A35]">
-              Jan Aavashyakta — जन आवश्यकता
+            <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+              Jan Aavashyakta — <span className="text-[#5EEAD4]">जन आवश्यकता</span>
             </h1>
-            <p className="text-xs text-[#5B635D] max-w-2xl mt-1">
+            <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
               Submit and explore community development needs for your village or locality.
               Submissions are reviewed for completeness and eligibility—this is not an official government grievance portal or a guarantee of MPLADS funding.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md shrink-0">
             <button
               onClick={() => setSection('board')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 section === 'board'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-tealGlow'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
               }`}
             >
               <ListChecks className="h-3.5 w-3.5" />
@@ -359,10 +366,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </button>
             <button
               onClick={() => setSection('submit')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 section === 'submit'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-tealGlow'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
               }`}
             >
               <FilePlus2 className="h-3.5 w-3.5" />
@@ -370,10 +377,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </button>
             <button
               onClick={() => setSection('track')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 section === 'track'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-[#14B8A6] text-[#0B1729] shadow-tealGlow'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
               }`}
             >
               <Search className="h-3.5 w-3.5" />
@@ -381,10 +388,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </button>
             <button
               onClick={() => setSection('account')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 section === 'account'
-                  ? 'bg-[#0755B8] text-white border-[#0755B8]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
+                  ? 'bg-white text-[#0B1729] shadow-sm'
+                  : 'text-[#E6EDF5] hover:bg-white/10'
               }`}
             >
               <span>Citizen OTP Dashboard</span>
@@ -392,23 +399,23 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
           </div>
         </div>
 
-        <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-xl p-3 text-[11px] text-[#875B1E] flex items-start gap-2">
-          <ShieldAlert className="h-4 w-4 text-[#C18B45] shrink-0 mt-0.5" />
+        <div className="relative bg-[#FEF3C7]/15 border border-[#FCD34D]/35 rounded-xl p-3.5 text-xs text-[#FEF3C7] flex items-start gap-2.5 backdrop-blur-md">
+          <ShieldAlert className="h-4 w-4 text-[#FCD34D] shrink-0 mt-0.5" />
           <span>
             <strong>Important Distinction:</strong> Accepting a citizen request for further consideration does <strong>not</strong> make it an approved or sanctioned MPLADS work. Official sanction requires MP recommendation and District Authority approval.
           </span>
         </div>
-      </div>
+      </section>
 
       {/* SECTION 1: PUBLIC BOARD */}
       {section === 'board' && (
-        <div className="space-y-4">
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
+        <div className="space-y-5">
+          <div className="civic-glass rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
             <div className="flex flex-wrap gap-3 items-center">
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs font-medium text-[#343A35]"
+                className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-3.5 py-2 text-xs font-semibold text-[#0B1729] focus:outline-none focus:border-[#0F8B83] focus:bg-white"
               >
                 <option value="ALL">All Categories</option>
                 {DEVELOPMENT_CATEGORIES.map((c) => (
@@ -420,64 +427,64 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
                 placeholder="Filter by district..."
-                className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs text-[#343A35]"
+                className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-3.5 py-2 text-xs text-[#0B1729] placeholder-[#627D98] focus:outline-none focus:border-[#0F8B83] focus:bg-white"
               />
             </div>
-            <div className="text-[11px] text-[#5B635D]">
+            <div className="text-[11px] font-medium text-[#486581]">
               Showing only moderated &amp; approved-for-publication requests
             </div>
           </div>
 
           {boardError && (
-            <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-xl p-4 text-xs text-[#875B1E] flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-[#C18B45] shrink-0" />
+            <div className="bg-[#FEF3C7]/70 border border-[#FCD34D] rounded-2xl p-4 text-xs text-[#92400E] flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 text-[#B45309] shrink-0" />
               <span>{boardError}</span>
             </div>
           )}
 
           {!boardLoading && !boardError && requests.length === 0 && (
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-8 text-center text-xs text-[#5B635D]">
+            <div className="civic-panel-3d p-10 text-center text-sm text-[#486581]">
               No moderated public development requests found yet. Submit a new community need or check back after moderation.
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {requests.map((req) => (
-              <div key={req.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
+              <div key={req.id} className="civic-panel-3d p-5 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-[#315B48] bg-[#E8EFEA] px-2 py-0.5 rounded border border-[#BCD2C4]">
+                  <span className="font-mono text-[11px] font-bold text-[#0B6E68] bg-[#E6FAF7] px-2.5 py-0.5 rounded-lg border border-[#99E6DC]">
                     {req.referenceId}
                   </span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E5E1D7] text-[#343A35]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F3F6FA] border border-[#D8E2EC] text-[#102A43]">
                     {req.status.replace(/_/g, ' ')}
                   </span>
                 </div>
-                <h3 className="text-sm font-bold text-[#343A35]">{req.title}</h3>
-                <p className="text-xs text-[#5B635D] leading-relaxed">{req.description}</p>
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#5B635D]">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-[#315B48]" />
+                <h3 className="text-base font-bold text-[#0B1729] leading-snug">{req.title}</h3>
+                <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">{req.description}</p>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-[#486581]">
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-[#0F8B83]" />
                     {req.villageLocality}, {req.district}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-[#C18B45]" />
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-[#D97706]" />
                     {new Date(req.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <div className="pt-2 border-t border-[#E5E1D7] flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-[#E6EDF5] flex items-center justify-between gap-2">
                   <button
                     onClick={() => handleSupport(req.referenceId)}
-                    className="px-3 py-1.5 rounded-lg bg-[#E8EFEA] hover:bg-[#D5E3DA] text-[#264839] text-xs font-semibold flex items-center gap-1.5 transition"
+                    className="px-3.5 py-2 rounded-xl bg-[#E6FAF7] hover:bg-[#0F8B83] text-[#0B6E68] hover:text-white border border-[#99E6DC] text-xs font-bold flex items-center gap-1.5 transition-all"
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
                     <span>Support ({req.supportCount})</span>
                   </button>
-                  <span className="text-[10px] text-[#5B635D]">
+                  <span className="text-[11px] font-medium text-[#627D98]">
                     Category: {req.category.replace(/_/g, ' ')}
                   </span>
                 </div>
                 {supportMessages[req.referenceId] && (
-                  <div className="text-[10px] text-[#5B635D] bg-[#FAF8F5] p-2 rounded border border-[#E5E1D7]">
+                  <div className="text-[11px] text-[#0B6E68] bg-[#E6FAF7]/70 p-2.5 rounded-xl border border-[#99E6DC]">
                     {supportMessages[req.referenceId]}
                   </div>
                 )}
@@ -512,40 +519,40 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
               setPeopleAffected('');
             }}
           />
-          <form onSubmit={handleSubmit} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#343A35]">{t.formHeading}</h2>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFF5FD] text-[#0755B8] border border-[#C8DCF7]">
+          <form onSubmit={handleSubmit} className="civic-panel-3d p-6 md:p-7 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6EDF5] pb-4">
+            <h2 className="text-lg font-bold text-[#0B1729]">{t.formHeading}</h2>
+            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#E6FAF7] text-[#0B6E68] border border-[#99E6DC]">
               {formLang === 'mr' ? 'मराठी' : formLang === 'hi' ? 'हिन्दी' : 'English'}
             </span>
           </div>
 
           {createdResult && (
-            <div className="bg-[#E8EFEA] border border-[#BCD2C4] rounded-xl p-4 space-y-2 text-xs text-[#264839]">
-              <div className="flex items-center gap-2 font-bold">
-                <CheckCircle2 className="h-4 w-4 text-[#315B48]" />
+            <div className="bg-[#E6FAF7] border border-[#99E6DC] rounded-2xl p-5 space-y-2 text-xs text-[#0B6E68]">
+              <div className="flex items-center gap-2 font-bold text-sm">
+                <CheckCircle2 className="h-4.5 w-4.5 text-[#0F8B83]" />
                 <span>{t.successTitle}</span>
               </div>
               <div>
-                <strong>{t.referenceIdLabel}</strong> <span className="font-mono">{createdResult.referenceId}</span>
+                <strong>{t.referenceIdLabel}</strong> <span className="font-mono font-bold">{createdResult.referenceId}</span>
               </div>
               <div>
                 <strong>{t.trackingTokenLabel}</strong>{' '}
-                <span className="font-mono bg-white px-2 py-0.5 rounded border border-[#BCD2C4]">{createdResult.trackingToken}</span>
+                <span className="font-mono bg-white px-2.5 py-1 rounded-lg border border-[#99E6DC]">{createdResult.trackingToken}</span>
               </div>
               <div className="text-[11px]">{createdResult.disclaimer}</div>
             </div>
           )}
 
           {submitError && (
-            <div className="bg-[#F9ECE8] border border-[#E2C5BD] rounded-xl p-3 text-xs text-[#874532]">
+            <div className="bg-[#FEF2F2] border border-[#FCA5A5] rounded-xl p-3.5 text-xs text-[#991B1B]">
               {submitError}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">{t.titleLabel}</label>
+              <label className="block font-semibold text-[#0B1729] mb-1">{t.titleLabel}</label>
               <input
                 required
                 minLength={5}
@@ -553,28 +560,28 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t.titlePlaceholder}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">{t.categoryLabel}</label>
+              <label className="block font-semibold text-[#0B1729] mb-1">{t.categoryLabel}</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               >
                 {DEVELOPMENT_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>{t.categories[c.value] || c.label}</option>
                 ))}
               </select>
-              <span className="text-[10px] text-[#5B635D]">
+              <span className="text-[10px] text-[#486581]">
                 {t.categoryNote}
               </span>
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">{t.stateLabel}</label>
+              <label className="block font-semibold text-[#0B1729] mb-1">{t.stateLabel}</label>
               <select
                 required
                 value={stateName}
@@ -588,7 +595,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                   setManualBlock(false);
                   setManualVillage(false);
                 }}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 aria-label={t.stateLabel}
               >
                 <option value="">{t.selectStatePlaceholder}</option>
@@ -600,7 +607,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block font-semibold text-[#343A35]">{t.districtLabel}</label>
+                <label className="block font-semibold text-[#0B1729]">{t.districtLabel}</label>
                 {manualDistrict && availableDistricts.length > 0 && (
                   <button
                     type="button"
@@ -608,7 +615,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualDistrict(false);
                       setDistrict('');
                     }}
-                    className="text-[10px] text-[#0755B8] underline"
+                    className="text-[10px] text-[#0F8B83] hover:text-[#0B6E68] underline font-semibold"
                   >
                     {t.backToDropdown}
                   </button>
@@ -620,7 +627,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   placeholder={t.selectDistrictPlaceholder}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               ) : (
                 <select
@@ -642,7 +649,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualVillage(false);
                     }
                   }}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors disabled:opacity-60"
                   aria-label={t.districtLabel}
                 >
                   <option value="">{t.selectDistrictPlaceholder}</option>
@@ -656,7 +663,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block font-semibold text-[#343A35]">{t.blockLabel}</label>
+                <label className="block font-semibold text-[#0B1729]">{t.blockLabel}</label>
                 {manualBlock && availableBlocks.length > 0 && (
                   <button
                     type="button"
@@ -664,7 +671,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualBlock(false);
                       setBlockTaluka('');
                     }}
-                    className="text-[10px] text-[#0755B8] underline"
+                    className="text-[10px] text-[#0F8B83] hover:text-[#0B6E68] underline font-semibold"
                   >
                     {t.backToDropdown}
                   </button>
@@ -675,7 +682,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                   value={blockTaluka}
                   onChange={(e) => setBlockTaluka(e.target.value)}
                   placeholder={t.selectBlockPlaceholder}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               ) : (
                 <select
@@ -697,7 +704,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualVillage(false);
                     }
                   }}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors disabled:opacity-60"
                   aria-label={t.blockLabel}
                 >
                   <option value="">{t.selectBlockPlaceholder}</option>
@@ -711,7 +718,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block font-semibold text-[#343A35]">{t.gramPanchayatLabel}</label>
+                <label className="block font-semibold text-[#0B1729]">{t.gramPanchayatLabel}</label>
                 {manualGramPanchayat && availableGramPanchayats.length > 0 && (
                   <button
                     type="button"
@@ -719,7 +726,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualGramPanchayat(false);
                       setGramPanchayat('');
                     }}
-                    className="text-[10px] text-[#0755B8] underline"
+                    className="text-[10px] text-[#0F8B83] hover:text-[#0B6E68] underline font-semibold"
                   >
                     {t.backToDropdown}
                   </button>
@@ -730,7 +737,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                   value={gramPanchayat}
                   onChange={(e) => setGramPanchayat(e.target.value)}
                   placeholder={`-- ${t.gramPanchayatLabel} --`}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               ) : (
                 <select
@@ -745,7 +752,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setGramPanchayat(val);
                     }
                   }}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors disabled:opacity-60"
                   aria-label={t.gramPanchayatLabel}
                 >
                   <option value="">{`-- ${t.gramPanchayatLabel} --`}</option>
@@ -759,7 +766,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block font-semibold text-[#343A35]">{t.villageLabel}</label>
+                <label className="block font-semibold text-[#0B1729]">{t.villageLabel}</label>
                 {manualVillage && availableVillages.length > 0 && (
                   <button
                     type="button"
@@ -767,7 +774,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       setManualVillage(false);
                       setVillageLocality('');
                     }}
-                    className="text-[10px] text-[#0755B8] underline"
+                    className="text-[10px] text-[#0F8B83] hover:text-[#0B6E68] underline font-semibold"
                   >
                     {t.backToDropdown}
                   </button>
@@ -779,7 +786,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                   value={villageLocality}
                   onChange={(e) => setVillageLocality(e.target.value)}
                   placeholder={t.selectVillagePlaceholder}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               ) : (
                 <select
@@ -803,7 +810,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       }
                     }
                   }}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 disabled:opacity-60"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors disabled:opacity-60"
                   aria-label={t.villageLabel}
                 >
                   <option value="">{t.selectVillagePlaceholder}</option>
@@ -816,7 +823,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             </div>
 
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">{t.descriptionLabel}</label>
+              <label className="block font-semibold text-[#0B1729] mb-1">{t.descriptionLabel}</label>
               <textarea
                 required
                 minLength={15}
@@ -824,12 +831,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t.descriptionPlaceholder}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#343A35] mb-1">{t.reasonLabel}</label>
+              <label className="block font-semibold text-[#0B1729] mb-1">{t.reasonLabel}</label>
               <textarea
                 required
                 minLength={10}
@@ -837,12 +844,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 value={reasonForNeed}
                 onChange={(e) => setReasonForNeed(e.target.value)}
                 placeholder={t.reasonPlaceholder}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">
+              <label className="block font-semibold text-[#0B1729] mb-1">
                 {t.peopleAffectedLabel}
               </label>
               <input
@@ -850,52 +857,52 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 min={1}
                 value={peopleAffected}
                 onChange={(e) => setPeopleAffected(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-semibold text-[#343A35] mb-1">{t.latitudeLabel}</label>
+                <label className="block font-semibold text-[#0B1729] mb-1">{t.latitudeLabel}</label>
                 <input
                   type="number"
                   step="any"
                   value={latitude}
                   onChange={(e) => setLatitude(e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#343A35] mb-1">{t.longitudeLabel}</label>
+                <label className="block font-semibold text-[#0B1729] mb-1">{t.longitudeLabel}</label>
                 <input
                   type="number"
                   step="any"
                   value={longitude}
                   onChange={(e) => setLongitude(e.target.value)}
-                  className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                  className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">
+              <label className="block font-semibold text-[#0B1729] mb-1">
                 {t.nameLabel}
               </label>
               <input
                 value={citizenName}
                 onChange={(e) => setCitizenName(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343A35] mb-1">
+              <label className="block font-semibold text-[#0B1729] mb-1">
                 {t.contactLabel}
               </label>
               <input
                 value={citizenContact}
                 onChange={(e) => setCitizenContact(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
+                className="w-full bg-[#F3F6FA] focus:bg-white border border-[#D8E2EC] focus:border-[#0F8B83] focus:outline-none rounded-xl px-3.5 py-2.5 text-[#0B1729] transition-colors"
               />
             </div>
           </div>
@@ -903,10 +910,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
           <CameraPhotoCapture value={photoEvidence} onChange={setPhotoEvidence} />
 
           {photoUploadNotice && (
-            <div className="text-xs text-[#0755B8] font-semibold">{photoUploadNotice}</div>
+            <div className="text-xs text-[#0F8B83] font-semibold">{photoUploadNotice}</div>
           )}
 
-          <label className="flex items-start gap-2 text-xs text-[#343A35] bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
+          <label className="flex items-start gap-2 text-xs text-[#0B1729] bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC]">
             <input
               type="checkbox"
               required
@@ -922,7 +929,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-3 bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] text-base font-semibold transition-colors disabled:opacity-50"
+            className="px-6 py-3 text-base font-semibold civic-btn-futuristic disabled:opacity-50"
           >
             {submitting ? t.submittingBtn : t.submitBtn}
           </button>
@@ -932,67 +939,107 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
       {/* SECTION 3: TRACK MY REQUEST */}
       {section === 'track' && (
-        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-6 space-y-5">
-          <h2 className="text-xl font-semibold text-[#102A43]">Track my complaint</h2>
+        <div className="civic-panel-3d p-6 md:p-7 space-y-6">
+          <div className="space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0F8B83]">
+              Live Case Status
+            </div>
+            <h2 className="text-xl font-bold text-[#0B1729]">Track my complaint</h2>
+          </div>
           <form onSubmit={handleTrack} className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
               required
               value={trackRefId}
               onChange={(e) => setTrackRefId(e.target.value)}
               placeholder="Reference ID (e.g. JA-2026-...)"
-              className="civic-input px-3 py-2.5 font-mono text-sm"
+              className="civic-input px-3.5 py-2.5 font-mono text-sm rounded-xl bg-[#F3F6FA] focus:bg-white"
             />
             <input
               required
               value={trackToken}
               onChange={(e) => setTrackToken(e.target.value)}
               placeholder="Private tracking token"
-              className="civic-input px-3 py-2.5 font-mono text-sm"
+              className="civic-input px-3.5 py-2.5 font-mono text-sm rounded-xl bg-[#F3F6FA] focus:bg-white"
             />
             <button
               type="submit"
               disabled={trackingLoading}
-              className="bg-[#0F6E6A] hover:bg-[#0B5754] text-white rounded-[6px] px-4 py-2.5 text-base font-semibold"
+              className="px-5 py-2.5 text-sm font-semibold civic-btn-futuristic disabled:opacity-50"
             >
               {trackingLoading ? 'Checking...' : 'Check status'}
             </button>
           </form>
 
           {trackError && (
-            <div className="bg-[#FEE2E2] border border-[#B91C1C]/30 rounded-[6px] p-3.5 text-sm text-[#B91C1C]">
+            <div className="bg-[#FEF2F2] border border-[#FCA5A5] rounded-xl p-3.5 text-sm text-[#991B1B]">
               {trackError}
             </div>
           )}
 
           {trackedRequest && (
-            <div className="bg-[#F7F9F8] border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+            <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-2xl p-5 md:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-base text-[#102A43]">{trackedRequest.referenceId}</span>
-                <span className="px-2.5 py-1 rounded-[6px] bg-white border border-[#D9E2E3] text-[#0F6E6A] text-sm font-medium">
+                <span className="font-mono font-bold text-base text-[#0B1729]">{trackedRequest.referenceId}</span>
+                <span className="px-3 py-1 rounded-full bg-[#0B1729] text-[#5EEAD4] text-xs font-bold uppercase tracking-wider">
                   {trackedRequest.status.replace(/_/g, ' ')}
                 </span>
               </div>
-              <div className="font-semibold text-lg text-[#102A43]">{trackedRequest.title}</div>
-              <div className="rounded-[10px] bg-white border border-[#D9E2E3] p-4 text-sm space-y-1.5 text-[#334E68]">
-                <div><strong className="text-[#102A43]">Category:</strong> {trackedRequest.categoryId || 'Pending classification'}{trackedRequest.subcategory ? ` • ${trackedRequest.subcategory}` : ''}</div>
-                <div><strong className="text-[#102A43]">Handled by:</strong> {trackedRequest.assignedDepartmentCode || 'Pending department routing'}</div>
-                <div><strong className="text-[#102A43]">Response deadline:</strong> {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
-                {trackedRequest.confidential && <div className="font-semibold text-[#B45309]">Identity protected • confidential review</div>}
+              <div className="font-bold text-lg text-[#0B1729]">{trackedRequest.title}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                <div className="rounded-xl bg-white border border-[#D8E2EC] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#627D98]">Category</div>
+                  <div className="font-semibold text-[#0B1729] mt-0.5">
+                    {trackedRequest.categoryId || 'Pending classification'}
+                    {trackedRequest.subcategory ? ` • ${trackedRequest.subcategory}` : ''}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white border border-[#D8E2EC] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#627D98]">Handled by</div>
+                  <div className="font-semibold text-[#0B1729] mt-0.5">
+                    {trackedRequest.assignedDepartmentCode || 'Pending department routing'}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white border border-[#D8E2EC] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#627D98]">Response deadline</div>
+                  <div className="font-semibold text-[#0B1729] mt-0.5">
+                    {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}
+                  </div>
+                </div>
               </div>
+              {trackedRequest.confidential && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF3C7] border border-[#FCD34D] text-xs font-bold text-[#92400E]">
+                  Identity protected • confidential review
+                </div>
+              )}
 
               {trackedRequest.history && trackedRequest.history.length > 0 && (
-                <div className="pt-3 border-t border-[#D9E2E3] space-y-3">
-                  <div className="text-base font-semibold text-[#102A43]">Complaint timeline</div>
-                  <ol className="relative border-l-2 border-[#D9E2E3] ml-2 pl-5 space-y-4">
+                <div className="pt-4 border-t border-[#D8E2EC] space-y-4">
+                  <div className="text-base font-bold text-[#0B1729]">Complaint timeline</div>
+                  <ol className="relative space-y-4 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-[#14B8A6] before:via-[#0F8B83] before:to-[#D8E2EC]">
                     {trackedRequest.history.map((h, idx) => (
-                      <li key={idx} className="relative">
-                        <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#159D98] border-2 border-white" />
-                        <div className="text-sm font-semibold text-[#102A43]">
-                          {h.newStatus.replace(/_/g, ' ')}
-                        </div>
-                        <div className="text-sm text-[#334E68] mt-0.5">{h.reason}</div>
-                        <div className="text-xs text-[#486581] mt-1">
-                          {new Date(h.changedAt).toLocaleString()} • Handled by: {trackedRequest.assignedDepartmentCode || 'Review officer'}
+                      <li key={idx} className="relative pl-9">
+                        <span
+                          className={`absolute left-0 top-1 h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white ring-4 ring-[#F3F6FA] ${
+                            idx === 0
+                              ? 'bg-[#14B8A6] shadow-tealGlow'
+                              : 'bg-[#0B1729]'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="rounded-xl bg-white border border-[#D8E2EC] p-4 shadow-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-[#0B1729]">
+                              {h.newStatus.replace(/_/g, ' ')}
+                            </span>
+                            <span className="text-[11px] font-mono text-[#627D98]">
+                              {new Date(h.changedAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="text-sm text-[#334E68] mt-1">{h.reason}</div>
+                          <div className="text-xs text-[#627D98] mt-1.5">
+                            Handled by: <strong className="text-[#0B1729]">{trackedRequest.assignedDepartmentCode || 'Review officer'}</strong>
+                          </div>
                         </div>
                       </li>
                     ))}
@@ -1002,30 +1049,30 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
               {/* Simulated Department Notification Log (Demo Only) */}
               {simNotifications.length > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-[#E5E1D7]">
-                  <div className="font-semibold text-[#343A35]">
-                    Department Notification Log <span className="text-[10px] font-normal text-[#5B635D]">(Simulated Demo Dispatch)</span>
+                <div className="space-y-2 pt-3 border-t border-[#D8E2EC]">
+                  <div className="font-bold text-sm text-[#0B1729]">
+                    Department Notification Log <span className="text-xs font-normal text-[#627D98]">(Simulated Demo Dispatch)</span>
                   </div>
                   {simNotifications.map((n) => (
-                    <div key={n.id} className="text-[11px] text-[#5B635D] flex flex-wrap justify-between gap-2 bg-[#F8F6F0] px-2.5 py-1.5 rounded">
+                    <div key={n.id} className="text-xs text-[#334E68] flex flex-wrap justify-between gap-2 bg-white border border-[#D8E2EC] px-3.5 py-2.5 rounded-xl">
                       <span>
-                        <strong>{n.eventType}</strong> → {n.departmentName || n.departmentCode} ({n.mockWebhookId || 'MOCK'}) — {n.payloadSummary}
+                        <strong className="text-[#0F8B83]">{n.eventType}</strong> → {n.departmentName || n.departmentCode} ({n.mockWebhookId || 'MOCK'}) — {n.payloadSummary}
                       </span>
-                      <span>{new Date(n.createdAt).toLocaleString()}</span>
+                      <span className="text-[#627D98] font-mono">{new Date(n.createdAt).toLocaleString()}</span>
                     </div>
                   ))}
                 </div>
               )}
 
               {/* Citizen Resolution Confirmation */}
-              <div className="pt-3 border-t border-[#E5E1D7] space-y-2">
-                <div className="font-semibold text-[#343A35]">Confirm Resolution</div>
+              <div className="pt-3 border-t border-[#D8E2EC] space-y-2.5">
+                <div className="font-bold text-sm text-[#0B1729]">Confirm Resolution</div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     value={confirmFeedback}
                     onChange={(e) => setConfirmFeedback(e.target.value)}
                     placeholder="Optional feedback note if issue is resolved..."
-                    className="flex-1 bg-white border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs"
+                    className="flex-1 bg-white border border-[#D8E2EC] rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#0F8B83]"
                   />
                   <button
                     type="button"
@@ -1044,23 +1091,23 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                         setConfirmMsg('Unable to confirm resolution. Ensure your reference ID and tracking token are valid.');
                       }
                     }}
-                    className="px-3 py-1.5 bg-[#264839] text-white rounded-lg font-bold"
+                    className="px-4 py-2 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded-xl text-xs font-bold transition-colors"
                   >
                     Confirm Resolution
                   </button>
                 </div>
-                {confirmMsg && <div className="text-[11px] text-[#264839] font-medium">{confirmMsg}</div>}
+                {confirmMsg && <div className="text-xs text-[#0B6E68] font-semibold">{confirmMsg}</div>}
               </div>
 
               {/* Citizen Dispute & Automatic Reopening */}
-              <div className="pt-3 border-t border-[#E5E1D7] space-y-2">
-                <div className="font-semibold text-[#343A35]">Dispute Resolution / Request Reopening</div>
+              <div className="pt-3 border-t border-[#D8E2EC] space-y-2.5">
+                <div className="font-bold text-sm text-[#0B1729]">Dispute Resolution / Request Reopening</div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     value={disputeReason}
                     onChange={(e) => setDisputeReason(e.target.value)}
                     placeholder="Explain why you dispute this status or resolution (min 10 chars)..."
-                    className="flex-1 bg-white border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs"
+                    className="flex-1 bg-white border border-[#D8E2EC] rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#B91C1C]"
                   />
                   <button
                     type="button"
@@ -1076,12 +1123,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       }
                     }}
                     disabled={disputeReason.trim().length < 10}
-                    className="px-3 py-1.5 bg-[#A65D48] text-white rounded-lg font-bold disabled:opacity-50"
+                    className="px-4 py-2 bg-[#B91C1C] hover:bg-[#991B1B] text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
                   >
                     Dispute &amp; Reopen
                   </button>
                 </div>
-                {disputeMsg && <div className="text-[11px] text-[#264839] font-medium">{disputeMsg}</div>}
+                {disputeMsg && <div className="text-xs text-[#0B6E68] font-semibold">{disputeMsg}</div>}
               </div>
             </div>
           )}

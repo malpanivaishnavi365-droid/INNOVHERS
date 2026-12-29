@@ -391,24 +391,24 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
   if (loading) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-12 text-center space-y-3">
-        <div className="animate-spin h-8 w-8 border-4 border-[#315B48] border-t-transparent rounded-full mx-auto" />
-        <div className="text-sm font-medium text-[#5B635D]">Retrieving project dossier & audit trails...</div>
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-12 text-center space-y-3">
+        <div className="animate-spin h-8 w-8 border-4 border-[#0F8B83] border-t-transparent rounded-full mx-auto" />
+        <div className="text-sm font-medium text-[#486581]">Retrieving project dossier & audit trails...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-[#F7EEEB] border border-[#E5CBC3] rounded-xl p-6 text-[#8C4D3B] space-y-4">
-        <div className="flex items-center space-x-2 font-bold text-[#8C4D3B]">
-          <AlertTriangle className="h-5 w-5 text-[#A65D48]" />
+      <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-xl p-6 text-[#991B1B] space-y-4">
+        <div className="flex items-center space-x-2 font-bold text-[#991B1B]">
+          <AlertTriangle className="h-5 w-5 text-[#B91C1C]" />
           <span>Security & Authorization Notice</span>
         </div>
         <p className="text-xs leading-relaxed">{error}</p>
         <button
           onClick={onBack}
-          className="bg-[#FAF8F5] hover:bg-[#F2EFE9] border border-[#E5E1D7] text-[#343A35] px-3 py-1.5 rounded-lg text-xs font-semibold"
+          className="bg-[#F3F6FA] hover:bg-[#E6EDF5] border border-[#D8E2EC] text-[#0B1729] px-3 py-1.5 rounded-lg text-xs font-semibold"
         >
           ← Return to Projects
         </button>
@@ -423,27 +423,27 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   return (
     <div className="space-y-5">
       {/* Top Header / Breadcrumb */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
+      <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-start space-x-3">
             <button
               onClick={onBack}
-              className="mt-1 p-1.5 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] text-[#5B635D] hover:text-[#343A35] hover:bg-[#F2EFE9] transition"
+              className="mt-1 p-1.5 rounded-lg bg-[#F3F6FA] border border-[#D8E2EC] text-[#486581] hover:text-[#0B1729] hover:bg-[#E6EDF5] transition"
               title="Return to Projects List"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
             <div>
               <div className="flex items-center space-x-2.5">
-                <span className="font-mono text-xs font-bold text-[#315B48] bg-[#E8EFEA] px-2.5 py-0.5 rounded border border-[#BCD2C4]">
+                <span className="font-mono text-xs font-bold text-[#0F8B83] bg-[#E6FAF7] px-2.5 py-0.5 rounded border border-[#99E6DC]">
                   {project.workCode}
                 </span>
-                <span className="text-xs text-[#5B635D] font-medium">
+                <span className="text-xs text-[#486581] font-medium">
                   {project.district}, {project.state}
                 </span>
-                <span className="text-xs text-[#5B635D]">• Category: {project.workCategory}</span>
+                <span className="text-xs text-[#486581]">• Category: {project.workCategory}</span>
               </div>
-              <h2 className="text-lg font-bold text-[#343A35] mt-1">{project.title}</h2>
+              <h2 className="text-lg font-bold text-[#0B1729] mt-1">{project.title}</h2>
             </div>
           </div>
 
@@ -457,7 +457,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             <button
               onClick={handleRunAssessment}
               disabled={assessing}
-              className="bg-[#315B48] hover:bg-[#264839] disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 shadow-sm transition"
+              className="bg-[#0F8B83] hover:bg-[#0B6E68] disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 shadow-sm transition"
             >
               <Play className={`h-3.5 w-3.5 ${assessing ? 'animate-spin' : ''}`} />
               <span>{assessing ? 'Evaluating...' : 'Run AI Assessment'}</span>
@@ -466,13 +466,13 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex flex-wrap gap-1 border-t border-[#E5E1D7] pt-3 text-xs">
+        <div className="flex flex-wrap gap-1 border-t border-[#D8E2EC] pt-3 text-xs">
           <button
             onClick={() => setActiveTab('overview')}
             className={`px-3 py-1.5 rounded-lg font-medium transition ${
               activeTab === 'overview'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             Overview & Profile
@@ -482,8 +482,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('financials')}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1 ${
               activeTab === 'financials'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             <IndianRupee className="h-3.5 w-3.5" />
@@ -494,8 +494,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('mbs')}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1 ${
               activeTab === 'mbs'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
@@ -506,8 +506,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('contractor')}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1 ${
               activeTab === 'contractor'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             <HardHat className="h-3.5 w-3.5" />
@@ -518,8 +518,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('inspections')}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1 ${
               activeTab === 'inspections'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -530,8 +530,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('evidence')}
             className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1 ${
               activeTab === 'evidence'
-                ? 'bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]'
-                : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#FAF8F5]'
+                ? 'bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]'
+                : 'text-[#486581] hover:text-[#0B1729] hover:bg-[#F3F6FA]'
             }`}
           >
             <Camera className="h-3.5 w-3.5" />
@@ -542,8 +542,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             onClick={() => setActiveTab('ai_assessment')}
             className={`px-3 py-1.5 rounded-lg font-semibold transition flex items-center space-x-1 ${
               activeTab === 'ai_assessment'
-                ? 'bg-[#F7EEEB] text-[#8C4D3B] border border-[#E5CBC3] shadow-sm'
-                : 'text-[#A65D48] hover:text-[#8C4D3B] hover:bg-[#FAF8F5]'
+                ? 'bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] shadow-sm'
+                : 'text-[#B91C1C] hover:text-[#991B1B] hover:bg-[#F3F6FA]'
             }`}
           >
             <Cpu className="h-3.5 w-3.5" />
@@ -559,63 +559,63 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Administrative Authority */}
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 space-y-3 shadow-sm">
-              <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider flex items-center space-x-2">
-                <Building2 className="h-4 w-4 text-[#315B48]" />
+            <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 space-y-3 shadow-sm">
+              <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider flex items-center space-x-2">
+                <Building2 className="h-4 w-4 text-[#0F8B83]" />
                 <span>Constituency & Administrative Authority</span>
               </h4>
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">Constituency:</span>
-                  <span className="font-semibold text-[#343A35]">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">Constituency:</span>
+                  <span className="font-semibold text-[#0B1729]">
                     {project.constituencyName} ({project.constituencyHouseType})
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">Hon. Member of Parliament:</span>
-                  <span className="font-semibold text-[#343A35]">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">Hon. Member of Parliament:</span>
+                  <span className="font-semibold text-[#0B1729]">
                     {project.mpName} ({project.mpHouse})
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">District Authority:</span>
-                  <span className="font-semibold text-[#343A35]">{project.districtAuthorityName}</span>
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">District Authority:</span>
+                  <span className="font-semibold text-[#0B1729]">{project.districtAuthorityName}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">Implementing Agency:</span>
-                  <span className="font-semibold text-[#343A35]">{project.implementingAgencyName}</span>
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">Implementing Agency:</span>
+                  <span className="font-semibold text-[#0B1729]">{project.implementingAgencyName}</span>
                 </div>
               </div>
             </div>
 
             {/* Geographical Location */}
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 space-y-3 shadow-sm">
-              <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider flex items-center space-x-2">
-                <MapPin className="h-4 w-4 text-[#315B48]" />
+            <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 space-y-3 shadow-sm">
+              <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider flex items-center space-x-2">
+                <MapPin className="h-4 w-4 text-[#0F8B83]" />
                 <span>Geographic Location & Precision</span>
               </h4>
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">District / State:</span>
-                  <span className="font-semibold text-[#343A35]">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">District / State:</span>
+                  <span className="font-semibold text-[#0B1729]">
                     {project.district}, {project.state}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">Village / Tehsil:</span>
-                  <span className="font-semibold text-[#343A35]">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">Village / Tehsil:</span>
+                  <span className="font-semibold text-[#0B1729]">
                     {project.villageTown || 'N/A'}, {project.blockTehsil || 'N/A'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">GPS Coordinates:</span>
-                  <span className="font-mono text-[#315B48] font-semibold">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">GPS Coordinates:</span>
+                  <span className="font-mono text-[#0F8B83] font-semibold">
                     {project.location?.latitude?.toFixed(4)}, {project.location?.longitude?.toFixed(4)}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-[#E5E1D7]">
-                  <span className="text-[#5B635D]">Location Precision:</span>
-                  <span className="text-[#264839] font-semibold">
+                <div className="flex justify-between py-1 border-b border-[#D8E2EC]">
+                  <span className="text-[#486581]">Location Precision:</span>
+                  <span className="text-[#0B6E68] font-semibold">
                     {project.location?.precision || 'GPS_VERIFIED'}
                   </span>
                 </div>
@@ -631,13 +631,13 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
           <FinancialSummaryCard financials={financials} />
 
           {/* Milestone Bills */}
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 space-y-3 shadow-sm">
-            <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider">
+          <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 space-y-3 shadow-sm">
+            <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider">
               Submitted Milestone Bills ({financials.bills.length})
             </h4>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF8F5] text-[#5B635D] text-[10px] uppercase border-b border-[#E5E1D7]">
+                <thead className="bg-[#F3F6FA] text-[#486581] text-[10px] uppercase border-b border-[#D8E2EC]">
                   <tr>
                     <th className="py-2.5 px-3">Bill Number</th>
                     <th className="py-2.5 px-2">Type</th>
@@ -647,16 +647,16 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     <th className="py-2.5 px-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E1D7]">
+                <tbody className="divide-y divide-[#D8E2EC]">
                   {financials.bills.map((b) => (
-                    <tr key={b.id} className="hover:bg-[#FAF8F5]">
-                      <td className="py-2.5 px-3 font-mono font-semibold text-[#315B48]">{b.billNumber}</td>
-                      <td className="py-2.5 px-2 text-[#343A35]">{b.billType}</td>
-                      <td className="py-2.5 px-2 font-mono text-[#343A35]">{formatINR(b.claimedAmount)}</td>
-                      <td className="py-2.5 px-2 font-mono text-[#315B48] font-semibold">{formatINR(b.passedAmount)}</td>
-                      <td className="py-2.5 px-2 text-[#5B635D]">{b.submissionDate || 'N/A'}</td>
+                    <tr key={b.id} className="hover:bg-[#F3F6FA]">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[#0F8B83]">{b.billNumber}</td>
+                      <td className="py-2.5 px-2 text-[#0B1729]">{b.billType}</td>
+                      <td className="py-2.5 px-2 font-mono text-[#0B1729]">{formatINR(b.claimedAmount)}</td>
+                      <td className="py-2.5 px-2 font-mono text-[#0F8B83] font-semibold">{formatINR(b.passedAmount)}</td>
+                      <td className="py-2.5 px-2 text-[#486581]">{b.submissionDate || 'N/A'}</td>
                       <td className="py-2.5 px-2">
-                        <span className="text-[10px] font-semibold text-[#264839] bg-[#E8EFEA] px-2 py-0.5 rounded border border-[#BCD2C4]">
+                        <span className="text-[10px] font-semibold text-[#0B6E68] bg-[#E6FAF7] px-2 py-0.5 rounded border border-[#99E6DC]">
                           {b.status}
                         </span>
                       </td>
@@ -668,13 +668,13 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
           </div>
 
           {/* Payment Vouchers */}
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 space-y-3 shadow-sm">
-            <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider">
+          <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 space-y-3 shadow-sm">
+            <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider">
               PFMS Payment Vouchers ({financials.paymentVouchers.length})
             </h4>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF8F5] text-[#5B635D] text-[10px] uppercase border-b border-[#E5E1D7]">
+                <thead className="bg-[#F3F6FA] text-[#486581] text-[10px] uppercase border-b border-[#D8E2EC]">
                   <tr>
                     <th className="py-2.5 px-3">Voucher Number</th>
                     <th className="py-2.5 px-2">PFMS Reference</th>
@@ -683,15 +683,15 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     <th className="py-2.5 px-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E1D7]">
+                <tbody className="divide-y divide-[#D8E2EC]">
                   {financials.paymentVouchers.map((v) => (
-                    <tr key={v.id} className="hover:bg-[#FAF8F5]">
-                      <td className="py-2.5 px-3 font-mono font-semibold text-[#315B48]">{v.voucherNumber}</td>
-                      <td className="py-2.5 px-2 font-mono text-[#5B635D]">{v.pfmsRefNumber || 'N/A'}</td>
-                      <td className="py-2.5 px-2 font-mono text-[#315B48] font-bold">{formatINR(v.amountPaid)}</td>
-                      <td className="py-2.5 px-2 text-[#5B635D]">{v.paymentDate || 'N/A'}</td>
+                    <tr key={v.id} className="hover:bg-[#F3F6FA]">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[#0F8B83]">{v.voucherNumber}</td>
+                      <td className="py-2.5 px-2 font-mono text-[#486581]">{v.pfmsRefNumber || 'N/A'}</td>
+                      <td className="py-2.5 px-2 font-mono text-[#0F8B83] font-bold">{formatINR(v.amountPaid)}</td>
+                      <td className="py-2.5 px-2 text-[#486581]">{v.paymentDate || 'N/A'}</td>
                       <td className="py-2.5 px-2">
-                        <span className="text-[10px] font-semibold text-[#264839] bg-[#E8EFEA] px-2 py-0.5 rounded border border-[#BCD2C4]">
+                        <span className="text-[10px] font-semibold text-[#0B6E68] bg-[#E6FAF7] px-2 py-0.5 rounded border border-[#99E6DC]">
                           {v.status}
                         </span>
                       </td>
@@ -708,26 +708,26 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       {activeTab === 'mbs' && (
         <div className="space-y-4">
           {measurementBooks.map((mb) => (
-            <div key={mb.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
+            <div key={mb.id} className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
                 <div className="flex items-center space-x-2">
-                  <Layers className="h-4 w-4 text-[#315B48]" />
-                  <span className="font-mono text-sm font-bold text-[#343A35]">{mb.mbNumber}</span>
-                  <span className="text-xs text-[#5B635D]">(Issued: {mb.issueDate || 'N/A'})</span>
+                  <Layers className="h-4 w-4 text-[#0F8B83]" />
+                  <span className="font-mono text-sm font-bold text-[#0B1729]">{mb.mbNumber}</span>
+                  <span className="text-xs text-[#486581]">(Issued: {mb.issueDate || 'N/A'})</span>
                 </div>
-                <div className="text-xs text-[#5B635D]">
-                  <span>Custodian: <strong className="text-[#343A35]">{mb.custodianJeRef}</strong></span>
-                  <span className="ml-3">AE: <strong className="text-[#343A35]">{mb.supervisingAeRef}</strong></span>
+                <div className="text-xs text-[#486581]">
+                  <span>Custodian: <strong className="text-[#0B1729]">{mb.custodianJeRef}</strong></span>
+                  <span className="ml-3">AE: <strong className="text-[#0B1729]">{mb.supervisingAeRef}</strong></span>
                 </div>
               </div>
 
               <div>
-                <h5 className="text-[11px] font-bold text-[#5B635D] uppercase tracking-wider mb-2">
+                <h5 className="text-[11px] font-bold text-[#486581] uppercase tracking-wider mb-2">
                   Recorded Folio Entries ({mb.entries.length})
                 </h5>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF8F5] text-[#5B635D] text-[10px] uppercase border-b border-[#E5E1D7]">
+                    <thead className="bg-[#F3F6FA] text-[#486581] text-[10px] uppercase border-b border-[#D8E2EC]">
                       <tr>
                         <th className="py-2 px-3">Folio Page</th>
                         <th className="py-2 px-2">Item Description</th>
@@ -736,16 +736,16 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                         <th className="py-2 px-2">Total Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E1D7]">
+                    <tbody className="divide-y divide-[#D8E2EC]">
                       {mb.entries.map((entry) => (
-                        <tr key={entry.id} className="hover:bg-[#FAF8F5]">
-                          <td className="py-2 px-3 font-mono text-[#5B635D]">{entry.folioPageNumber}</td>
-                          <td className="py-2 px-2 text-[#343A35]">{entry.normalizedItemDescription}</td>
-                          <td className="py-2 px-2 font-mono text-[#5B635D]">
+                        <tr key={entry.id} className="hover:bg-[#F3F6FA]">
+                          <td className="py-2 px-3 font-mono text-[#486581]">{entry.folioPageNumber}</td>
+                          <td className="py-2 px-2 text-[#0B1729]">{entry.normalizedItemDescription}</td>
+                          <td className="py-2 px-2 font-mono text-[#486581]">
                             {entry.totalQuantity} {entry.unitOfMeasure}
                           </td>
-                          <td className="py-2 px-2 font-mono text-[#343A35]">{formatINR(entry.claimedRate)}</td>
-                          <td className="py-2 px-2 font-mono text-[#315B48] font-bold">
+                          <td className="py-2 px-2 font-mono text-[#0B1729]">{formatINR(entry.claimedRate)}</td>
+                          <td className="py-2 px-2 font-mono text-[#0F8B83] font-bold">
                             {formatINR(entry.totalAmount)}
                           </td>
                         </tr>
@@ -763,31 +763,31 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       {activeTab === 'contractor' && (
         <div className="space-y-4">
           {workOrders.map((wo) => (
-            <div key={wo.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
+            <div key={wo.id} className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
                 <div className="flex items-center space-x-2">
-                  <HardHat className="h-4 w-4 text-[#C18B45]" />
-                  <span className="font-mono text-sm font-bold text-[#343A35]">{wo.workOrderNumber}</span>
-                  <span className="text-xs text-[#5B635D]">(Issued: {wo.issueDate || 'N/A'})</span>
+                  <HardHat className="h-4 w-4 text-[#B45309]" />
+                  <span className="font-mono text-sm font-bold text-[#0B1729]">{wo.workOrderNumber}</span>
+                  <span className="text-xs text-[#486581]">(Issued: {wo.issueDate || 'N/A'})</span>
                 </div>
-                <div className="text-xs font-semibold text-[#315B48]">
+                <div className="text-xs font-semibold text-[#0F8B83]">
                   Awarded: {formatINR(wo.contractValue)}
                 </div>
               </div>
 
-              <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#E5E1D7] space-y-2">
-                <div className="text-xs text-[#5B635D] uppercase tracking-wider font-semibold">
+              <div className="bg-[#F3F6FA] p-4 rounded-lg border border-[#D8E2EC] space-y-2">
+                <div className="text-xs text-[#486581] uppercase tracking-wider font-semibold">
                   Contractor Profile
                 </div>
-                <div className="text-base font-bold text-[#343A35] flex items-center space-x-2">
+                <div className="text-base font-bold text-[#0B1729] flex items-center space-x-2">
                   <span>{wo.contractorName}</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#E8EFEA] text-[#315B48] border border-[#BCD2C4]">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#E6FAF7] text-[#0F8B83] border border-[#99E6DC]">
                     Grade: {wo.registrationGrade || 'CLASS_A'}
                   </span>
                 </div>
-                <div className="text-xs text-[#5B635D]">
+                <div className="text-xs text-[#486581]">
                   Stipulated Completion Date:{' '}
-                  <strong className="text-[#343A35]">{wo.stipulatedCompletionDate || 'N/A'}</strong>
+                  <strong className="text-[#0B1729]">{wo.stipulatedCompletionDate || 'N/A'}</strong>
                 </div>
               </div>
             </div>
@@ -799,32 +799,32 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       {activeTab === 'inspections' && (
         <div className="space-y-3">
           {inspections.map((insp) => (
-            <div key={insp.id} className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-4 space-y-2 shadow-sm">
-              <div className="flex items-center justify-between text-xs border-b border-[#E5E1D7] pb-2">
+            <div key={insp.id} className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-4 space-y-2 shadow-sm">
+              <div className="flex items-center justify-between text-xs border-b border-[#D8E2EC] pb-2">
                 <div className="flex items-center space-x-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#315B48]" />
-                  <span className="font-semibold text-[#343A35]">Inspection by {insp.inspectingOfficerRef}</span>
-                  <span className="text-[#5B635D]">on {insp.inspectionDate}</span>
+                  <CheckCircle2 className="h-4 w-4 text-[#0F8B83]" />
+                  <span className="font-semibold text-[#0B1729]">Inspection by {insp.inspectingOfficerRef}</span>
+                  <span className="text-[#486581]">on {insp.inspectionDate}</span>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#E8EFEA] text-[#264839] border border-[#BCD2C4]">
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#E6FAF7] text-[#0B6E68] border border-[#99E6DC]">
                   {insp.complianceStatus || 'COMPLIANT'}
                 </span>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs pt-1">
                 <div>
-                  <span className="text-[#5B635D] text-[11px] block">Identified Stage:</span>
-                  <span className="font-semibold text-[#343A35]">{insp.stageIdentified}</span>
+                  <span className="text-[#486581] text-[11px] block">Identified Stage:</span>
+                  <span className="font-semibold text-[#0B1729]">{insp.stageIdentified}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B635D] text-[11px] block">Estimated Physical Progress:</span>
-                  <span className="font-semibold text-[#315B48]">{insp.estimatedProgressPct}%</span>
+                  <span className="text-[#486581] text-[11px] block">Estimated Physical Progress:</span>
+                  <span className="font-semibold text-[#0F8B83]">{insp.estimatedProgressPct}%</span>
                 </div>
                 <div>
-                  <span className="text-[#5B635D] text-[11px] block">Quality Rating:</span>
-                  <span className="font-semibold text-[#264839]">{insp.qualityRating}</span>
+                  <span className="text-[#486581] text-[11px] block">Quality Rating:</span>
+                  <span className="font-semibold text-[#0B6E68]">{insp.qualityRating}</span>
                 </div>
               </div>
-              <p className="text-xs text-[#343A35] bg-[#FAF8F5] p-2.5 rounded border border-[#E5E1D7] mt-2">
+              <p className="text-xs text-[#0B1729] bg-[#F3F6FA] p-2.5 rounded border border-[#D8E2EC] mt-2">
                 "{insp.summaryRemarks}"
               </p>
             </div>
@@ -835,14 +835,14 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       {/* Tab 6: Evidence & Photos */}
       {activeTab === 'evidence' && (
         <div className="space-y-5">
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-            <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider flex items-center space-x-2">
-              <Camera className="h-4 w-4 text-[#315B48]" />
+          <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
+            <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider flex items-center space-x-2">
+              <Camera className="h-4 w-4 text-[#0F8B83]" />
               <span>Geotagged Photographic Audit Trail ({evidence.photos.length})</span>
             </h4>
 
             {evidence.photos.length === 0 ? (
-              <div className="text-xs text-[#5B635D] bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-4">
+              <div className="text-xs text-[#486581] bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-4">
                 No site photographs are recorded for this project yet.
               </div>
             ) : (
@@ -850,12 +850,12 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                 {evidence.photos.map((photo) => {
                   const isVaultUrl = photo.photoUrl?.startsWith('vault://');
                   return (
-                    <div key={photo.id} className="bg-[#FAF8F5] rounded-xl overflow-hidden border border-[#E5E1D7] space-y-2">
-                      <div className="h-48 overflow-hidden bg-[#FAF8F5] relative flex items-center justify-center">
+                    <div key={photo.id} className="bg-[#F3F6FA] rounded-xl overflow-hidden border border-[#D8E2EC] space-y-2">
+                      <div className="h-48 overflow-hidden bg-[#F3F6FA] relative flex items-center justify-center">
                         {isVaultUrl || !photo.photoUrl ? (
-                          <div className="text-center p-4 space-y-1 text-[#5B635D]">
-                            <Camera className="h-7 w-7 mx-auto text-[#858D86]" />
-                            <div className="text-[11px] font-semibold text-[#343A35]">Evidence Vault Reference</div>
+                          <div className="text-center p-4 space-y-1 text-[#486581]">
+                            <Camera className="h-7 w-7 mx-auto text-[#627D98]" />
+                            <div className="text-[11px] font-semibold text-[#0B1729]">Evidence Vault Reference</div>
                             <div className="text-[10px] font-mono break-all">{photo.photoUrl || 'Pending upload'}</div>
                           </div>
                         ) : (
@@ -865,15 +865,15 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                             className="w-full h-full object-cover hover:scale-105 transition duration-300"
                           />
                         )}
-                        <div className="absolute bottom-2 left-2 bg-[#343A35] px-2 py-0.5 rounded text-[10px] text-[#FAF8F5] font-mono">
+                        <div className="absolute bottom-2 left-2 bg-[#0B1729] px-2 py-0.5 rounded text-[10px] text-[#F3F6FA] font-mono">
                           {photo.latitude != null && photo.longitude != null
                             ? `EXIF: ${photo.latitude.toFixed(4)}, ${photo.longitude.toFixed(4)}`
                             : 'GPS metadata unavailable'}
                         </div>
                       </div>
                       <div className="p-3 space-y-1">
-                        <div className="text-xs font-semibold text-[#343A35]">{photo.caption || 'Site photograph'}</div>
-                        <div className="text-[10px] text-[#5B635D] flex items-center justify-between">
+                        <div className="text-xs font-semibold text-[#0B1729]">{photo.caption || 'Site photograph'}</div>
+                        <div className="text-[10px] text-[#486581] flex items-center justify-between">
                           <span>Stage: {photo.stageName || 'General'}</span>
                           <span>{photo.capturedAt ? new Date(photo.capturedAt).toLocaleDateString() : 'Timestamp unavailable'}</span>
                         </div>
@@ -885,26 +885,26 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             )}
           </div>
 
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-            <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider">
+          <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
+            <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider">
               Supporting Evidence &amp; Document Records ({evidence.records.length})
             </h4>
             {evidence.records.length === 0 ? (
-              <div className="text-xs text-[#5B635D] bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-4">
+              <div className="text-xs text-[#486581] bg-[#F3F6FA] border border-[#D8E2EC] rounded-lg p-4">
                 No documentary evidence records are attached to this dossier yet.
               </div>
             ) : (
-              <div className="divide-y divide-[#E5E1D7] border border-[#E5E1D7] rounded-lg bg-[#FAF8F5]">
+              <div className="divide-y divide-[#D8E2EC] border border-[#D8E2EC] rounded-lg bg-[#F3F6FA]">
                 {evidence.records.map((rec) => (
                   <div key={rec.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="space-y-0.5">
-                      <div className="font-semibold text-[#343A35]">{rec.documentTitle || rec.evidenceType}</div>
-                      <div className="text-[11px] text-[#5B635D] font-mono break-all">
+                      <div className="font-semibold text-[#0B1729]">{rec.documentTitle || rec.evidenceType}</div>
+                      <div className="text-[11px] text-[#486581] font-mono break-all">
                         {rec.fileUrl || 'No URI recorded'}
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 text-[11px] text-[#5B635D]">
-                      <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#E5E1D7] font-medium text-[#343A35]">
+                    <div className="flex items-center gap-3 text-[11px] text-[#486581]">
+                      <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#D8E2EC] font-medium text-[#0B1729]">
                         {rec.verificationStatus || 'UNVERIFIED'}
                       </span>
                       <span>{rec.recordedDate ? new Date(rec.recordedDate).toLocaleDateString() : 'Date unavailable'}</span>
@@ -926,21 +926,21 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
               {/* Historical Assessment Timeline */}
               {assessmentHistory && assessmentHistory.length > 0 && (
-                <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-3">
-                  <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider">
+                <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-3">
+                  <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider">
                     Historical Assessment Timeline ({assessmentHistory.length} Recorded Runs)
                   </h4>
                   <div className="space-y-2">
                     {assessmentHistory.map((hist, idx) => (
                       <div
                         key={idx}
-                        className="bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7] flex items-center justify-between text-xs"
+                        className="bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC] flex items-center justify-between text-xs"
                       >
                         <div className="space-y-0.5">
-                          <div className="font-semibold text-[#343A35]">
+                          <div className="font-semibold text-[#0B1729]">
                             Assessment Run #{assessmentHistory.length - idx} • Model {hist.assessmentSummary.modelVersion}
                           </div>
-                          <div className="text-[11px] text-[#5B635D]">
+                          <div className="text-[11px] text-[#486581]">
                             Evaluated at {new Date(hist.assessmentSummary.evaluatedAt).toLocaleString()}
                           </div>
                         </div>
@@ -957,16 +957,16 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
               )}
             </>
           ) : (
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-12 text-center space-y-3 shadow-sm">
-              <Cpu className="h-10 w-10 text-[#858D86] mx-auto" />
-              <div className="text-sm font-semibold text-[#343A35]">No Assessment Recorded Yet</div>
-              <p className="text-xs text-[#5B635D] max-w-md mx-auto">
+            <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-12 text-center space-y-3 shadow-sm">
+              <Cpu className="h-10 w-10 text-[#627D98] mx-auto" />
+              <div className="text-sm font-semibold text-[#0B1729]">No Assessment Recorded Yet</div>
+              <p className="text-xs text-[#486581] max-w-md mx-auto">
                 Trigger the AI evaluation engine to assess cost anomalies, duplicate works, delay risks,
                 progress-spend divergences, and visual evidence.
               </p>
               <button
                 onClick={handleRunAssessment}
-                className="bg-[#315B48] hover:bg-[#264839] text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition"
+                className="bg-[#0F8B83] hover:bg-[#0B6E68] text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition"
               >
                 Run Assessment Now
               </button>

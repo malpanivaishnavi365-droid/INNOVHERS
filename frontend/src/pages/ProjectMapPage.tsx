@@ -384,49 +384,49 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       return {
         key: 'EDUCATION',
         label: 'Education',
-        color: '#315B48', // forest green
-        bg: 'bg-[#E8EFEA]',
-        text: 'text-[#264839]',
-        border: 'border-[#BCD2C4]',
+        color: '#0F8B83', // civic teal
+        bg: 'bg-[#E6FAF7]',
+        text: 'text-[#0B6E68]',
+        border: 'border-[#99E6DC]',
       };
     }
     if (norm.includes('WATER')) {
       return {
         key: 'DRINKING_WATER',
         label: 'Drinking Water',
-        color: '#1E6B7B', // deep teal / ocean blue
-        bg: 'bg-[#E6F3F5]',
-        text: 'text-[#16515D]',
-        border: 'border-[#BDDEE3]',
+        color: '#0284C7', // civic azure
+        bg: 'bg-[#E0F2FE]',
+        text: 'text-[#0369A1]',
+        border: 'border-[#BAE6FD]',
       };
     }
     if (norm.includes('ROAD')) {
       return {
         key: 'ROADS',
         label: 'Roads & Infrastructure',
-        color: '#C18B45', // warm ochre
-        bg: 'bg-[#FAF4E8]',
-        text: 'text-[#9E6E2D]',
-        border: 'border-[#EAD7BC]',
+        color: '#D97706', // amber
+        bg: 'bg-[#FEF3C7]',
+        text: 'text-[#92400E]',
+        border: 'border-[#FCD34D]',
       };
     }
     if (norm.includes('HEALTH')) {
       return {
         key: 'HEALTH',
         label: 'Health & Family Welfare',
-        color: '#A65D48', // terracotta
-        bg: 'bg-[#F9ECE8]',
-        text: 'text-[#874532]',
-        border: 'border-[#E2C5BD]',
+        color: '#DC2626', // coral red
+        bg: 'bg-[#FEE2E2]',
+        text: 'text-[#991B1B]',
+        border: 'border-[#FCA5A5]',
       };
     }
     return {
       key: 'OTHER',
       label: 'Other Community Works',
-      color: '#5B635D', // institutional slate
-      bg: 'bg-[#EFF0EF]',
-      text: 'text-[#3E4540]',
-      border: 'border-[#D1D5D2]',
+      color: '#486581', // slate navy
+      bg: 'bg-[#F3F6FA]',
+      text: 'text-[#102A43]',
+      border: 'border-[#D8E2EC]',
     };
   };
 
@@ -436,11 +436,11 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       case 'CRITICAL':
         return {
           label: 'Critical Verification Priority',
-          color: '#A65D48', // terracotta
-          fillColor: '#A65D48',
-          bg: 'bg-[#F9ECE8]',
-          text: 'text-[#874532]',
-          border: 'border-[#E2C5BD]',
+          color: '#B91C1C', // terracotta
+          fillColor: '#B91C1C',
+          bg: 'bg-[#FEE2E2]',
+          text: 'text-[#991B1B]',
+          border: 'border-[#FCA5A5]',
         };
       case 'HIGH':
         return {
@@ -467,7 +467,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
           color: '#16A34A', // green
           fillColor: '#22C55E',
           bg: 'bg-[#DCFCE7]',
-          text: 'text-[#166534]',
+          text: 'text-[#0B6E68]',
           border: 'border-[#86EFAC]',
         };
       case 'NOT_EVALUATED':
@@ -489,27 +489,27 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       case 'COMPLETED':
         return {
           label: 'Completed',
-          color: '#315B48', // forest green
-          bg: 'bg-[#E8EFEA]',
-          text: 'text-[#264839]',
-          border: 'border-[#BCD2C4]',
+          color: '#0F8B83',
+          bg: 'bg-[#E6FAF7]',
+          text: 'text-[#0B6E68]',
+          border: 'border-[#99E6DC]',
         };
       case 'IN_PROGRESS':
         return {
           label: 'In Progress',
-          color: '#C18B45', // muted ochre
-          bg: 'bg-[#FAF4E8]',
-          text: 'text-[#9E6E2D]',
-          border: 'border-[#EAD7BC]',
+          color: '#D97706',
+          bg: 'bg-[#FEF3C7]',
+          text: 'text-[#92400E]',
+          border: 'border-[#FCD34D]',
         };
       case 'SANCTIONED':
       default:
         return {
           label: 'Sanctioned',
-          color: '#4A6B82', // institutional slate blue
-          bg: 'bg-[#EFF4F8]',
-          text: 'text-[#3B596F]',
-          border: 'border-[#C6D8E3]',
+          color: '#102A43',
+          bg: 'bg-[#EBF2FA]',
+          text: 'text-[#102A43]',
+          border: 'border-[#C6D8EB]',
         };
     }
   };
@@ -534,33 +534,45 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
   }, [selectedProject, selectedPhoto]);
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-lg p-6 md:p-8 shadow-sm space-y-2">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold text-[#315B48] uppercase tracking-wider">
-              Citizen GIS Transparency System
+    <div className="space-y-6 animate-fade-up">
+      {/* Command-Style GIS Header */}
+      <div className="relative overflow-hidden rounded-2xl bg-[#0B1729] text-white border border-[#14B8A6]/25 shadow-civic3d p-6 md:p-7 space-y-5">
+        <div className="absolute inset-0 civic-grid-bg opacity-35 pointer-events-none" aria-hidden="true" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-20 right-16 h-56 w-56 rounded-full bg-[#14B8A6]/18 blur-3xl pointer-events-none"
+        />
+        <div className="relative space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+                Citizen GIS Transparency System
+              </div>
+              <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+                Public GIS Map &amp; Evidence Explorer
+              </h1>
+              <p className="text-xs md:text-sm text-[#CBD5E1] max-w-2xl">
+                Interactive geospatial visualization of sanctioned MPLADS development assets. Inspect official GPS locations, proximity boundary buffers, and field photographic evidence.
+              </p>
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-[#343A35] tracking-tight">
-              Public GIS Map &amp; Evidence Explorer
-            </h1>
-            <p className="text-xs md:text-sm text-[#5B635D] max-w-2xl mt-1">
-              Interactive geospatial visualization of sanctioned MPLADS development assets. Inspect official
-              GPS locations, proximity boundary buffers, and field photographic evidence.
-            </p>
+            <div className="flex items-center gap-2 text-xs shrink-0">
+              <span className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[#99F6E4] font-semibold tabular-nums">
+                {mappableProjects.length} / {filteredProjects.length} Mapped
+              </span>
+            </div>
           </div>
 
           {/* District & Status Filters Toolbar */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-white/10">
             {/* District Selector */}
-            <div className="flex items-center space-x-1.5 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl px-3 py-1.5 text-xs">
-              <MapPin className="h-3.5 w-3.5 text-[#315B48]" />
-              <label className="text-[#5B635D] font-medium">District:</label>
+            <div className="flex items-center space-x-1.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-1.5 text-xs">
+              <MapPin className="h-3.5 w-3.5 text-[#5EEAD4]" />
+              <label className="text-[#CBD5E1] font-medium">District:</label>
               <select
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
-                className="bg-transparent font-bold text-[#343A35] focus:outline-none cursor-pointer"
+                className="bg-transparent font-bold text-white focus:outline-none cursor-pointer [&>option]:text-[#0B1729]"
               >
                 <option value="Varanasi">Varanasi, UP</option>
                 <option value="Gorakhpur">Gorakhpur, UP</option>
@@ -568,14 +580,14 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </div>
 
             {/* Category Filter */}
-            <div className="flex items-center space-x-1.5 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl px-3 py-1.5 text-xs">
-              <Layers className="h-3.5 w-3.5 text-[#315B48]" />
-              <label className="text-[#5B635D] font-medium">Category:</label>
+            <div className="flex items-center space-x-1.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5 text-[#5EEAD4]" />
+              <label className="text-[#CBD5E1] font-medium">Category:</label>
               <select
                 aria-label="Category filter"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-transparent font-bold text-[#343A35] focus:outline-none cursor-pointer"
+                className="bg-transparent font-bold text-white focus:outline-none cursor-pointer [&>option]:text-[#0B1729]"
               >
                 <option value="ALL">All Categories</option>
                 <option value="EDUCATION">Education</option>
@@ -587,25 +599,25 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </div>
 
             {/* Search Filter */}
-            <div className="flex items-center space-x-1.5 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl px-3 py-1.5 text-xs">
+            <div className="flex items-center space-x-1.5 bg-[#0B1729]/70 border border-white/20 rounded-xl px-3 py-1.5 text-xs">
               <input
                 type="text"
                 aria-label="Search map projects"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search work code, village..."
-                className="bg-transparent text-[#343A35] placeholder-[#858D86] focus:outline-none w-40"
+                className="bg-transparent text-white placeholder-[#829AB1] focus:outline-none w-44"
               />
             </div>
 
             {/* Execution Status Filter */}
-            <div className="flex items-center space-x-1.5 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl px-3 py-1.5 text-xs">
-              <Layers className="h-3.5 w-3.5 text-[#C18B45]" />
-              <label className="text-[#5B635D] font-medium">Status:</label>
+            <div className="flex items-center space-x-1.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5 text-[#FCD34D]" />
+              <label className="text-[#CBD5E1] font-medium">Status:</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-transparent font-bold text-[#343A35] focus:outline-none cursor-pointer"
+                className="bg-transparent font-bold text-white focus:outline-none cursor-pointer [&>option]:text-[#0B1729]"
               >
                 <option value="ALL">All ({projects.length})</option>
                 <option value="IN_PROGRESS">In Progress</option>
@@ -615,16 +627,16 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </div>
 
             {/* Buffer Selector */}
-            <div className="flex items-center space-x-1 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl p-1 text-xs">
-              <span className="text-[10px] text-[#5B635D] px-1.5 font-medium">Buffer:</span>
+            <div className="flex items-center space-x-1 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-1 text-xs">
+              <span className="text-[10px] text-[#CBD5E1] px-1.5 font-medium">Buffer:</span>
               {[50, 100, 250].map((radius) => (
                 <button
                   key={radius}
                   onClick={() => setSelectedBufferRadius(radius)}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                  className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
                     selectedBufferRadius === radius
-                      ? 'bg-[#315B48] text-white'
-                      : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#F2EFE9]'
+                      ? 'bg-[#14B8A6] text-[#0B1729]'
+                      : 'text-[#CBD5E1] hover:text-white hover:bg-white/10'
                   }`}
                 >
                   {radius}m
@@ -633,14 +645,14 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </div>
 
             {/* Map Tile Layer Selector */}
-            <div className="flex items-center space-x-1 bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl p-1 text-xs">
-              <span className="text-[10px] text-[#5B635D] px-1.5 font-medium">Basemap:</span>
+            <div className="flex items-center space-x-1 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-1 text-xs">
+              <span className="text-[10px] text-[#CBD5E1] px-1.5 font-medium">Basemap:</span>
               <button
                 onClick={() => setMapTileProvider('voyager')}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
                   mapTileProvider === 'voyager'
-                    ? 'bg-[#315B48] text-white shadow-xs'
-                    : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#F2EFE9]'
+                    ? 'bg-[#14B8A6] text-[#0B1729]'
+                    : 'text-[#CBD5E1] hover:text-white hover:bg-white/10'
                 }`}
                 title="CartoDB Voyager: Crisp high-detail road networks, village settlements & landmarks"
               >
@@ -648,10 +660,10 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               </button>
               <button
                 onClick={() => setMapTileProvider('osm')}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
                   mapTileProvider === 'osm'
-                    ? 'bg-[#315B48] text-white shadow-xs'
-                    : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#F2EFE9]'
+                    ? 'bg-[#14B8A6] text-[#0B1729]'
+                    : 'text-[#CBD5E1] hover:text-white hover:bg-white/10'
                 }`}
                 title="Standard OpenStreetMap basemap"
               >
@@ -665,26 +677,26 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       {/* Main Two-Panel Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT PANEL: Leaflet Map Container (Col 7 / 58%) */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="relative h-[600px] w-full rounded-lg overflow-hidden border border-[#E5E1D7] shadow-sm bg-[#E8E4DA]">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="relative h-[520px] sm:h-[600px] w-full rounded-2xl overflow-hidden border border-[#D8E2EC] shadow-civic3d bg-[#E6EDF5]">
             {loading && (
-              <div className="absolute inset-0 bg-[#FFFFFF]/95 z-30 flex items-center justify-center text-xs text-[#5B635D]">
-                <RefreshCw className="h-5 w-5 animate-spin mr-2 text-[#315B48]" />
+              <div className="absolute inset-0 bg-[#FFFFFF]/95 z-30 flex items-center justify-center text-xs text-[#486581]">
+                <RefreshCw className="h-5 w-5 animate-spin mr-2 text-[#0F8B83]" />
                 <span>Loading geospatial asset coordinates...</span>
               </div>
             )}
 
             {/* Missing GPS Notice Banner across the Map Container */}
             {selectedProject && !isSelectedProjectGeoValid && (
-              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-[#FAF4E8] border border-[#EAD7BC] px-4 py-2 rounded-xl shadow-md text-xs flex items-center gap-2 text-[#9E6E2D] max-w-md text-center">
-                <AlertTriangle className="h-4 w-4 text-[#C18B45] shrink-0" />
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-[#FEF3C7] border border-[#FCD34D] px-4 py-2 rounded-xl shadow-md text-xs flex items-center gap-2 text-[#92400E] max-w-md text-center">
+                <AlertTriangle className="h-4 w-4 text-[#B45309] shrink-0" />
                 <span className="font-medium">
                   Exact map location is not available for this project ({selectedProject.workCode}).
                 </span>
                 {onSelectProject && (
                   <button
                     onClick={() => onSelectProject(selectedProject.id)}
-                    className="underline font-bold text-[#315B48] shrink-0 ml-1"
+                    className="underline font-bold text-[#0F8B83] shrink-0 ml-1"
                   >
                     Details →
                   </button>
@@ -697,7 +709,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               zoom={13}
               scrollWheelZoom={true}
               className="h-full w-full"
-              style={{ background: '#F5F3ED' }}
+              style={{ background: '#F3F6FA' }}
             >
               {/* Detailed Real-World Basemap Tile Layer */}
               {mapTileProvider === 'voyager' ? (
@@ -755,7 +767,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                         center={pos}
                         radius={14}
                         pathOptions={{
-                          color: '#315B48',
+                          color: '#0F8B83',
                           fillColor: 'transparent',
                           weight: 2,
                           dashArray: '3, 3',
@@ -795,9 +807,9 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                       }}
                     >
                       <Popup className="custom-leaflet-popup">
-                        <div className="p-1 space-y-1.5 text-[#343A35] max-w-xs font-sans">
-                          <div className="flex items-center justify-between gap-2 border-b border-[#E5E1D7] pb-1">
-                            <span className="font-mono text-xs font-bold text-[#315B48]">{p.workCode}</span>
+                        <div className="p-1 space-y-1.5 text-[#0B1729] max-w-xs font-sans">
+                          <div className="flex items-center justify-between gap-2 border-b border-[#D8E2EC] pb-1">
+                            <span className="font-mono text-xs font-bold text-[#0F8B83]">{p.workCode}</span>
                             <div className="flex items-center gap-1">
                               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${catConfig.bg} ${catConfig.text}`}>
                                 {catConfig.label}
@@ -815,37 +827,37 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                                 AI Priority: {p.latestAssessment.priorityLevel}
                               </span>
                               {p.latestAssessment.verificationPriorityScore != null && (
-                                <span className="font-mono font-semibold text-[#343A35]">
+                                <span className="font-mono font-semibold text-[#0B1729]">
                                   VPS: {p.latestAssessment.verificationPriorityScore.toFixed(1)}
                                 </span>
                               )}
                             </div>
                           )}
 
-                          <div className="text-xs font-semibold text-[#343A35] line-clamp-2 leading-tight">
+                          <div className="text-xs font-semibold text-[#0B1729] line-clamp-2 leading-tight">
                             {p.title}
                           </div>
-                          <div className="text-[11px] text-[#5B635D] space-y-0.5">
+                          <div className="text-[11px] text-[#486581] space-y-0.5">
                             <div>
-                              Location: <span className="text-[#343A35] font-medium">{p.villageTown || 'N/A'}, {p.blockTehsil || p.district}</span>
+                              Location: <span className="text-[#0B1729] font-medium">{p.villageTown || 'N/A'}, {p.blockTehsil || p.district}</span>
                             </div>
                             <div>
-                              Sanctioned: <span className="text-[#343A35] font-semibold">{formatINR(p.sanctionedAmount)}</span> • Progress: <span className="text-[#315B48] font-semibold">{p.reportedPhysicalProgressPct ?? 0}%</span>
+                              Sanctioned: <span className="text-[#0B1729] font-semibold">{formatINR(p.sanctionedAmount)}</span> • Progress: <span className="text-[#0F8B83] font-semibold">{p.reportedPhysicalProgressPct ?? 0}%</span>
                             </div>
                           </div>
-                          <div className="pt-1 flex items-center justify-between border-t border-[#E5E1D7]">
+                          <div className="pt-1 flex items-center justify-between border-t border-[#D8E2EC]">
                             <button
                               onClick={() => {
                                 handleSelectProjectAndSyncUrl(p);
                               }}
-                              className="bg-[#315B48] hover:bg-[#264839] text-white text-[10px] font-semibold px-2 py-1 rounded transition"
+                              className="bg-[#0F8B83] hover:bg-[#0B6E68] text-white text-[10px] font-semibold px-2.5 py-1 rounded-lg transition"
                             >
                               Explore Evidence →
                             </button>
                             {onSelectProject && activeUser.role !== 'FIELD_INSPECTOR' && (
                               <button
                                 onClick={() => onSelectProject(p.id)}
-                                className="text-[10px] font-semibold text-[#315B48] hover:underline"
+                                className="text-[10px] font-semibold text-[#0F8B83] hover:underline"
                               >
                                 View Details →
                               </button>
@@ -868,7 +880,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                       [selectedPhoto.latitude, selectedPhoto.longitude],
                     ]}
                     pathOptions={{
-                      color: '#A65D48',
+                      color: '#B91C1C',
                       weight: 2,
                       dashArray: '4, 4',
                       opacity: 0.9,
@@ -881,25 +893,25 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                     radius={9}
                     pathOptions={{
                       color: '#FFFFFF',
-                      fillColor: '#A65D48', // terracotta
+                      fillColor: '#B91C1C', // terracotta
                       fillOpacity: 1,
                       weight: 2.5,
                     }}
                   >
                     <Popup className="custom-leaflet-popup">
-                      <div className="p-1 space-y-1 text-[#343A35] max-w-xs font-sans text-xs">
-                        <div className="font-bold text-[#A65D48] flex items-center gap-1.5">
+                      <div className="p-1 space-y-1 text-[#0B1729] max-w-xs font-sans text-xs">
+                        <div className="font-bold text-[#B91C1C] flex items-center gap-1.5">
                           <Camera className="h-3.5 w-3.5" />
                           <span>Photo Capture Location</span>
                         </div>
-                        <div className="text-[11px] text-[#5B635D]">
-                          Stage: <strong className="text-[#343A35]">{selectedPhoto.stageName || 'Field'}</strong>
+                        <div className="text-[11px] text-[#486581]">
+                          Stage: <strong className="text-[#0B1729]">{selectedPhoto.stageName || 'Field'}</strong>
                         </div>
-                        <div className="text-[11px] text-[#5B635D]">
+                        <div className="text-[11px] text-[#486581]">
                           GPS: {selectedPhoto.latitude.toFixed(4)}° N, {selectedPhoto.longitude.toFixed(4)}° E
                         </div>
                         {photoOffsetMeters !== null && (
-                          <div className="text-[11px] font-mono text-[#315B48] pt-1 border-t border-[#E5E1D7]">
+                          <div className="text-[11px] font-mono text-[#0F8B83] pt-1 border-t border-[#D8E2EC]">
                             Offset: {photoOffsetMeters}m from official site coordinate
                           </div>
                         )}
@@ -911,38 +923,38 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
             </MapContainer>
 
             {/* Dynamic Map Legend based on User Role */}
-            <div className="absolute bottom-3 right-3 z-20 bg-[#FFFFFF] border border-[#E5E1D7] p-2.5 rounded-xl shadow-md text-xs space-y-2 max-w-[230px]">
+            <div className="absolute bottom-3 right-3 z-20 civic-glass p-3 rounded-2xl text-xs space-y-2 min-w-[220px] max-w-[260px]">
               {/* Category Pins Key (Public & Internal) */}
-              <div className="space-y-1">
-                <div className="font-bold text-[#343A35] text-[10px] uppercase tracking-wider">
+              <div className="space-y-1.5">
+                <div className="font-bold text-[#0B1729] text-[10px] uppercase tracking-wider">
                   Project Category Key
                 </div>
                 <div className="space-y-1 text-[11px]">
                   <div className="flex items-center space-x-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#315B48] border border-white shadow-xs" />
-                    <span className="text-[#343A35]">Education</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#0F8B83] border border-white shadow-xs" />
+                    <span className="text-[#102A43]">Education</span>
                   </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#1E6B7B] border border-white shadow-xs" />
-                    <span className="text-[#343A35]">Drinking Water</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#0284C7] border border-white shadow-xs" />
+                    <span className="text-[#102A43]">Drinking Water</span>
                   </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#C18B45] border border-white shadow-xs" />
-                    <span className="text-[#343A35]">Roads &amp; Infrastructure</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#D97706] border border-white shadow-xs" />
+                    <span className="text-[#102A43]">Roads &amp; Infrastructure</span>
                   </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#5B635D] border border-white shadow-xs" />
-                    <span className="text-[#343A35]">Other Community Works</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#486581] border border-white shadow-xs" />
+                    <span className="text-[#102A43]">Other Community Works</span>
                   </div>
                 </div>
               </div>
 
               {/* Internal AI Alert Key (Rendered ONLY for Authorized Internal Roles) */}
               {isPrivilegedUser && (
-                <div className="pt-1.5 border-t border-[#E5E1D7] space-y-1">
-                  <div className="font-bold text-[#343A35] text-[10px] uppercase tracking-wider flex items-center justify-between">
+                <div className="pt-1.5 border-t border-[#D8E2EC] space-y-1">
+                  <div className="font-bold text-[#0B1729] text-[10px] uppercase tracking-wider flex items-center justify-between gap-3">
                     <span>AI Alert Indicators</span>
-                    <span className="text-[9px] text-[#315B48] font-mono">Internal</span>
+                    <span className="text-[9px] text-[#0F8B83] font-mono whitespace-nowrap">Internal</span>
                   </div>
                   <div className="space-y-1 text-[11px]">
                     <div className="flex items-center space-x-1.5">
@@ -954,7 +966,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                       <span className="text-[#D97706] font-semibold">Medium Priority Alert</span>
                     </div>
                     <div className="flex items-center space-x-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A] border border-dashed border-[#166534]" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A] border border-dashed border-[#0B6E68]" />
                       <span className="text-[#16A34A] font-semibold">Low Priority (Routine)</span>
                     </div>
                   </div>
@@ -962,10 +974,10 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               )}
 
               {/* Auxiliary Legend Information */}
-              <div className="pt-1.5 border-t border-[#E5E1D7] space-y-1 text-[10px] text-[#5B635D]">
+              <div className="pt-1.5 border-t border-[#D8E2EC] space-y-1 text-[10px] text-[#486581]">
                 {selectedPhoto && selectedPhoto.latitude && (
-                  <div className="flex items-center space-x-1.5 text-[#A65D48] font-semibold">
-                    <span className="h-2 w-2 rounded-full bg-[#A65D48]" />
+                  <div className="flex items-center space-x-1.5 text-[#B91C1C] font-semibold">
+                    <span className="h-2 w-2 rounded-full bg-[#B91C1C]" />
                     <span>Photo GPS ({photoOffsetMeters}m offset)</span>
                   </div>
                 )}
@@ -975,15 +987,15 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
           </div>
 
           {/* Quick Project Selector Strip */}
-          <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-3 shadow-sm">
-            <div className="text-[11px] font-semibold text-[#5B635D] mb-2 flex items-center justify-between">
+          <div className="civic-panel-3d p-4">
+            <div className="text-[11px] font-semibold text-[#486581] mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <span>
                 Public Works in {districtFilter} ({filteredProjects.length} matching • {mappableProjects.length} mapped)
               </span>
-              <span className="text-[10px] text-[#858D86]">Click a work to pan &amp; inspect evidence</span>
+              <span className="text-[10px] text-[#627D98]">Click a work to pan &amp; inspect evidence</span>
             </div>
             {filteredProjects.length === 0 ? (
-              <div className="text-xs text-[#5B635D] bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2">
+              <div className="text-xs text-[#486581] bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl px-3.5 py-2.5">
                 No public works found for the selected category or filters. Map markers: 0.
               </div>
             ) : (
@@ -997,16 +1009,16 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                       onClick={() => {
                         handleSelectProjectAndSyncUrl(p);
                       }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-medium transition flex items-center space-x-1.5 border ${
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center space-x-1.5 border ${
                         isSelected
-                          ? 'bg-[#315B48] text-white border-[#315B48]'
-                          : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7] hover:bg-[#F2EFE9]'
+                          ? 'bg-[#0B1729] text-white border-[#0B1729] shadow-sm'
+                          : 'bg-[#F3F6FA] text-[#102A43] border-[#D8E2EC] hover:border-[#0F8B83]/50 hover:bg-white'
                       }`}
                     >
                       <span className="font-mono text-[10px]">{p.workCode}</span>
                       <span
                         className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: isSelected ? '#FFFFFF' : catConfig.color }}
+                        style={{ backgroundColor: isSelected ? '#2DD4BF' : catConfig.color }}
                       />
                     </button>
                   );
@@ -1019,27 +1031,27 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
         {/* RIGHT PANEL: Selected Project & Public Evidence Explorer (Col 5 / 42%) */}
         <div className="lg:col-span-5 space-y-4">
           {selectedProject ? (
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-4">
+            <div className="civic-panel-3d p-5 space-y-4">
               {/* Project Identity Header */}
-              <div className="space-y-1.5 border-b border-[#E5E1D7] pb-3.5">
+              <div className="space-y-2 border-b border-[#E6EDF5] pb-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-[#315B48] bg-[#E8EFEA] px-2 py-0.5 rounded border border-[#BCD2C4]">
+                  <span className="font-mono text-xs font-bold text-[#0B6E68] bg-[#E6FAF7] px-2.5 py-0.5 rounded-lg border border-[#99E6DC]">
                     {selectedProject.workCode}
                   </span>
                   {(() => {
                     const cfg = getStatusConfig(selectedProject.status);
                     return (
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+                      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
                         {cfg.label}
                       </span>
                     );
                   })()}
                 </div>
-                <h3 className="text-sm font-bold text-[#343A35] leading-snug">
+                <h3 className="text-base font-bold text-[#0B1729] leading-snug">
                   {selectedProject.title}
                 </h3>
-                <div className="flex items-center gap-2 text-xs text-[#5B635D]">
-                  <span className="bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#E5E1D7] text-[10px] font-medium">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#486581]">
+                  <span className="bg-[#F3F6FA] px-2 py-0.5 rounded-md border border-[#D8E2EC] text-[10px] font-semibold text-[#102A43]">
                     {selectedProject.workCategory?.replace(/_/g, ' ')}
                   </span>
                   <span>•</span>
@@ -1049,38 +1061,38 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
 
               {/* Geographic Hierarchy & Coordinates or Missing GPS Notice */}
               {isSelectedProjectGeoValid ? (
-                <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3 space-y-2 text-xs">
-                  <div className="font-semibold text-[#343A35] flex items-center justify-between text-[11px]">
-                    <span className="flex items-center gap-1.5 text-[#315B48]">
+                <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-3.5 space-y-2 text-xs">
+                  <div className="font-bold text-[#0B1729] flex items-center justify-between text-[11px]">
+                    <span className="flex items-center gap-1.5 text-[#0F8B83]">
                       <Building className="h-3.5 w-3.5" />
                       <span>Jurisdiction &amp; Site Coordinates</span>
                     </span>
-                    <span className="text-[10px] font-mono text-[#5B635D]">WGS-84</span>
+                    <span className="text-[10px] font-mono text-[#627D98]">WGS-84</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[#5B635D]">
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[#486581]">
                     <div>
-                      <span className="block text-[10px] text-[#858D86]">Block / Tehsil:</span>
-                      <span className="font-medium text-[#343A35]">{selectedProject.blockTehsil || 'Not recorded'}</span>
+                      <span className="block text-[10px] text-[#627D98]">Block / Tehsil:</span>
+                      <span className="font-semibold text-[#0B1729]">{selectedProject.blockTehsil || 'Not recorded'}</span>
                     </div>
                     <div>
-                      <span className="block text-[10px] text-[#858D86]">Village / Town:</span>
-                      <span className="font-medium text-[#343A35]">{selectedProject.villageTown || 'Not recorded'}</span>
+                      <span className="block text-[10px] text-[#627D98]">Village / Town:</span>
+                      <span className="font-semibold text-[#0B1729]">{selectedProject.villageTown || 'Not recorded'}</span>
                     </div>
-                    <div className="col-span-2 pt-1 border-t border-[#E5E1D7]">
-                      <span className="block text-[10px] text-[#858D86]">Official Project Geotag:</span>
-                      <span className="font-mono font-medium text-[#315B48]">
+                    <div className="col-span-2 pt-1.5 border-t border-[#D8E2EC]">
+                      <span className="block text-[10px] text-[#627D98]">Official Project Geotag:</span>
+                      <span className="font-mono font-semibold text-[#0F8B83]">
                         {selectedProject.latitude ? `${selectedProject.latitude.toFixed(4)}° N, ${selectedProject.longitude?.toFixed(4)}° E` : 'Coordinates pending verification'}
                       </span>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="bg-[#FAF4E8] border border-[#EAD7BC] rounded-lg p-3.5 text-xs space-y-2">
-                  <div className="flex items-center gap-1.5 font-bold text-[#9E6E2D]">
-                    <AlertTriangle className="h-4 w-4 text-[#C18B45] shrink-0" />
+                <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg p-3.5 text-xs space-y-2">
+                  <div className="flex items-center gap-1.5 font-bold text-[#92400E]">
+                    <AlertTriangle className="h-4 w-4 text-[#B45309] shrink-0" />
                     <span>Exact map location is not available for this project.</span>
                   </div>
-                  <div className="text-[11px] text-[#5B635D] space-y-1">
+                  <div className="text-[11px] text-[#486581] space-y-1">
                     <div>
                       <strong>District:</strong> {selectedProject.district}
                     </div>
@@ -1091,13 +1103,13 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                       <strong>Village / Town:</strong> {selectedProject.villageTown || 'Not recorded'}
                     </div>
                   </div>
-                  <p className="text-[10px] text-[#858D86] italic pt-1 border-t border-[#EAD7BC]/60">
+                  <p className="text-[10px] text-[#627D98] italic pt-1 border-t border-[#FCD34D]/60">
                     GPS survey coordinates have not yet been recorded. No substitute location has been placed.
                   </p>
                   {onSelectProject && (
                     <button
                       onClick={() => onSelectProject(selectedProject.id)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#315B48] hover:underline pt-1"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F8B83] hover:underline pt-1"
                     >
                       <ArrowLeft className="h-3 w-3" />
                       <span>Return to Project Details</span>
@@ -1108,24 +1120,24 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
 
               {/* Financial Summary & Physical Progress */}
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3 space-y-1">
-                  <div className="text-[10px] font-medium text-[#5B635D]">Sanctioned Cost</div>
-                  <div className="text-base font-bold text-[#343A35]">
+                <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-3.5 space-y-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#627D98]">Sanctioned Cost</div>
+                  <div className="text-base font-extrabold text-[#0B1729] tabular-nums">
                     {formatINR(selectedProject.sanctionedAmount)}
                   </div>
-                  <div className="text-[10px] text-[#315B48] font-medium">
+                  <div className="text-[10px] text-[#0F8B83] font-semibold">
                     Disbursed: {formatINR(selectedProject.cumulativeExpenditure)}
                   </div>
                 </div>
 
-                <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3 space-y-1">
-                  <div className="text-[10px] font-medium text-[#5B635D]">Reported Progress</div>
-                  <div className="text-base font-bold text-[#343A35]">
+                <div className="bg-[#E6FAF7]/65 border border-[#99E6DC] rounded-xl p-3.5 space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#0B6E68]">Reported Progress</div>
+                  <div className="text-base font-extrabold text-[#0B1729] tabular-nums">
                     {selectedProject.reportedPhysicalProgressPct ?? 0}%
                   </div>
-                  <div className="w-full bg-[#E5E1D7] rounded-full h-1.5 overflow-hidden">
+                  <div className="w-full bg-white rounded-full h-1.5 overflow-hidden">
                     <div
-                      className="bg-[#315B48] h-full rounded-full"
+                      className="bg-gradient-to-r from-[#0F8B83] to-[#14B8A6] h-full rounded-full"
                       style={{ width: `${Math.min(100, Math.max(0, selectedProject.reportedPhysicalProgressPct || 0))}%` }}
                     />
                   </div>
@@ -1133,23 +1145,23 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               </div>
 
               {/* Public Timeline */}
-              <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-3 space-y-2 text-xs">
-                <div className="font-semibold text-[#343A35] flex items-center gap-1.5 text-[11px]">
-                  <Calendar className="h-3.5 w-3.5 text-[#315B48]" />
+              <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="font-bold text-[#0B1729] flex items-center gap-1.5 text-[11px]">
+                  <Calendar className="h-3.5 w-3.5 text-[#0F8B83]" />
                   <span>Public Execution Schedule</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-[#5B635D]">
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-[#486581]">
                   <div>
-                    <span className="block text-[10px] text-[#858D86]">Recommended Date:</span>
-                    <span className="font-medium text-[#343A35]">{selectedProject.recommendedDate || 'Not available'}</span>
+                    <span className="block text-[10px] text-[#627D98]">Recommended Date:</span>
+                    <span className="font-semibold text-[#0B1729]">{selectedProject.recommendedDate || 'Not available'}</span>
                   </div>
                   <div>
-                    <span className="block text-[10px] text-[#858D86]">Sanction Date:</span>
-                    <span className="font-medium text-[#343A35]">{selectedProject.sanctionDate || 'Not available'}</span>
+                    <span className="block text-[10px] text-[#627D98]">Sanction Date:</span>
+                    <span className="font-semibold text-[#0B1729]">{selectedProject.sanctionDate || 'Not available'}</span>
                   </div>
-                  <div className="col-span-2 pt-1 border-t border-[#E5E1D7]">
-                    <span className="block text-[10px] text-[#858D86]">Stipulated Completion Date:</span>
-                    <span className="font-medium text-[#343A35]">{selectedProject.stipulatedCompletionDate || 'Not available'}</span>
+                  <div className="col-span-2 pt-1.5 border-t border-[#D8E2EC]">
+                    <span className="block text-[10px] text-[#627D98]">Stipulated Completion Date:</span>
+                    <span className="font-semibold text-[#0B1729]">{selectedProject.stipulatedCompletionDate || 'Not available'}</span>
                   </div>
                 </div>
               </div>
@@ -1157,25 +1169,25 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               {/* Public Photographic Evidence Section */}
               <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#343A35] uppercase tracking-wider flex items-center gap-1.5">
-                    <Camera className="h-3.5 w-3.5 text-[#315B48]" />
+                  <h4 className="text-xs font-bold text-[#0B1729] uppercase tracking-wider flex items-center gap-1.5">
+                    <Camera className="h-3.5 w-3.5 text-[#0F8B83]" />
                     <span>Project Evidence &amp; Site Photos</span>
                   </h4>
-                  <span className="text-[10px] font-semibold text-[#5B635D]">
+                  <span className="text-[10px] font-semibold text-[#486581]">
                     {photosLoading ? 'Loading photos...' : `${photos.length} Record${photos.length === 1 ? '' : 's'}`}
                   </span>
                 </div>
 
                 {photosLoading ? (
-                  <div className="p-6 text-center text-xs text-[#5B635D] bg-[#FAF8F5] rounded-lg border border-[#E5E1D7]">
-                    <RefreshCw className="h-4 w-4 animate-spin mx-auto text-[#315B48] mb-1.5" />
+                  <div className="p-6 text-center text-xs text-[#486581] bg-[#F3F6FA] rounded-lg border border-[#D8E2EC]">
+                    <RefreshCw className="h-4 w-4 animate-spin mx-auto text-[#0F8B83] mb-1.5" />
                     <span>Verifying photo evidence vault...</span>
                   </div>
                 ) : photos.length === 0 ? (
-                  <div className="p-5 text-center text-xs text-[#5B635D] bg-[#FAF8F5] rounded-lg border border-[#E5E1D7] space-y-1">
-                    <AlertCircle className="h-5 w-5 mx-auto text-[#858D86]" />
-                    <div className="font-semibold text-[#343A35] text-[11px]">No Photographic Evidence Uploaded Yet</div>
-                    <p className="text-[10px] text-[#858D86] max-w-xs mx-auto">
+                  <div className="p-5 text-center text-xs text-[#486581] bg-[#F3F6FA] rounded-lg border border-[#D8E2EC] space-y-1">
+                    <AlertCircle className="h-5 w-5 mx-auto text-[#627D98]" />
+                    <div className="font-semibold text-[#0B1729] text-[11px]">No Photographic Evidence Uploaded Yet</div>
+                    <p className="text-[10px] text-[#627D98] max-w-xs mx-auto">
                       Photographic inspections are conducted at designated milestone stages. Field records will be published upon verified officer upload.
                     </p>
                   </div>
@@ -1195,12 +1207,12 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                           }}
                           className={`p-3 rounded-lg border transition cursor-pointer text-xs space-y-2 ${
                             isPhotoActive
-                              ? 'bg-[#F7EEEB] border-[#A65D48] shadow-sm'
-                              : 'bg-[#FAF8F5] border-[#E5E1D7] hover:bg-[#F2EFE9]'
+                              ? 'bg-[#FEE2E2] border-[#B91C1C] shadow-sm'
+                              : 'bg-[#F3F6FA] border-[#D8E2EC] hover:bg-[#E6EDF5]'
                           }`}
                         >
                           {/* Image Preview Container */}
-                          <div className="relative rounded-lg overflow-hidden bg-[#E8E4DA] border border-[#D4CEBF] h-36 flex items-center justify-center">
+                          <div className="relative rounded-lg overflow-hidden bg-[#E8E4DA] border border-[#CBD5E1] h-36 flex items-center justify-center">
                             {photo.photoUrl.startsWith('http') || photo.photoUrl.startsWith('data:') ? (
                               <img
                                 src={photo.photoUrl}
@@ -1208,30 +1220,30 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <div className="text-center p-3 space-y-1.5 text-[#343A35]">
-                                <Camera className="h-8 w-8 mx-auto text-[#315B48]" />
-                                <div className="font-bold text-[11px] text-[#343A35]">
+                              <div className="text-center p-3 space-y-1.5 text-[#0B1729]">
+                                <Camera className="h-8 w-8 mx-auto text-[#0F8B83]" />
+                                <div className="font-bold text-[11px] text-[#0B1729]">
                                   {photo.caption || 'Milestone Verification Photograph'}
                                 </div>
-                                <div className="text-[10px] font-mono text-[#5B635D]">
+                                <div className="text-[10px] font-mono text-[#486581]">
                                   Vault Ref: {photo.photoUrl.split('/').pop()}
                                 </div>
                               </div>
                             )}
 
                             {/* Construction Stage Overlay */}
-                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#343A35] text-white">
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#0B1729] text-white">
                               Stage: {photo.stageName || 'INSPECTION'}
                             </span>
 
                             {/* GPS Tag Overlay Badge */}
                             <div className="absolute top-2 right-2">
                               {hasValidGps ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#E8EFEA] text-[#264839] border border-[#BCD2C4] shadow-sm">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#E6FAF7] text-[#0B6E68] border border-[#99E6DC] shadow-sm">
                                   GPS Tagged
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#FAF4E8] text-[#9E6E2D] border border-[#EAD7BC] shadow-sm">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-sm">
                                   No GPS Metadata
                                 </span>
                               )}
@@ -1240,10 +1252,10 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
 
                           {/* Caption & Metadata */}
                           <div className="space-y-1">
-                            <p className="text-xs font-semibold text-[#343A35] line-clamp-2">
+                            <p className="text-xs font-semibold text-[#0B1729] line-clamp-2">
                               {photo.caption || 'Field inspection photo'}
                             </p>
-                            <div className="flex items-center justify-between text-[10px] text-[#5B635D]">
+                            <div className="flex items-center justify-between text-[10px] text-[#486581]">
                               <span>
                                 Captured: {photo.capturedAt ? new Date(photo.capturedAt).toLocaleDateString('en-IN') : 'Recorded on site'}
                               </span>
@@ -1253,8 +1265,8 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                             </div>
 
                             {hasValidGps && (
-                              <div className="pt-1 flex items-center justify-between text-[10px] border-t border-[#E5E1D7]/60">
-                                <span className="text-[#315B48] font-medium flex items-center gap-1">
+                              <div className="pt-1 flex items-center justify-between text-[10px] border-t border-[#D8E2EC]/60">
+                                <span className="text-[#0F8B83] font-medium flex items-center gap-1">
                                   <Navigation className="h-3 w-3" />
                                   <span>
                                     {selectedProject.latitude && selectedProject.longitude && photo.latitude && photo.longitude
@@ -1267,7 +1279,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                                       : 'Geotagged'}
                                   </span>
                                 </span>
-                                <span className="font-semibold text-[#A65D48] hover:underline flex items-center gap-0.5">
+                                <span className="font-semibold text-[#B91C1C] hover:underline flex items-center gap-0.5">
                                   {isPhotoActive ? 'Location Highlighted' : 'Show Location on Map →'}
                                 </span>
                               </div>
@@ -1284,17 +1296,17 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               {onSelectProject && activeUser.role !== 'FIELD_INSPECTOR' && (
                 <button
                   onClick={() => onSelectProject(selectedProject.id)}
-                  className="w-full py-2.5 bg-[#315B48] hover:bg-[#264839] text-white rounded-lg text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-1.5 mt-2"
+                  className="w-full py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 mt-2 civic-btn-futuristic"
                 >
                   <span>{isPrivilegedUser ? 'Open Complete Internal Dossier' : 'View Full Project Details'}</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 </button>
               )}
 
               {/* Public Security and Transparency Guarantee */}
-              <div className="p-3 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg text-[10px] text-[#5B635D] space-y-1">
-                <div className="flex items-center gap-1 font-semibold text-[#343A35]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#315B48]" />
+              <div className="p-3.5 bg-[#F3F6FA] border border-[#D8E2EC] rounded-xl text-[10px] text-[#486581] space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-[#0B1729]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0F8B83]" />
                   <span>Public Transparency &amp; Data Integrity Policy</span>
                 </div>
                 <p className="leading-relaxed">
@@ -1303,9 +1315,9 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               </div>
             </div>
           ) : (
-            <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-8 text-center text-xs text-[#5B635D] space-y-2 shadow-sm">
-              <MapPin className="h-8 w-8 mx-auto text-[#858D86]" />
-              <div className="font-bold text-sm text-[#343A35]">Select a Public Work on the Map</div>
+            <div className="civic-panel-3d p-8 text-center text-xs text-[#486581] space-y-2">
+              <MapPin className="h-8 w-8 mx-auto text-[#0F8B83]" />
+              <div className="font-bold text-sm text-[#0B1729]">Select a Public Work on the Map</div>
               <p className="max-w-xs mx-auto text-[11px] leading-relaxed">
                 Click any status pin on the GIS map or select a work code from the district selector to view public evidence, progress records, and site photos.
               </p>

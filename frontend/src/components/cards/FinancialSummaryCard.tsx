@@ -29,68 +29,68 @@ export const FinancialSummaryCard: React.FC<FinancialSummaryCardProps> = ({ fina
   const hasDivergence = divergence > 20;
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E5E1D7] rounded-xl p-5 shadow-sm space-y-4">
-      <div className="flex items-center justify-between border-b border-[#E5E1D7] pb-3">
-        <h3 className="text-sm font-bold text-[#343A35] flex items-center space-x-2">
-          <IndianRupee className="h-4 w-4 text-[#315B48]" />
+    <div className="bg-[#FFFFFF] border border-[#D8E2EC] rounded-xl p-5 shadow-sm space-y-4">
+      <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-3">
+        <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+          <IndianRupee className="h-4 w-4 text-[#0F8B83]" />
           <span>Financial Overview & Physical Progress</span>
         </h3>
         {hasDivergence && (
-          <span className="flex items-center space-x-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAF4E8] text-[#8A5A1B] border border-[#EAD7BC]">
-            <AlertCircle className="h-3 w-3 text-[#C18B45]" />
+          <span className="flex items-center space-x-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+            <AlertCircle className="h-3 w-3 text-[#B45309]" />
             <span>Spend/Progress Divergence: {divergence.toFixed(0)}%</span>
           </span>
         )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
-          <div className="text-[11px] font-semibold text-[#5B635D] uppercase tracking-wider">Sanctioned Cost</div>
-          <div className="text-lg font-bold text-[#343A35] mt-1">{formatINR(sanctioned)}</div>
-          <div className="text-[10px] text-[#767E77] mt-0.5">{financials.sanctionOrders.length} sanction order(s)</div>
+        <div className="bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC]">
+          <div className="text-[11px] font-semibold text-[#486581] uppercase tracking-wider">Sanctioned Cost</div>
+          <div className="text-lg font-bold text-[#0B1729] mt-1">{formatINR(sanctioned)}</div>
+          <div className="text-[10px] text-[#627D98] mt-0.5">{financials.sanctionOrders.length} sanction order(s)</div>
         </div>
 
-        <div className="bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
-          <div className="text-[11px] font-semibold text-[#5B635D] uppercase tracking-wider">Cumulative Spent</div>
-          <div className="text-lg font-bold text-[#315B48] mt-1">{formatINR(spent)}</div>
-          <div className="text-[10px] text-[#767E77] mt-0.5">{spendPct.toFixed(1)}% of sanctioned</div>
+        <div className="bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC]">
+          <div className="text-[11px] font-semibold text-[#486581] uppercase tracking-wider">Cumulative Spent</div>
+          <div className="text-lg font-bold text-[#0F8B83] mt-1">{formatINR(spent)}</div>
+          <div className="text-[10px] text-[#627D98] mt-0.5">{spendPct.toFixed(1)}% of sanctioned</div>
         </div>
 
-        <div className="bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
-          <div className="text-[11px] font-semibold text-[#5B635D] uppercase tracking-wider">Unspent Balance</div>
-          <div className="text-lg font-bold text-[#C18B45] mt-1">{formatINR(unspent)}</div>
-          <div className="text-[10px] text-[#767E77] mt-0.5">{(100 - spendPct).toFixed(1)}% remaining</div>
+        <div className="bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC]">
+          <div className="text-[11px] font-semibold text-[#486581] uppercase tracking-wider">Unspent Balance</div>
+          <div className="text-lg font-bold text-[#B45309] mt-1">{formatINR(unspent)}</div>
+          <div className="text-[10px] text-[#627D98] mt-0.5">{(100 - spendPct).toFixed(1)}% remaining</div>
         </div>
 
-        <div className="bg-[#FAF8F5] p-3 rounded-lg border border-[#E5E1D7]">
-          <div className="text-[11px] font-semibold text-[#5B635D] uppercase tracking-wider">Physical Progress</div>
-          <div className="text-lg font-bold text-[#315B48] mt-1 flex items-baseline space-x-1">
+        <div className="bg-[#F3F6FA] p-3 rounded-lg border border-[#D8E2EC]">
+          <div className="text-[11px] font-semibold text-[#486581] uppercase tracking-wider">Physical Progress</div>
+          <div className="text-lg font-bold text-[#0F8B83] mt-1 flex items-baseline space-x-1">
             <span>{physicalPct.toFixed(0)}%</span>
-            <TrendingUp className="h-3.5 w-3.5 text-[#315B48] ml-1 inline" />
+            <TrendingUp className="h-3.5 w-3.5 text-[#0F8B83] ml-1 inline" />
           </div>
-          <div className="text-[10px] text-[#767E77] mt-0.5">As per field inspections</div>
+          <div className="text-[10px] text-[#627D98] mt-0.5">As per field inspections</div>
         </div>
       </div>
 
       {/* Progress Bars */}
       <div className="space-y-2 pt-1 text-xs">
         <div>
-          <div className="flex justify-between text-[11px] text-[#5B635D] mb-1">
+          <div className="flex justify-between text-[11px] text-[#486581] mb-1">
             <span>Financial Utilization</span>
-            <span className="font-mono text-[#343A35] font-medium">{spendPct.toFixed(1)}%</span>
+            <span className="font-mono text-[#0B1729] font-medium">{spendPct.toFixed(1)}%</span>
           </div>
-          <div className="w-full bg-[#E5E1D7] rounded-full h-2 overflow-hidden border border-[#D4CEBF]">
-            <div className="bg-[#315B48] h-full rounded-full transition-all" style={{ width: `${spendPct}%` }} />
+          <div className="w-full bg-[#D8E2EC] rounded-full h-2 overflow-hidden border border-[#CBD5E1]">
+            <div className="bg-[#0F8B83] h-full rounded-full transition-all" style={{ width: `${spendPct}%` }} />
           </div>
         </div>
 
         <div>
-          <div className="flex justify-between text-[11px] text-[#5B635D] mb-1">
+          <div className="flex justify-between text-[11px] text-[#486581] mb-1">
             <span>Reported Physical Completion</span>
-            <span className="font-mono text-[#343A35] font-medium">{physicalPct.toFixed(1)}%</span>
+            <span className="font-mono text-[#0B1729] font-medium">{physicalPct.toFixed(1)}%</span>
           </div>
-          <div className="w-full bg-[#E5E1D7] rounded-full h-2 overflow-hidden border border-[#D4CEBF]">
-            <div className="bg-[#C18B45] h-full rounded-full transition-all" style={{ width: `${Math.min(100, physicalPct)}%` }} />
+          <div className="w-full bg-[#D8E2EC] rounded-full h-2 overflow-hidden border border-[#CBD5E1]">
+            <div className="bg-[#B45309] h-full rounded-full transition-all" style={{ width: `${Math.min(100, physicalPct)}%` }} />
           </div>
         </div>
       </div>

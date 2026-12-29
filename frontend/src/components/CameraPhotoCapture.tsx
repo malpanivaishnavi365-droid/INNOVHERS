@@ -194,17 +194,17 @@ export const CameraPhotoCapture: React.FC<CameraPhotoCaptureProps> = ({
   };
 
   return (
-    <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-3.5 space-y-2.5 text-xs">
+    <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded-2xl p-4 space-y-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-[#17365D] flex items-center gap-1.5">
-          <Camera className="h-4 w-4 text-[#0755B8]" />
+        <span className="font-bold text-[#0B1729] flex items-center gap-2">
+          <Camera className="h-4 w-4 text-[#0F8B83]" />
           <span>{label}</span>
         </span>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleCaptureGps}
-            className="px-2.5 py-1 rounded border border-[#CBD5E1] bg-white hover:bg-[#EFF5FD] text-[#0755B8] font-semibold flex items-center gap-1"
+            className="px-3 py-1.5 rounded-xl border border-[#D8E2EC] bg-white hover:border-[#0F8B83] text-[#0F8B83] font-semibold flex items-center gap-1.5 transition-colors"
           >
             <MapPin className="h-3.5 w-3.5" />
             <span>Attach GPS (Optional)</span>
@@ -213,21 +213,21 @@ export const CameraPhotoCapture: React.FC<CameraPhotoCaptureProps> = ({
             <button
               type="button"
               onClick={() => openCamera()}
-              className="px-2.5 py-1 rounded bg-[#0755B8] hover:bg-[#064596] text-white font-semibold flex items-center gap-1"
+              className="px-3 py-1.5 rounded-xl bg-[#0B1729] hover:bg-[#0F8B83] text-white font-semibold flex items-center gap-1.5 transition-colors"
             >
-              <Camera className="h-3.5 w-3.5" />
+              <Camera className="h-3.5 w-3.5 text-[#5EEAD4]" />
               <span>Open Camera</span>
             </button>
           )}
-          <label className="px-2.5 py-1 rounded border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#17365D] font-semibold flex items-center gap-1 cursor-pointer">
-            <Upload className="h-3.5 w-3.5" />
+          <label className="px-3 py-1.5 rounded-xl border border-[#D8E2EC] bg-white hover:border-[#0F8B83] text-[#0B1729] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
+            <Upload className="h-3.5 w-3.5 text-[#0F8B83]" />
             <span>Upload Photo</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileUpload} className="hidden" />
           </label>
         </div>
       </div>
 
-      <div className="text-[11px] text-[#64748B]">{gpsNotice}</div>
+      <div className="text-[11px] text-[#486581]">{gpsNotice}</div>
 
       {cameraError && (
         <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded p-2 text-[11px] flex items-center gap-1.5">
@@ -276,11 +276,11 @@ export const CameraPhotoCapture: React.FC<CameraPhotoCaptureProps> = ({
       )}
 
       {value && (
-        <div className="bg-white border border-[#DCE3EC] rounded-lg p-2.5 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <img src={value.previewUrl} alt="Captured site evidence" className="h-24 w-32 object-cover rounded border border-[#E2E8F0]" />
+        <div className="bg-white border border-[#D8E2EC] rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <img src={value.previewUrl} alt="Captured site evidence" className="h-24 w-32 object-cover rounded-lg border border-[#D8E2EC]" />
           <div className="flex-1 text-[11px] space-y-1">
-            <div className="font-semibold text-[#17365D]">{value.file.name}</div>
-            <div className="text-[#64748B]">
+            <div className="font-bold text-[#0B1729]">{value.file.name}</div>
+            <div className="text-[#486581]">
               Size: {(value.file.size / 1024).toFixed(1)} KB •{' '}
               {value.latitude != null && value.longitude != null
                 ? `GPS: ${value.latitude.toFixed(5)}, ${value.longitude.toFixed(5)}`
@@ -290,7 +290,7 @@ export const CameraPhotoCapture: React.FC<CameraPhotoCaptureProps> = ({
               <button
                 type="button"
                 onClick={() => openCamera()}
-                className="px-2.5 py-1 rounded border border-[#CBD5E1] text-[#0755B8] font-semibold flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg border border-[#D8E2EC] text-[#0F8B83] font-semibold flex items-center gap-1 hover:border-[#0F8B83]"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Retake</span>
@@ -301,7 +301,7 @@ export const CameraPhotoCapture: React.FC<CameraPhotoCaptureProps> = ({
                   URL.revokeObjectURL(value.previewUrl);
                   onChange(null);
                 }}
-                className="px-2.5 py-1 rounded border border-[#FECACA] text-[#991B1B] font-semibold flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] font-semibold flex items-center gap-1"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>Remove</span>

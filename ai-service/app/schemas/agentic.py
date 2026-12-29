@@ -7,10 +7,12 @@ class CitizenIntakeRequest(BaseModel):
     preferredLanguage: Optional[str] = None
     state: Optional[str] = "Uttar Pradesh"
     district: Optional[str] = None
+    taluka: Optional[str] = None
     relatedProjectCode: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     originalTranscript: Optional[str] = None
+    answersJson: Optional[Dict[str, Any]] = None
     existingRecords: List[Dict[str, Any]] = Field(default_factory=list)
 
 
@@ -110,6 +112,19 @@ class PolicyEvaluationOutput(BaseModel):
     autoRejectPermitted: bool
     policyReason: str
     isConfidential: bool = False
+    activePolicyVersion: Optional[str] = None
+    effectiveDepartmentId: Optional[str] = None
+    effectiveDepartmentName: Optional[str] = None
+    effectiveOwner: Optional[str] = None
+    effectiveSlaDays: Optional[int] = None
+    effectiveDueDate: Optional[str] = None
+    ruleSource: Optional[str] = None
+    evidenceMode: Optional[str] = None
+    escalationHours: Optional[str] = None
+    requiredFields: List[str] = Field(default_factory=list)
+    missingFields: List[Dict[str, Any]] = Field(default_factory=list)
+    invalidFields: List[Dict[str, Any]] = Field(default_factory=list)
+    mockWebhookId: Optional[str] = None
 
 
 class InspectorAssistanceRequest(BaseModel):

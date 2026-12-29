@@ -23,9 +23,12 @@ _cors_origins = (
     if _cors_env
     else [
         "http://localhost:3000",
+        "http://localhost:3001",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
         "http://127.0.0.1:5173",
+        "https://frontend-tau-pearl-xdwbl7092p.vercel.app",
     ]
 )
 

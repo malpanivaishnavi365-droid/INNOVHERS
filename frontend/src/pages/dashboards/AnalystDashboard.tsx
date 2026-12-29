@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   ShieldAlert,
   Database,
   TrendingUp,
@@ -14,6 +13,7 @@ import { MethodologyBanner } from '../../components/MethodologyBanner';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { CompletenessGauge } from '../../components/CompletenessGauge';
 import { GovernmentCharts } from '../../components/GovernmentCharts';
+import { PageHeader } from '../../components/ui/DesignSystem';
 import { formatINR } from '../../components/cards/FinancialSummaryCard';
 import { AnalyticsSummaryDto, ProjectSummaryDto } from '../../types/project';
 import { fetchAnalyticsSummary } from '../../api/analytics';
@@ -92,26 +92,20 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
       <MethodologyBanner />
 
       {/* State Risk Analyst Header */}
-      <div className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#0755B8] rounded p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <Activity className="h-6 w-6 text-[#0755B8] flex-shrink-0" />
-          <div>
-            <h2 className="text-base font-bold text-[#17365D]">
-              State Risk Analyst — {user.nationwideAccess ? 'Nationwide' : user.state || 'State Scope'}
-            </h2>
-            <p className="text-[11px] text-[#475569]">
-              Five-engine Verification Priority Score (VPS) triage, Data Completeness Index (DCI), and district monitoring
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={loadData}
-          className="flex items-center space-x-1.5 text-xs font-semibold text-[#17365D] bg-[#F8FAFC] hover:bg-[#EFF6FF] px-3 py-1.5 rounded border border-[#CBD5E1] self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Five-Engine Risk Triage"
+        title={`State Risk Analyst — ${user.nationwideAccess ? 'Nationwide' : user.state || 'State Scope'}`}
+        description="Five-engine Verification Priority Score (VPS) triage, Data Completeness Index (DCI), and district monitoring"
+        actions={
+          <button
+            onClick={loadData}
+            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl border border-white/20 backdrop-blur-md transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
 
       {error && (
         <div className="bg-[#FEF2F2] border border-[#FECACA] rounded p-4 flex items-center justify-between gap-3 text-xs text-[#B91C1C]">
@@ -124,21 +118,21 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
 
       {/* Analyst KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#B91C1C] rounded p-4 shadow-sm">
+        <div className="bg-white border border-[#D8E2EC] border-t-2 border-t-[#B91C1C] rounded p-4 shadow-sm">
           <div className="flex items-center justify-between text-[11px] font-bold text-[#B91C1C] uppercase mb-1">
             <span>High / Critical Queue</span>
             <ShieldAlert className="h-4 w-4 text-[#B91C1C]" />
           </div>
           <div className="text-3xl font-extrabold text-[#B91C1C]">{highCrit}</div>
-          <div className="text-[11px] text-[#475569] mt-1">
+          <div className="text-[11px] text-[#486581] mt-1">
             Critical (≥80): {summary?.riskDistribution?.CRITICAL ?? 0} • High (60–79): {summary?.riskDistribution?.HIGH ?? 0}
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#0755B8] rounded p-4 shadow-sm">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#17365D] uppercase mb-1">
+        <div className="bg-white border border-[#D8E2EC] border-t-2 border-t-[#0F8B83] rounded p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[11px] font-bold text-[#0B1729] uppercase mb-1">
             <span>Mean Completeness (DCI)</span>
-            <Database className="h-4 w-4 text-[#0755B8]" />
+            <Database className="h-4 w-4 text-[#0F8B83]" />
           </div>
           <div className="mt-2">
             <CompletenessGauge
@@ -148,7 +142,7 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#E99A32] rounded p-4 shadow-sm">
+        <div className="bg-white border border-[#D8E2EC] border-t-2 border-t-[#D97706] rounded p-4 shadow-sm">
           <div className="flex items-center justify-between text-[11px] font-bold text-[#B45309] uppercase mb-1">
             <span>Insufficient Evidence</span>
             <TrendingUp className="h-4 w-4 text-[#B45309]" />
@@ -156,16 +150,16 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
           <div className="text-3xl font-extrabold text-[#B45309]">
             {summary?.completenessDistribution?.INSUFFICIENT_EVIDENCE_FIELD_VERIFICATION_RECOMMENDED ?? 0}
           </div>
-          <div className="text-[11px] text-[#475569] mt-1">Recommended for field verification</div>
+          <div className="text-[11px] text-[#486581] mt-1">Recommended for field verification</div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] border-t-2 border-t-[#17365D] rounded p-4 shadow-sm">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#475569] uppercase mb-1">
+        <div className="bg-white border border-[#D8E2EC] border-t-2 border-t-[#0B1729] rounded p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[11px] font-bold text-[#486581] uppercase mb-1">
             <span>Scoped Portfolio</span>
-            <MapPin className="h-4 w-4 text-[#17365D]" />
+            <MapPin className="h-4 w-4 text-[#0B1729]" />
           </div>
-          <div className="text-3xl font-extrabold text-[#1E293B]">{summary?.totalProjects ?? 0}</div>
-          <div className="text-[11px] text-[#475569] mt-1">
+          <div className="text-3xl font-extrabold text-[#0B1729]">{summary?.totalProjects ?? 0}</div>
+          <div className="text-[11px] text-[#486581] mt-1">
             Across {summary?.districts?.length ?? 0} district(s) • {formatINR(summary?.totalSanctionedAmount)}
           </div>
         </div>
@@ -175,43 +169,43 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
       <GovernmentCharts summary={summary} />
 
       {/* Five AI Engines Breakdown Panel */}
-      <div className="bg-white border border-[#E2E8F0] rounded p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
-          <h3 className="text-sm font-bold text-[#17365D] flex items-center space-x-2">
-            <Cpu className="h-4 w-4 text-[#0755B8]" />
+      <div className="bg-white border border-[#D8E2EC] rounded p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between border-b border-[#D8E2EC] pb-2.5">
+          <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+            <Cpu className="h-4 w-4 text-[#0F8B83]" />
             <span>Five-Engine AI Verification Weights &amp; Methodology</span>
           </h3>
-          <button onClick={onNavigateToAnalytics} className="text-xs font-semibold text-[#0755B8] hover:underline flex items-center space-x-1">
+          <button onClick={onNavigateToAnalytics} className="text-xs font-semibold text-[#0F8B83] hover:underline flex items-center space-x-1">
             <span>District Risk Analytics</span> <ArrowRight className="h-3 w-3" />
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {ENGINE_WEIGHTS.map((e) => (
-            <div key={e.key} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3 space-y-1">
+            <div key={e.key} className="bg-[#F3F6FA] border border-[#D8E2EC] rounded p-3 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#17365D]">{e.label}</span>
-                <span className="text-[11px] font-mono font-bold text-[#0755B8] bg-[#EFF6FF] px-1.5 py-0.5 rounded border border-[#BFDBFE]">
+                <span className="text-xs font-bold text-[#0B1729]">{e.label}</span>
+                <span className="text-[11px] font-mono font-bold text-[#0F8B83] bg-[#EBF2FA] px-1.5 py-0.5 rounded border border-[#C6D8EB]">
                   {e.weight}
                 </span>
               </div>
-              <p className="text-[11px] text-[#475569] leading-relaxed">{e.focus}</p>
+              <p className="text-[11px] text-[#486581] leading-relaxed">{e.focus}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* State Priority Triage Table */}
-      <div className="bg-white border border-[#E2E8F0] rounded p-5 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-          <h3 className="text-sm font-bold text-[#17365D] flex items-center space-x-2">
-            <Filter className="h-4 w-4 text-[#0755B8]" />
+      <div className="bg-white border border-[#D8E2EC] rounded p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E2EC] pb-3">
+          <h3 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+            <Filter className="h-4 w-4 text-[#0F8B83]" />
             <span>State-Wide Project Verification Triage</span>
           </h3>
           <div className="flex items-center space-x-2">
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded px-2.5 py-1.5 text-[#1E293B]"
+              className="text-xs bg-[#F3F6FA] border border-[#CBD5E1] rounded px-2.5 py-1.5 text-[#0B1729]"
             >
               <option value="ALL">All Priority Levels</option>
               <option value="CRITICAL">CRITICAL</option>
@@ -219,7 +213,7 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
               <option value="MODERATE">MODERATE</option>
               <option value="LOW">LOW</option>
             </select>
-            <button onClick={onNavigateToProjects} className="text-xs font-semibold text-[#0755B8] hover:underline">
+            <button onClick={onNavigateToProjects} className="text-xs font-semibold text-[#0F8B83] hover:underline">
               All Projects →
             </button>
           </div>
@@ -227,7 +221,7 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-[#475569] uppercase tracking-wider text-[10px] border-b border-[#E2E8F0]">
+            <thead className="bg-[#F3F6FA] text-[#486581] uppercase tracking-wider text-[10px] border-b border-[#D8E2EC]">
               <tr>
                 <th className="py-2.5 px-3">Work Code</th>
                 <th className="py-2.5 px-3">Title &amp; District</th>
@@ -237,22 +231,22 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
                 <th className="py-2.5 px-2 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-[#D8E2EC]">
               {projects.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-[#475569]">
+                  <td colSpan={6} className="py-6 text-center text-[#486581]">
                     No projects match the selected filter.
                   </td>
                 </tr>
               ) : (
                 projects.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#F8FAFC]">
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#0755B8]">{p.workCode}</td>
+                  <tr key={p.id} className="hover:bg-[#F3F6FA]">
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#0F8B83]">{p.workCode}</td>
                     <td className="py-2.5 px-3">
-                      <div className="font-semibold text-[#1E293B] line-clamp-1">{p.title}</div>
-                      <div className="text-[10px] text-[#475569]">{p.district}, {p.state}</div>
+                      <div className="font-semibold text-[#0B1729] line-clamp-1">{p.title}</div>
+                      <div className="text-[10px] text-[#486581]">{p.district}, {p.state}</div>
                     </td>
-                    <td className="py-2.5 px-2 text-[#475569]">{formatINR(p.sanctionedAmount)}</td>
+                    <td className="py-2.5 px-2 text-[#486581]">{formatINR(p.sanctionedAmount)}</td>
                     <td className="py-2.5 px-2 font-mono">{Math.round(p.reportedPhysicalProgressPct || 0)}%</td>
                     <td className="py-2.5 px-2">
                       <PriorityBadge level={p.latestAssessment?.priorityLevel} score={p.latestAssessment?.verificationPriorityScore} />
@@ -261,7 +255,7 @@ export const AnalystDashboard: React.FC<AnalystDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectProject(p.id)}
-                        className="text-xs font-semibold text-[#0755B8] hover:underline"
+                        className="text-xs font-semibold text-[#0F8B83] hover:underline"
                       >
                         Inspect →
                       </button>

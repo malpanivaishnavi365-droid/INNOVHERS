@@ -55,6 +55,25 @@ public class HackFusionDatasetAdminController {
         ));
     }
 
+    @PostMapping(value = "/stage-policy-bundle", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> stagePolicyBundle(
+            @RequestParam("version") String version,
+            @RequestParam("departmentsFile") MultipartFile departmentsFile,
+            @RequestParam("categoriesFile") MultipartFile categoriesFile,
+            @RequestParam(value = "localRulesFile", required = false) MultipartFile localRulesFile,
+            @RequestParam(value = "fieldsFile", required = false) MultipartFile fieldsFile,
+            Authentication authentication) throws IOException {
+        String actor = authentication != null ? authentication.getName() : "ADMIN";
+        return ResponseEntity.ok(versionService.validateAndStagePolicyBundle(
+                version,
+                new String(departmentsFile.getBytes(), StandardCharsets.UTF_8),
+                new String(categoriesFile.getBytes(), StandardCharsets.UTF_8),
+                localRulesFile != null ? new String(localRulesFile.getBytes(), StandardCharsets.UTF_8) : null,
+                fieldsFile != null ? new String(fieldsFile.getBytes(), StandardCharsets.UTF_8) : null,
+                actor
+        ));
+    }
+
     @PostMapping("/{versionId}/activate")
     public ResponseEntity<Map<String, Object>> activateVersion(
             @PathVariable String versionId,

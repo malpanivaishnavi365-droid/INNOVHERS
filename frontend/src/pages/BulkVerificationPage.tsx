@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ShieldCheck,
   Upload,
   Play,
   Download,
@@ -14,6 +13,7 @@ import {
   FileText,
   UserCheck,
 } from 'lucide-react';
+import { PageHeader } from '../components/ui/DesignSystem';
 import {
   BULK_TARGET_FIELDS,
   BulkEngineFindingDto,
@@ -220,27 +220,21 @@ export const BulkVerificationPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center space-x-2">
-            <ShieldCheck className="h-5 w-5 text-[#0755B8]" />
-            <h1 className="text-lg font-extrabold text-[#17365D]">
-              Government Bulk AI Verification &amp; Authority Routing
-            </h1>
-          </div>
-          <p className="text-xs text-[#475569] mt-1">
-            Upload official CSV/XLSX public-works datasets, execute all 5 AI verification engines, route jurisdiction-scoped findings to District/State/Ministry authorities, and record human review decisions.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => loadJobs(false)}
-          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-xs font-semibold text-[#1E293B]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh Jobs</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="5-Engine Batch Verification Pipeline"
+        title="Government Bulk AI Verification & Authority Routing"
+        description="Upload official CSV/XLSX public-works datasets, execute all 5 AI verification engines, route jurisdiction-scoped findings to District/State/Ministry authorities, and record human review decisions."
+        actions={
+          <button
+            type="button"
+            onClick={() => loadJobs(false)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-xs font-semibold text-white backdrop-blur-md transition-colors"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh Jobs</span>
+          </button>
+        }
+      />
 
       {error && (
         <div className="p-3 rounded bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2">
@@ -257,9 +251,9 @@ export const BulkVerificationPage: React.FC = () => {
       )}
 
       {/* Upload & Trigger Panel */}
-      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm space-y-4">
-        <h2 className="text-sm font-bold text-[#17365D] flex items-center space-x-2">
-          <FileSpreadsheet className="h-4 w-4 text-[#0755B8]" />
+      <div className="bg-white border border-[#D8E2EC] rounded-lg p-5 shadow-sm space-y-4">
+        <h2 className="text-sm font-bold text-[#0B1729] flex items-center space-x-2">
+          <FileSpreadsheet className="h-4 w-4 text-[#0F8B83]" />
           <span>1. Upload Dataset &amp; Trigger 5-Engine Pipeline</span>
         </h2>
 
@@ -267,7 +261,7 @@ export const BulkVerificationPage: React.FC = () => {
           <div className="md:col-span-5 space-y-1">
             <label className="block text-xs font-semibold text-[#334155]">Dataset File (.csv / .xlsx)</label>
             <div className="flex items-center space-x-2">
-              <label className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-2 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-xs font-semibold">
+              <label className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-2 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded text-xs font-semibold">
                 <Upload className="h-3.5 w-3.5" />
                 <span>Choose File</span>
                 <input
@@ -277,7 +271,7 @@ export const BulkVerificationPage: React.FC = () => {
                   onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
                 />
               </label>
-              <span className="text-xs text-[#475569] truncate">
+              <span className="text-xs text-[#486581] truncate">
                 {selectedFile ? `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)` : 'No file selected'}
               </span>
             </div>
@@ -289,7 +283,7 @@ export const BulkVerificationPage: React.FC = () => {
               type="text"
               value={sourceSystem}
               onChange={(e) => setSourceSystem(e.target.value)}
-              className="w-full text-xs border border-[#CBD5E1] rounded px-3 py-2 text-[#1E293B]"
+              className="w-full text-xs border border-[#CBD5E1] rounded px-3 py-2 text-[#0B1729]"
             />
           </div>
 
@@ -298,7 +292,7 @@ export const BulkVerificationPage: React.FC = () => {
               type="button"
               disabled={!selectedFile || !preview || preview.validRecords === 0 || submittingJob || loadingPreview}
               onClick={handleStartJob}
-              className="w-full inline-flex items-center justify-center space-x-2 px-4 py-2 bg-[#15803D] hover:bg-[#166534] text-white rounded text-xs font-bold disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center space-x-2 px-4 py-2 bg-[#0F8B83] hover:bg-[#0B6E68] text-white rounded text-xs font-bold disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
               <span>{submittingJob ? 'Running Pipeline...' : 'Run Bulk AI Verification'}</span>
@@ -308,12 +302,12 @@ export const BulkVerificationPage: React.FC = () => {
 
         {uploadPct > 0 && uploadPct < 100 && (
           <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-            <div className="h-full bg-[#0755B8]" style={{ width: `${uploadPct}%` }} />
+            <div className="h-full bg-[#0F8B83]" style={{ width: `${uploadPct}%` }} />
           </div>
         )}
 
         {preview && (
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3 space-y-3">
+          <div className="bg-[#F3F6FA] border border-[#D8E2EC] rounded p-3 space-y-3">
             <div className="flex flex-wrap gap-4 text-xs">
               <span>Total: <strong>{preview.totalRecords}</strong></span>
               <span className="text-emerald-700">Valid: <strong>{preview.validRecords}</strong></span>
@@ -323,7 +317,7 @@ export const BulkVerificationPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {preview.detectedHeaders.map((h) => (
-                <div key={h} className="bg-white border border-[#E2E8F0] rounded p-2 space-y-1">
+                <div key={h} className="bg-white border border-[#D8E2EC] rounded p-2 space-y-1">
                   <div className="text-[11px] font-semibold text-[#334155] truncate">{h}</div>
                   <select
                     value={mapping[h] ?? ''}
@@ -342,14 +336,14 @@ export const BulkVerificationPage: React.FC = () => {
       </div>
 
       {/* Job Selector + Summary + Charts + Exports */}
-      <div className="bg-white border border-[#DCE3EC] rounded-lg p-5 shadow-sm space-y-4">
+      <div className="bg-white border border-[#D8E2EC] rounded-lg p-5 shadow-sm space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
-            <label className="text-xs font-bold text-[#17365D]">Verification Job:</label>
+            <label className="text-xs font-bold text-[#0B1729]">Verification Job:</label>
             <select
               value={selectedJobId}
               onChange={(e) => setSelectedJobId(e.target.value)}
-              className="text-xs border border-[#CBD5E1] rounded px-3 py-1.5 bg-white text-[#1E293B] min-w-[280px]"
+              className="text-xs border border-[#CBD5E1] rounded px-3 py-1.5 bg-white text-[#0B1729] min-w-[280px]"
             >
               {jobs.length === 0 && <option value="">No bulk verification jobs yet</option>}
               {jobs.map((j) => (
@@ -365,7 +359,7 @@ export const BulkVerificationPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDownload('csv', 'projects')}
-                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-[11px] font-semibold text-[#17365D]"
+                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F3F6FA] hover:bg-slate-100 text-[11px] font-semibold text-[#0B1729]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Projects CSV</span>
@@ -373,7 +367,7 @@ export const BulkVerificationPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDownload('csv', 'district')}
-                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-[11px] font-semibold text-[#17365D]"
+                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F3F6FA] hover:bg-slate-100 text-[11px] font-semibold text-[#0B1729]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>District CSV</span>
@@ -381,7 +375,7 @@ export const BulkVerificationPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDownload('csv', 'engine')}
-                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-[11px] font-semibold text-[#17365D]"
+                className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-[#CBD5E1] bg-[#F3F6FA] hover:bg-slate-100 text-[11px] font-semibold text-[#0B1729]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Engine Findings CSV</span>
@@ -389,7 +383,7 @@ export const BulkVerificationPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDownload('pdf')}
-                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded bg-[#0755B8] hover:bg-[#064596] text-white text-[11px] font-semibold"
+                className="inline-flex items-center space-x-1 px-3 py-1.5 rounded bg-[#0F8B83] hover:bg-[#0B6E68] text-white text-[11px] font-semibold"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>Official PDF Report</span>
@@ -402,7 +396,7 @@ export const BulkVerificationPage: React.FC = () => {
           <>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
               {[
-                { label: 'Processed', val: activeJob.processedRecords, cls: 'bg-slate-50 border-slate-200 text-[#17365D]' },
+                { label: 'Processed', val: activeJob.processedRecords, cls: 'bg-slate-50 border-slate-200 text-[#0B1729]' },
                 { label: 'No Anomaly', val: activeJob.noAnomalyCount, cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
                 { label: 'Cost Anomaly', val: activeJob.anomalyCount, cls: 'bg-amber-50 border-amber-200 text-amber-800' },
                 { label: 'Duplicate Group', val: activeJob.duplicateGroupCount, cls: 'bg-purple-50 border-purple-200 text-purple-800' },
@@ -421,8 +415,8 @@ export const BulkVerificationPage: React.FC = () => {
             {/* District & Engine Visual Breakdown */}
             {districtChart.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="border border-[#E2E8F0] rounded p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-[#17365D]">District-Wise Flagged Concentration</div>
+                <div className="border border-[#D8E2EC] rounded p-3.5 space-y-2.5">
+                  <div className="text-xs font-bold text-[#0B1729]">District-Wise Flagged Concentration</div>
                   <div className="space-y-2">
                     {districtChart.map((d) => {
                       const pct = d.total > 0 ? Math.round((d.flagged * 100) / d.total) : 0;
@@ -430,10 +424,10 @@ export const BulkVerificationPage: React.FC = () => {
                         <div key={d.district} className="space-y-1 text-[11px]">
                           <div className="flex justify-between">
                             <span className="font-semibold text-[#334155]">{d.district}</span>
-                            <span className="text-[#64748B]">{d.flagged} flagged / {d.total} works ({pct}%)</span>
+                            <span className="text-[#627D98]">{d.flagged} flagged / {d.total} works ({pct}%)</span>
                           </div>
                           <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-[#0755B8]" style={{ width: `${pct}%` }} />
+                            <div className="h-full bg-[#0F8B83]" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                       );
@@ -441,8 +435,8 @@ export const BulkVerificationPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="border border-[#E2E8F0] rounded p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-[#17365D]">5-Engine Detection Breakdown</div>
+                <div className="border border-[#D8E2EC] rounded p-3.5 space-y-2.5">
+                  <div className="text-xs font-bold text-[#0B1729]">5-Engine Detection Breakdown</div>
                   <div className="space-y-2 text-[11px]">
                     {[
                       { name: 'Cost Anomaly Detection', count: activeJob.anomalyCount, color: 'bg-amber-500' },
@@ -457,7 +451,7 @@ export const BulkVerificationPage: React.FC = () => {
                         <div key={eng.name} className="space-y-1">
                           <div className="flex justify-between">
                             <span className="font-semibold text-[#334155]">{eng.name}</span>
-                            <span className="text-[#64748B]">{eng.count} project(s)</span>
+                            <span className="text-[#627D98]">{eng.count} project(s)</span>
                           </div>
                           <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                             <div className={`h-full ${eng.color}`} style={{ width: `${pct}%` }} />
@@ -473,9 +467,9 @@ export const BulkVerificationPage: React.FC = () => {
         )}
 
         {/* Filter Bar */}
-        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-2 border-t border-[#E2E8F0]">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-2 border-t border-[#D8E2EC]">
           <div className="flex flex-wrap items-center gap-2">
-            <Filter className="h-3.5 w-3.5 text-[#64748B]" />
+            <Filter className="h-3.5 w-3.5 text-[#627D98]" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -513,9 +507,9 @@ export const BulkVerificationPage: React.FC = () => {
         </div>
 
         {/* Results Table */}
-        <div className="border border-[#E2E8F0] rounded overflow-x-auto">
+        <div className="border border-[#D8E2EC] rounded overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-[#475569] uppercase tracking-wider text-[10px] border-b border-[#E2E8F0]">
+            <thead className="bg-[#F3F6FA] text-[#486581] uppercase tracking-wider text-[10px] border-b border-[#D8E2EC]">
               <tr>
                 <th className="py-2.5 px-3">Work Code</th>
                 <th className="py-2.5 px-3">Project</th>
@@ -526,14 +520,14 @@ export const BulkVerificationPage: React.FC = () => {
                 <th className="py-2.5 px-3">Inspect &amp; Decide</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-[#D8E2EC]">
               {loadingResults ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-[#64748B]">Loading verification results...</td>
+                  <td colSpan={7} className="py-6 text-center text-[#627D98]">Loading verification results...</td>
                 </tr>
               ) : filteredResults.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-[#64748B]">No verification results match the current filter.</td>
+                  <td colSpan={7} className="py-6 text-center text-[#627D98]">No verification results match the current filter.</td>
                 </tr>
               ) : (
                 filteredResults.map((r) => {
@@ -541,10 +535,10 @@ export const BulkVerificationPage: React.FC = () => {
                   const findings = parseJsonSafe<BulkEngineFindingDto[]>(r.findingsJson, []);
                   return (
                     <React.Fragment key={r.id}>
-                      <tr className="hover:bg-[#F8FAFC]">
-                        <td className="py-2.5 px-3 font-mono font-semibold text-[#17365D]">{r.workCode}</td>
-                        <td className="py-2.5 px-3 text-[#1E293B]">{r.projectTitle}</td>
-                        <td className="py-2.5 px-3 text-[#475569]">{r.district}, {r.state}</td>
+                      <tr className="hover:bg-[#F3F6FA]">
+                        <td className="py-2.5 px-3 font-mono font-semibold text-[#0B1729]">{r.workCode}</td>
+                        <td className="py-2.5 px-3 text-[#0B1729]">{r.projectTitle}</td>
+                        <td className="py-2.5 px-3 text-[#486581]">{r.district}, {r.state}</td>
                         <td className="py-2.5 px-3">
                           <span className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${STATUS_BADGE[r.verificationStatus] || 'bg-slate-100'}`}>
                             {r.verificationStatus}
@@ -558,7 +552,7 @@ export const BulkVerificationPage: React.FC = () => {
                             {r.reviewStatus}
                           </span>
                           {r.assignedInspectorRef && (
-                            <div className="text-[10px] text-[#0755B8] mt-0.5 flex items-center space-x-1">
+                            <div className="text-[10px] text-[#0F8B83] mt-0.5 flex items-center space-x-1">
                               <UserCheck className="h-3 w-3" />
                               <span>{r.assignedInspectorRef}</span>
                             </div>
@@ -568,7 +562,7 @@ export const BulkVerificationPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setExpandedResultId(isOpen ? null : r.id)}
-                            className="inline-flex items-center space-x-1 text-[11px] font-semibold text-[#0755B8] hover:underline"
+                            className="inline-flex items-center space-x-1 text-[11px] font-semibold text-[#0F8B83] hover:underline"
                           >
                             <span>{findings.length} finding(s)</span>
                             {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -576,22 +570,22 @@ export const BulkVerificationPage: React.FC = () => {
                         </td>
                       </tr>
                       {isOpen && (
-                        <tr className="bg-[#F8FAFC]">
+                        <tr className="bg-[#F3F6FA]">
                           <td colSpan={7} className="p-4 space-y-3">
                             <div className="space-y-2">
                               {findings.length === 0 ? (
-                                <div className="text-xs text-[#475569]">No anomalies flagged by the 5 AI engines.</div>
+                                <div className="text-xs text-[#486581]">No anomalies flagged by the 5 AI engines.</div>
                               ) : (
                                 findings.map((f, idx) => (
-                                  <div key={idx} className="bg-white border border-[#E2E8F0] rounded p-3 text-xs space-y-1">
-                                    <div className="flex items-center justify-between font-bold text-[#17365D]">
+                                  <div key={idx} className="bg-white border border-[#D8E2EC] rounded p-3 text-xs space-y-1">
+                                    <div className="flex items-center justify-between font-bold text-[#0B1729]">
                                       <span>{f.engineName} — {f.findingCategory}</span>
                                       {f.confidence !== null && (
-                                        <span className="text-[11px] text-[#475569]">Confidence: {(f.confidence * 100).toFixed(0)}%</span>
+                                        <span className="text-[11px] text-[#486581]">Confidence: {(f.confidence * 100).toFixed(0)}%</span>
                                       )}
                                     </div>
                                     <p className="text-[#334155]">{f.explanation}</p>
-                                    <div className="text-[11px] text-[#0755B8] font-medium">
+                                    <div className="text-[11px] text-[#0F8B83] font-medium">
                                       Recommended Action: {f.recommendedAction}
                                     </div>
                                   </div>
@@ -601,7 +595,7 @@ export const BulkVerificationPage: React.FC = () => {
 
                             {/* Human Reviewer Decision Bar */}
                             <div className="bg-white border border-[#CBD5E1] rounded p-3 space-y-2">
-                              <div className="text-xs font-bold text-[#17365D]">
+                              <div className="text-xs font-bold text-[#0B1729]">
                                 Authorized Reviewer Decision (Mandatory Human Gate)
                               </div>
                               <div className="flex flex-col md:flex-row gap-2">
@@ -618,7 +612,7 @@ export const BulkVerificationPage: React.FC = () => {
                                       { d: 'CONFIRMED', label: 'Confirm Finding', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white' },
                                       { d: 'REJECTED', label: 'Dismiss / False Positive', cls: 'bg-slate-600 hover:bg-slate-700 text-white' },
                                       { d: 'FURTHER_INVESTIGATION', label: 'Further Investigation', cls: 'bg-amber-600 hover:bg-amber-700 text-white' },
-                                      { d: 'FIELD_VERIFICATION_REQUESTED', label: 'Route Field Verification', cls: 'bg-[#0755B8] hover:bg-[#064596] text-white' },
+                                      { d: 'FIELD_VERIFICATION_REQUESTED', label: 'Route Field Verification', cls: 'bg-[#0F8B83] hover:bg-[#0B6E68] text-white' },
                                     ] as const
                                   ).map((btn) => (
                                     <button
