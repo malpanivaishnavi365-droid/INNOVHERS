@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlaskConical,
   Upload,
@@ -12,14 +12,19 @@ import {
   ChevronUp,
   UserCheck,
   Sparkles,
+  CalendarClock,
 } from 'lucide-react';
 import {
+  ActiveSevenDayBatchDto,
   BulkPreviewDto,
   BulkProjectAssessmentDto,
   CitizenDemoVerificationResponse,
+  VerifyActiveBatchResponse,
+  fetchActiveSevenDayBatch,
   getSampleDatasetUrl,
   previewCitizenDemoDataset,
   runCitizenDemoVerification,
+  verifyActiveSevenDayBatch,
 } from '../api/bulkVerification';
 
 const STATUS_BADGE: Record<string, string> = {
@@ -49,12 +54,31 @@ export const CitizenAiLabSection: React.FC = () => {
   const [uploadPct, setUploadPct] = useState<number>(0);
   const [preview, setPreview] = useState<BulkPreviewDto | null>(null);
   const [demoResult, setDemoResult] = useState<CitizenDemoVerificationResponse | null>(null);
+  const [activeBatch, setActiveBatch] = useState<ActiveSevenDayBatchDto | null>(null);
+  const [batchDispatch, setBatchDispatch] = useState<VerifyActiveBatchResponse | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [runningAi, setRunningAi] = useState(false);
   const [aiStageIndex, setAiStageIndex] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
+
+  const loadActiveBatch = async (autoSelectFile = false) => {
+    try {
+      const b = await fetchActiveSevenDayBatch();
+      setActiveBatch(b);
+      if (autoSelectFile && b.recordCount > 0 && b.sanitizedCsv && b.fileName) {
+        const autoFile = new File([b.sanitizedCsv], b.fileName, { type: 'text/csv' });
+        await handleFileChange(autoFile);
+      }
+    } catch {
+      // keep silent if backend offline
+    }
+  };
+
+  useEffect(() => {
+    loadActiveBatch(true);
+  }, []);
 
   const AI_STAGES = [
     'Auto-detecting column names, aliases & structure',
@@ -108,14 +132,23 @@ export const CitizenAiLabSection: React.FC = () => {
     if (!selectedFile) return;
     setRunningAi(true);
     setError(null);
+    setBatchDispatch(null);
     setAiStageIndex(1);
     const stageTimer = window.setInterval(() => {
       setAiStageIndex((prev) => (prev < 4 ? prev + 1 : prev));
     }, 550);
     try {
-      const res = await runCitizenDemoVerification(selectedFile);
-      setAiStageIndex(4);
-      setDemoResult(res);
+      if (activeBatch?.fileName && selectedFile.name === activeBatch.fileName && activeBatch.recordCount > 0) {
+        const res = await verifyActiveSevenDayBatch();
+        setAiStageIndex(4);
+        setDemoResult(res);
+        setBatchDispatch(res);
+        await loadActiveBatch(false);
+      } else {
+        const res = await runCitizenDemoVerification(selectedFile);
+        setAiStageIndex(4);
+        setDemoResult(res);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'AI verification demo failed.');
     } finally {
@@ -179,6 +212,74 @@ export const CitizenAiLabSection: React.FC = () => {
       </div>
 
       <div className="p-5 space-y-5">
+        {/* Automatic 7-Day Jan Aavashyakta Temporary Batch Bar */}
+        {activeBatch && (
+          <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start space-x-2.5 text-xs text-[#1E3A8A]">
+              <CalendarClock className="h-4 w-4 shrink-0 mt-0.5 text-[#0755B8]" />
+              <div>
+                <div className="font-bold">
+                  Active 7-Day Jan Aavashyakta Temporary File: {activeBatch.fileName || 'BATCH-001.csv'}{' '}
+                  <span className="ml-1 px-2 py-0.5 rounded bg-[#0755B8] text-white text-[10px]">
+                    {activeBatch.recordCount} complaint(s) • {activeBatch.daysRemaining ?? 7}d left in 7-day window
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#334155] mt-0.5">
+                  Every citizen complaint submitted in Jan Aavashyakta is automatically stored in this 7-day temporary file, auto-loaded into Choose File, verified by AI (Delay, Duplicate, Cost Anomaly), and divided among Water, Road, Health &amp; category Field Inspectors.
+                </div>
+              </div>
+            </div>
+            {activeBatch.recordCount > 0 && (
+              <button
+                type="button"
+                disabled={runningAi}
+                onClick={async () => {
+                  if (activeBatch.sanitizedCsv && activeBatch.fileName) {
+                    const f = new File([activeBatch.sanitizedCsv], activeBatch.fileName, { type: 'text/csv' });
+                    setSelectedFile(f);
+                  }
+                  setRunningAi(true);
+                  setError(null);
+                  setAiStageIndex(2);
+                  try {
+                    const res = await verifyActiveSevenDayBatch();
+                    setAiStageIndex(4);
+                    setDemoResult(res);
+                    setBatchDispatch(res);
+                    await loadActiveBatch(false);
+                  } catch (err: unknown) {
+                    setError(err instanceof Error ? err.message : '7-day batch verification failed.');
+                  } finally {
+                    setRunningAi(false);
+                  }
+                }}
+                className="shrink-0 px-3.5 py-2 bg-[#0755B8] hover:bg-[#064596] text-white rounded text-xs font-bold transition disabled:opacity-50"
+              >
+                Auto-Verify 7-Day Batch &amp; Route to Inspectors
+              </button>
+            )}
+          </div>
+        )}
+
+        {batchDispatch && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded p-3.5 text-xs text-emerald-900 space-y-1">
+            <div className="font-bold flex items-center space-x-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+              <span>
+                7-Day Batch {batchDispatch.batchCode} Verified &amp; Dispatched ({batchDispatch.routedCount} complaint(s)) → Next Batch {batchDispatch.nextBatchCode} Now Collecting
+              </span>
+            </div>
+            {batchDispatch.departmentBreakdown && (
+              <div className="text-[11px] text-emerald-800">
+                <strong>Category-Wise Inspector Division:</strong>{' '}
+                {Object.entries(batchDispatch.departmentBreakdown)
+                  .map(([dept, cnt]) => `${dept} Inspector (${cnt})`)
+                  .join(' • ')}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Sandbox Notice */}
         <div className="flex items-start space-x-2.5 p-3 rounded bg-amber-50 border border-amber-200 text-amber-900 text-xs">
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
@@ -291,6 +392,33 @@ export const CitizenAiLabSection: React.FC = () => {
                 <strong>{preview.detectedHeaders.length}</strong> columns without manual dropdowns.
               </span>
             </div>
+
+            {preview.detectedHeaders.length > 0 && (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3 space-y-2">
+                <div className="text-[11px] font-bold text-[#17365D] uppercase tracking-wider">
+                  Detected Columns &amp; Automatic Schema Mapping
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {preview.detectedHeaders.map((header) => {
+                    const mappedField = preview.suggestedMapping?.[header];
+                    return (
+                      <span
+                        key={header}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] ${
+                          mappedField
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <span className="font-mono font-semibold">{header}</span>
+                        <span>→</span>
+                        <span className="font-semibold">{mappedField || 'Unmapped (Optional)'}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[

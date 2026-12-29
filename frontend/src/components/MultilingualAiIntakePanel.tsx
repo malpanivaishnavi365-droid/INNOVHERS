@@ -152,13 +152,20 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
       const res = await transcribeCitizenAudio(blob, language, durationSecs);
       if (targetSessionId !== sessionIdRef.current) return;
       setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
-    } catch {
+    } catch (err: any) {
       if (targetSessionId !== sessionIdRef.current) return;
+      const hostHint =
+        typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
+          ? 'http://127.0.0.1:8000'
+          : 'http://localhost:8000';
+      const detail = err?.response?.data?.detail || err?.response?.data?.message;
       setIntakeState((prev) =>
         applyTranscriptionError(
           prev,
           targetSessionId,
-          'Could not reach AI transcription service (http://localhost:8000). Retry transcription or type your complaint below.'
+          detail
+            ? `Transcription error: ${detail}`
+            : `Could not reach AI transcription service (${hostHint}). Retry transcription or type your complaint below.`
         )
       );
     } finally {
@@ -219,7 +226,19 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         return;
       }
       startAudioMonitor(stream);
-      const recorder = new MediaRecorder(stream);
+      const preferredTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+      ];
+      const supportedMime =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? preferredTypes.find((t) => MediaRecorder.isTypeSupported(t))
+          : undefined;
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
       const chunks: BlobPart[] = [];
       let capturedSeconds = 0;
       timerRef.current = window.setInterval(() => {
@@ -279,7 +298,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         await runBackendTranscription(blob, capturedSeconds, newSessionId);
       };
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      recorder.start(250);
       setIntakeState((prev) =>
         prev.sessionId === newSessionId
           ? {

@@ -465,6 +465,27 @@ export function mergeAdminLocations(imported: AdminLocationEntry[]): AdminLocati
   return merged;
 }
 
+const LOCATION_SYNONYMS: Record<string, string> = {
+  'महाराष्ट्र': 'maharashtra',
+  'उत्तर प्रदेश': 'uttar pradesh',
+  'संभाजीनगर': 'sambhajinagar',
+  'छत्रपती संभाजीनगर': 'sambhajinagar',
+  'chhatrapati sambhajinagar': 'sambhajinagar',
+  'sambhaji nagar': 'sambhajinagar',
+  'aurangabad': 'sambhajinagar',
+  'औरंगाबाद': 'sambhajinagar',
+  'गंगापूर': 'gangapur',
+  'गंगापुर': 'gangapur',
+  'लासुर': 'lasur',
+  'लासूर': 'lasur',
+  'lasur station': 'lasur',
+};
+
+export function normalizeLocationKey(value: string): string {
+  const norm = value.trim().toLowerCase().replace(/\s+/g, ' ');
+  return LOCATION_SYNONYMS[norm] ?? norm;
+}
+
 export function getStates(locations: AdminLocationEntry[]): string[] {
   return Array.from(new Set(locations.map((l) => l.state).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b)
@@ -473,11 +494,11 @@ export function getStates(locations: AdminLocationEntry[]): string[] {
 
 export function getDistrictsForState(locations: AdminLocationEntry[], state: string): string[] {
   if (!state.trim()) return [];
-  const norm = state.trim().toLowerCase();
+  const norm = normalizeLocationKey(state);
   return Array.from(
     new Set(
       locations
-        .filter((l) => l.state.trim().toLowerCase() === norm)
+        .filter((l) => normalizeLocationKey(l.state) === norm)
         .map((l) => l.district)
         .filter(Boolean)
     )
@@ -490,15 +511,15 @@ export function getBlocksForDistrict(
   district: string
 ): string[] {
   if (!district.trim()) return [];
-  const normD = district.trim().toLowerCase();
-  const normS = state.trim().toLowerCase();
+  const normD = normalizeLocationKey(district);
+  const normS = normalizeLocationKey(state);
   return Array.from(
     new Set(
       locations
         .filter(
           (l) =>
-            l.district.trim().toLowerCase() === normD &&
-            (!normS || l.state.trim().toLowerCase() === normS)
+            normalizeLocationKey(l.district) === normD &&
+            (!normS || normalizeLocationKey(l.state) === normS)
         )
         .map((l) => l.blockTehsil)
         .filter(Boolean)
@@ -513,20 +534,30 @@ export function getVillagesForSelection(
   blockTehsil: string
 ): string[] {
   if (!district.trim()) return [];
-  const normS = state.trim().toLowerCase();
-  const normD = district.trim().toLowerCase();
-  const normB = blockTehsil.trim().toLowerCase();
+  const normS = normalizeLocationKey(state);
+  const normD = normalizeLocationKey(district);
+  const normB = normalizeLocationKey(blockTehsil);
   return Array.from(
     new Set(
       locations
         .filter(
           (l) =>
-            l.district.trim().toLowerCase() === normD &&
-            (!normS || l.state.trim().toLowerCase() === normS) &&
-            (!normB || l.blockTehsil.trim().toLowerCase() === normB)
+            normalizeLocationKey(l.district) === normD &&
+            (!normS || normalizeLocationKey(l.state) === normS) &&
+            (!normB || normalizeLocationKey(l.blockTehsil) === normB)
         )
         .map((l) => l.villageTown)
         .filter(Boolean)
     )
   ).sort((a, b) => a.localeCompare(b));
+}
+
+export function getGramPanchayatsForSelection(
+  locations: AdminLocationEntry[],
+  state: string,
+  district: string,
+  blockTehsil: string
+): string[] {
+  if (!district.trim() || !blockTehsil.trim()) return [];
+  return getVillagesForSelection(locations, state, district, blockTehsil);
 }

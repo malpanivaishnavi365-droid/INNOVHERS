@@ -10,6 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
+  Radar,
+  ScanEye,
+  Scale,
 } from 'lucide-react';
 import type { AppRole } from '../types/auth';
 import type { AllowedTab } from '../hooks/useActiveUser';
@@ -27,6 +30,7 @@ interface GovernmentSidebarProps {
 interface SidebarItem {
   id: AllowedTab;
   label: string;
+  subtitle?: string;
   icon: React.ReactNode;
 }
 
@@ -34,38 +38,48 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
   switch (role) {
     case 'NIRIKSHAN_ADMIN':
       return [
-        { id: 'dashboard', label: 'Ministry Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { id: 'projects', label: 'Projects & Dossiers', icon: <FolderKanban className="h-4 w-4" /> },
-        { id: 'analytics', label: 'Budget & AI Risk', icon: <BarChart3 className="h-4 w-4" /> },
-        { id: 'map', label: 'GIS Map Explorer', icon: <Map className="h-4 w-4" /> },
-        { id: 'citizen_queue', label: 'Grievance Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
-        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
-        { id: 'imports', label: 'Excel / CSV Import', icon: <FilePlus2 className="h-4 w-4" /> },
-        { id: 'observability', label: 'Audit & Observability', icon: <Activity className="h-4 w-4" /> },
+        { id: 'dashboard', label: 'Overview', subtitle: 'Urgent items & summary', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { id: 'citizen_queue', label: 'Grievances', subtitle: 'Review & SLA deadlines', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
+        { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
+        { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'projects', label: 'Public works', subtitle: 'All projects & dossiers', icon: <FolderKanban className="h-4 w-4" /> },
+        { id: 'analytics', label: 'Analytics', subtitle: 'Trends & budget checks', icon: <BarChart3 className="h-4 w-4" /> },
+        { id: 'map', label: 'GIS map', subtitle: 'Location & site map', icon: <Map className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI check', subtitle: 'Check uploaded sheets', icon: <Shield className="h-4 w-4" /> },
+        { id: 'imports', label: 'Data import', subtitle: 'Upload CSV or Excel', icon: <FilePlus2 className="h-4 w-4" /> },
+        { id: 'observability', label: 'Audit log', subtitle: 'System & officer actions', icon: <Activity className="h-4 w-4" /> },
       ];
     case 'RISK_ANALYST':
       return [
-        { id: 'dashboard', label: 'State Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { id: 'analytics', label: 'Risk Analytics', icon: <BarChart3 className="h-4 w-4" /> },
-        { id: 'projects', label: 'State Projects', icon: <FolderKanban className="h-4 w-4" /> },
-        { id: 'map', label: 'District GIS Map', icon: <Map className="h-4 w-4" /> },
-        { id: 'citizen_queue', label: 'Escalations & Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
-        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
-        { id: 'imports', label: 'Dataset Import', icon: <FilePlus2 className="h-4 w-4" /> },
+        { id: 'dashboard', label: 'Overview', subtitle: 'State risk summary', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
+        { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
+        { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'analytics', label: 'Analytics', subtitle: 'SLA & trend analysis', icon: <BarChart3 className="h-4 w-4" /> },
+        { id: 'citizen_queue', label: 'Grievances', subtitle: 'Escalations & queue', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'projects', label: 'State works', icon: <FolderKanban className="h-4 w-4" /> },
+        { id: 'map', label: 'GIS map', icon: <Map className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI check', icon: <Shield className="h-4 w-4" /> },
+        { id: 'imports', label: 'Data import', icon: <FilePlus2 className="h-4 w-4" /> },
       ];
     case 'DISTRICT_REVIEWER':
       return [
-        { id: 'dashboard', label: 'District Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { id: 'citizen_queue', label: 'Verification Queue', icon: <ClipboardCheck className="h-4 w-4" /> },
-        { id: 'bulk_verification', label: 'Bulk AI Verification', icon: <Shield className="h-4 w-4" /> },
-        { id: 'projects', label: 'District Projects', icon: <FolderKanban className="h-4 w-4" /> },
-        { id: 'map', label: 'District GIS Map', icon: <Map className="h-4 w-4" /> },
-        { id: 'imports', label: 'Dataset Import', icon: <FilePlus2 className="h-4 w-4" /> },
+        { id: 'dashboard', label: 'Overview', subtitle: 'District summary', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { id: 'citizen_queue', label: 'Grievances', subtitle: 'Review & approve updates', icon: <ClipboardCheck className="h-4 w-4" /> },
+        { id: 'jansanket', label: 'JanSanket', subtitle: 'Areas where problems keep repeating', icon: <Radar className="h-4 w-4" /> },
+        { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
+        { id: 'nyayalens', label: 'NyayaLens', subtitle: 'Why this decision?', icon: <Scale className="h-4 w-4" /> },
+        { id: 'projects', label: 'District works', icon: <FolderKanban className="h-4 w-4" /> },
+        { id: 'map', label: 'GIS map', icon: <Map className="h-4 w-4" /> },
+        { id: 'bulk_verification', label: 'Bulk AI check', icon: <Shield className="h-4 w-4" /> },
+        { id: 'imports', label: 'Data import', icon: <FilePlus2 className="h-4 w-4" /> },
       ];
     case 'FIELD_INSPECTOR':
       return [
-        { id: 'dashboard', label: 'My Assignments', icon: <LayoutDashboard className="h-4 w-4" /> },
-        { id: 'map', label: 'Site GIS Map', icon: <Map className="h-4 w-4" /> },
+        { id: 'dashboard', label: 'My assignments', subtitle: 'Assigned complaints & sites', icon: <LayoutDashboard className="h-4 w-4" /> },
+        { id: 'drishti_ai', label: 'Drishti AI', subtitle: 'Photo checks & site evidence', icon: <ScanEye className="h-4 w-4" /> },
+        { id: 'map', label: 'Site GIS map', icon: <Map className="h-4 w-4" /> },
       ];
     default:
       return [];
@@ -84,28 +98,27 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
 
   return (
     <aside
-      className={`hidden lg:flex flex-col bg-[#17365D] text-white border-r border-[#0F2744] shrink-0 transition-all duration-200 ${
-        collapsed ? 'w-16' : 'w-60'
+      className={`hidden lg:flex flex-col bg-[#102A43] text-white border-r border-[#1E3A56] shrink-0 transition-all duration-150 ${
+        collapsed ? 'w-16' : 'w-64'
       }`}
     >
-      <div className="px-3 py-3 border-b border-white/10 flex items-center justify-between">
-        {!collapsed && (
-          <div className="flex items-center space-x-2 text-[11px] font-bold uppercase tracking-wider text-[#CBD5E1]">
-            <Shield className="h-3.5 w-3.5 text-[#E99A32]" />
-            <span>ERP Modules</span>
-          </div>
+      <div className="px-3 py-3 border-b border-white/10 flex items-center justify-between gap-2">
+        {collapsed ? (
+          <img src="/branding/nirikshan-eye.svg" alt="NIRIKSHAN" className="h-6 w-auto mx-auto bg-white rounded-[6px] p-0.5" />
+        ) : (
+          <span className="text-sm font-medium text-[#D9E2E3]">Officer workspace</span>
         )}
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="p-1 rounded hover:bg-white/10 text-[#CBD5E1] ml-auto"
+          className="p-1.5 rounded-[6px] hover:bg-white/10 text-[#D9E2E3] ml-auto"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
       </div>
 
-      <nav className="flex-1 p-2 space-y-1" aria-label="Government ERP Sidebar">
+      <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto" aria-label="Officer navigation">
         {modules.map((item) => {
           const active = currentTab === item.id;
           return (
@@ -114,25 +127,34 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
               type="button"
               onClick={() => onSelectTab(item.id)}
               title={item.label}
-              className={`w-full flex items-center ${
-                collapsed ? 'justify-center px-2' : 'space-x-2.5 px-3'
-              } py-2.5 rounded text-xs font-medium transition-colors ${
+              className={`w-full text-left flex items-start ${
+                collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
+              } rounded-[6px] transition-colors ${
                 active
-                  ? 'bg-[#0755B8] text-white border-l-4 border-[#E99A32] shadow-sm'
-                  : 'text-[#E2E8F0] hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#0F6E6A] text-white'
+                  : 'text-[#E8EEEF] hover:bg-white/10'
               }`}
             >
-              <span className="shrink-0">{item.icon}</span>
-              {!collapsed && <span className="truncate">{item.label}</span>}
+              <span className="shrink-0 mt-0.5">{item.icon}</span>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="text-sm font-medium leading-snug truncate">{item.label}</div>
+                  {item.subtitle && (
+                    <div className={`text-xs leading-tight mt-0.5 truncate ${active ? 'text-white/85' : 'text-[#BCCACE]'}`}>
+                      {item.subtitle}
+                    </div>
+                  )}
+                </div>
+              )}
             </button>
           );
         })}
       </nav>
 
       {!collapsed && (
-        <div className="p-3 border-t border-white/10 text-[10px] text-[#94A3B8]">
-          <div>Role-Based Governance</div>
-          <div className="font-mono text-[#E2E8F0] mt-0.5">{role}</div>
+        <div className="p-3 border-t border-white/10 text-xs text-[#BCCACE]">
+          <div>Signed-in role</div>
+          <div className="font-mono text-white mt-0.5">{role}</div>
         </div>
       )}
     </aside>

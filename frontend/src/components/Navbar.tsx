@@ -7,6 +7,9 @@ import {
   ShieldCheck,
   FilePlus2,
   ClipboardCheck,
+  Radar,
+  ScanEye,
+  Scale,
   LogOut,
 } from 'lucide-react';
 import { RoleSwitcher } from './RoleSwitcher';
@@ -33,89 +36,60 @@ export const Navbar: React.FC<NavbarProps> = ({
   const allowedTabs = getTabsForRole(user.role);
 
   const navItems: { id: AllowedTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-3.5 w-3.5" /> },
-    { id: 'projects', label: 'Projects & Dossiers', icon: <FolderKanban className="h-3.5 w-3.5" /> },
-    { id: 'map', label: 'GIS Map', icon: <Map className="h-3.5 w-3.5" /> },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
-    { id: 'citizen_queue', label: 'Citizen Queue', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
-    { id: 'bulk_verification', label: 'Bulk AI Verify', icon: <ShieldCheck className="h-3.5 w-3.5" /> },
-    { id: 'imports', label: 'Data Import', icon: <FilePlus2 className="h-3.5 w-3.5" /> },
+    { id: 'dashboard', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'citizen_queue', label: 'Grievances', icon: <ClipboardCheck className="h-4 w-4" /> },
+    { id: 'jansanket', label: 'JanSanket', icon: <Radar className="h-4 w-4" /> },
+    { id: 'drishti_ai', label: 'Drishti AI', icon: <ScanEye className="h-4 w-4" /> },
+    { id: 'nyayalens', label: 'NyayaLens', icon: <Scale className="h-4 w-4" /> },
+    { id: 'projects', label: 'Public works', icon: <FolderKanban className="h-4 w-4" /> },
+    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'map', label: 'GIS map', icon: <Map className="h-4 w-4" /> },
+    { id: 'bulk_verification', label: 'Bulk AI check', icon: <ShieldCheck className="h-4 w-4" /> },
+    { id: 'imports', label: 'Data import', icon: <FilePlus2 className="h-4 w-4" /> },
   ];
 
   const visibleItems = navItems.filter((item) => allowedTabs.includes(item.id));
   const simulatorAllowed = isRoleSimulatorEnabled();
 
   return (
-    <header className="bg-[#0755B8] text-white border-b border-[#064596] px-4 md:px-6 py-2.5 sticky top-0 z-50 shadow-sm">
+    <header className="bg-[#102A43] text-white border-b border-[#1E3A56] px-4 md:px-6 py-3 sticky top-0 z-50">
       <div className="flex items-center justify-between gap-3">
-        {/* Brand & Title */}
-        <div className="flex items-center space-x-3 lg:space-x-5 min-w-0">
+        <div className="flex items-center gap-4 min-w-0">
           <button
             type="button"
-            className="flex items-center space-x-3 text-left cursor-pointer"
+            className="flex items-center gap-3 text-left shrink-0"
             onClick={() => onSelectTab('dashboard')}
-            title="NIRIKSHAN Government ERP Console"
+            title="NIRIKSHAN Officer Console"
           >
-            <div className="h-9 w-9 rounded bg-[#17365D] flex items-center justify-center font-bold text-white shadow-sm text-base shrink-0 border border-white/20">
-              नि
-            </div>
-            <div>
-              <div className="text-base font-extrabold tracking-tight text-white flex items-center space-x-2 whitespace-nowrap">
-                <span>NIRIKSHAN</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/15 text-white border border-white/25 whitespace-nowrap">
-                  Government ERP
-                </span>
-              </div>
-              <p className="hidden sm:block text-[10px] text-blue-100 whitespace-nowrap">
-                Authorized Governance, AI Verification &amp; Redressal Console
-              </p>
-            </div>
+            <img src="/branding/nirikshan-logo-white.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
+            <span className="hidden sm:inline-block text-xs font-medium px-2.5 py-0.5 rounded-[6px] bg-white/10 text-[#E8EEEF]">
+              Officer portal
+            </span>
           </button>
 
-          {/* Horizontal Quick Navigation (Tablet/Laptop) */}
-          <nav className="hidden xl:flex items-center space-x-1">
-            {visibleItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
-                  currentTab === item.id
-                    ? 'bg-white text-[#0755B8] font-bold shadow-sm'
-                    : 'text-blue-100 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-
-            {selectedProjectCode && allowedTabs.includes('projects') && (
-              <button
-                type="button"
-                onClick={() => onSelectTab('detail')}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
-                  currentTab === 'detail'
-                    ? 'bg-[#E99A32] text-white'
-                    : 'bg-white/15 text-white hover:bg-white/25'
-                }`}
-              >
-                <span>Dossier: {selectedProjectCode}</span>
-              </button>
-            )}
-          </nav>
+          {selectedProjectCode && allowedTabs.includes('projects') && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('detail')}
+              className={`hidden md:inline-flex items-center px-3 py-1.5 rounded-[6px] text-sm font-medium transition-colors ${
+                currentTab === 'detail'
+                  ? 'bg-[#0F6E6A] text-white'
+                  : 'bg-white/10 text-white hover:bg-white/15'
+              }`}
+            >
+              Work: {selectedProjectCode}
+            </button>
+          )}
         </div>
 
-        {/* Right: Authenticated Officer Identity & Logout */}
-        <div className="flex items-center space-x-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {simulatorAllowed ? (
             <RoleSwitcher />
           ) : (
-            <div className="flex items-center space-x-2 bg-[#17365D] border border-white/20 rounded px-3 py-1.5 text-xs text-white">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#E99A32]" />
+            <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-[6px] px-3 py-1.5 text-sm text-white">
               <div className="text-left">
-                <div className="font-semibold leading-tight">{user.name}</div>
-                <div className="text-[10px] text-blue-200 font-mono">{user.badge}</div>
+                <div className="font-medium leading-tight">{user.name}</div>
+                <div className="text-xs text-[#BCCACE]">{user.badge}</div>
               </div>
             </div>
           )}
@@ -129,26 +103,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSelectTab('gov_login');
               }
             }}
-            className="flex items-center space-x-1 px-3 py-1.5 rounded text-xs font-semibold bg-[#17365D] hover:bg-[#0F2744] text-white border border-white/20 transition"
-            title="Sign out of Government Portal"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-sm font-medium bg-white/10 hover:bg-white/20 text-white transition-colors"
+            title="Sign out"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
+            <LogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile / Tablet Navigation Bar */}
-      <nav className="flex lg:hidden items-center space-x-1 mt-2.5 pt-2 border-t border-white/15 overflow-x-auto">
+      <nav className="flex lg:hidden items-center gap-1 mt-3 pt-2.5 border-t border-white/10 overflow-x-auto">
         {visibleItems.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-sm font-medium whitespace-nowrap ${
               currentTab === item.id
-                ? 'bg-white text-[#0755B8] font-bold'
-                : 'text-blue-100 hover:text-white hover:bg-white/10'
+                ? 'bg-[#0F6E6A] text-white'
+                : 'text-[#E8EEEF] hover:bg-white/10'
             }`}
           >
             {item.icon}
