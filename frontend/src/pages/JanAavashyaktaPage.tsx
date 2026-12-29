@@ -15,8 +15,11 @@ import {
   fetchPublicRequests,
   trackCitizenRequest,
   supportCitizenRequest,
+  fetchPublicActiveIntakeSchema,
   PublicRequestItem,
   CitizenRequestCreationResponse,
+  PublicActiveIntakeSchema,
+  PublicIntakeField,
 } from '../api/citizen';
 import {
   CitizenIntakeDraft,
@@ -104,6 +107,13 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [photoEvidence, setPhotoEvidence] = useState<CapturedPhotoPayload | null>(null);
   const [photoUploadNotice, setPhotoUploadNotice] = useState<string | null>(null);
 
+  // Active live policy intake schema (V1/V2/V3/V4)
+  const [activeIntakeSchema, setActiveIntakeSchema] = useState<PublicActiveIntakeSchema | null>(null);
+  const [intakeSchemaLoading, setIntakeSchemaLoading] = useState(true);
+  const [intakeSchemaError, setIntakeSchemaError] = useState<string | null>(null);
+  const [selectedPolicyCategoryId, setSelectedPolicyCategoryId] = useState('');
+  const [dynamicAnswers, setDynamicAnswers] = useState<Record<string, string>>({});
+
   // Tracking state
   const [trackRefId, setTrackRefId] = useState('');
   const [trackToken, setTrackToken] = useState('');
@@ -163,6 +173,85 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setIntakeSchemaLoading(true);
+    setIntakeSchemaError(null);
+    fetchPublicActiveIntakeSchema()
+      .then((schema) => {
+        if (!active) return;
+        setActiveIntakeSchema(schema);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIntakeSchemaError('Live category intake questions are temporarily unavailable; standard intake remains active.');
+      })
+      .finally(() => {
+        if (active) setIntakeSchemaLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedPolicyCategory =
+    activeIntakeSchema?.categories.find((c) => c.categoryId === selectedPolicyCategoryId) || null;
+
+  const fieldDefinitionsMap: Record<string, PublicIntakeField> = (activeIntakeSchema?.fields || []).reduce(
+    (acc, field) => {
+      acc[field.fieldId] = field;
+      return acc;
+    },
+    {} as Record<string, PublicIntakeField>
+  );
+
+  const requiredDynamicFields: PublicIntakeField[] = (selectedPolicyCategory?.requiredFields || [])
+    .map((fid) => fieldDefinitionsMap[fid])
+    .filter((f): f is PublicIntakeField => Boolean(f));
+
+  const validateAndBuildAnswersJson = (): { json?: string; error?: string } => {
+    if (!selectedPolicyCategory || requiredDynamicFields.length === 0) {
+      return {};
+    }
+    const typed: Record<string, string | number | boolean> = {};
+    for (const field of requiredDynamicFields) {
+      const raw = (dynamicAnswers[field.fieldId] ?? '').trim();
+      if (!raw) {
+        return { error: `Please answer the required question: "${field.prompt}".` };
+      }
+      const ftype = (field.type || 'text').toLowerCase();
+      if (ftype === 'text') {
+        typed[field.fieldId] = raw;
+      } else if (ftype === 'boolean') {
+        if (raw !== 'true' && raw !== 'false') {
+          return { error: `Please select Yes or No for "${field.prompt}".` };
+        }
+        typed[field.fieldId] = raw === 'true';
+      } else if (ftype === 'integer') {
+        if (!/^-?\d+$/.test(raw)) {
+          return { error: `"${field.prompt}" must be a whole number.` };
+        }
+        const num = Number(raw);
+        if (field.constraint && field.constraint.includes('..')) {
+          const [minStr, maxStr] = field.constraint.split('..');
+          const min = Number(minStr);
+          const max = Number(maxStr);
+          if (num < min || num > max) {
+            return { error: `"${field.prompt}" must be between ${min} and ${max}.` };
+          }
+        }
+        typed[field.fieldId] = num;
+      } else if (ftype === 'enum') {
+        const choices = (field.constraint || '').split('|').map((s) => s.trim()).filter(Boolean);
+        if (choices.length > 0 && !choices.includes(raw)) {
+          return { error: `Please choose a valid option for "${field.prompt}".` };
+        }
+        typed[field.fieldId] = raw;
+      }
+    }
+    return { json: JSON.stringify(typed) };
+  };
+
   const t = JAN_AAVASHYAKTA_FORM_I18N[formLang];
   const availableStates = getStates(adminLocations);
   const availableDistricts = getDistrictsForState(adminLocations, stateName);
@@ -178,6 +267,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
 
     setTitle(draft.title || '');
     if (draft.category) setCategory(draft.category);
+    if (draft.categoryId && activeIntakeSchema?.categories.some((c) => c.categoryId === draft.categoryId)) {
+      setSelectedPolicyCategoryId(draft.categoryId);
+      setDynamicAnswers({});
+    }
     setDescription(draft.description || '');
     if (!reasonForNeed.trim() && draft.description) {
       setReasonForNeed(draft.description);
@@ -219,6 +312,13 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     e.preventDefault();
     setSubmitError(null);
     setCreatedResult(null);
+
+    const validatedAnswers = validateAndBuildAnswersJson();
+    if (validatedAnswers.error) {
+      setSubmitError(validatedAnswers.error);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const result = await submitCitizenRequest({
@@ -237,6 +337,9 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
         citizenNamePrivate: citizenName || undefined,
         citizenContactPrivate: citizenContact || undefined,
         consentGiven,
+        categoryId: selectedPolicyCategory?.categoryId || undefined,
+        subcategory: selectedPolicyCategory?.subcategory || undefined,
+        answersJson: validatedAnswers.json,
       });
       setCreatedResult(result);
       setPhotoUploadNotice(null);
@@ -264,6 +367,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
       setDescription('');
       setReasonForNeed('');
       setPeopleAffected('');
+      setDynamicAnswers({});
       setConsentGiven(false);
     } catch (err: any) {
       setSubmitError(
@@ -572,6 +676,116 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 {t.categoryNote}
               </span>
             </div>
+
+            {intakeSchemaLoading && (
+              <div className="md:col-span-2 text-xs text-[#486581]">
+                Loading active grievance category questions...
+              </div>
+            )}
+            {intakeSchemaError && (
+              <div className="md:col-span-2 text-xs text-[#B45309] bg-[#FEF3C7] border border-[#F59E0B]/30 rounded-[6px] px-3 py-2">
+                {intakeSchemaError}
+              </div>
+            )}
+            {!intakeSchemaLoading && activeIntakeSchema && activeIntakeSchema.categories.length > 0 && (
+              <div className="md:col-span-2 space-y-3 bg-[#F7F9F8] border border-[#D9E2E3] rounded-[8px] p-4">
+                <div>
+                  <label className="block font-semibold text-[#102A43] mb-1">
+                    Specific grievance subcategory (Active policy {activeIntakeSchema.policyVersionId})
+                  </label>
+                  <select
+                    value={selectedPolicyCategoryId}
+                    onChange={(e) => {
+                      setSelectedPolicyCategoryId(e.target.value);
+                      setDynamicAnswers({});
+                    }}
+                    className="w-full bg-white border border-[#D9E2E3] rounded-[6px] px-3 py-2 text-sm text-[#102A43]"
+                  >
+                    <option value="">General / let officer classify</option>
+                    {activeIntakeSchema.categories.map((c) => (
+                      <option key={c.categoryId} value={c.categoryId}>
+                        {c.categoryId} — {c.categoryName}: {c.subcategory} (SLA {c.slaDays}d)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedPolicyCategory && (selectedPolicyCategory.sensitive || selectedPolicyCategory.identityHiding) && (
+                  <div className="bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] rounded-[6px] px-3 py-2 text-xs">
+                    Protected category: your identity will be masked in public views and this complaint is routed strictly for human officer review.
+                  </div>
+                )}
+
+                {selectedPolicyCategory && requiredDynamicFields.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    {requiredDynamicFields.map((field) => {
+                      const ftype = (field.type || 'text').toLowerCase();
+                      const val = dynamicAnswers[field.fieldId] ?? '';
+                      const choices = ftype === 'enum'
+                        ? (field.constraint || '').split('|').map((s) => s.trim()).filter(Boolean)
+                        : [];
+                      const [minRange, maxRange] = ftype === 'integer' && field.constraint?.includes('..')
+                        ? field.constraint.split('..')
+                        : [undefined, undefined];
+
+                      return (
+                        <div key={field.fieldId}>
+                          <label className="block text-xs font-semibold text-[#102A43] mb-1">
+                            {field.prompt} *
+                            {ftype === 'integer' && field.constraint && (
+                              <span className="font-normal text-[#486581] ml-1">({field.constraint})</span>
+                            )}
+                          </label>
+                          {ftype === 'boolean' ? (
+                            <select
+                              required
+                              value={val}
+                              onChange={(e) => setDynamicAnswers((prev) => ({ ...prev, [field.fieldId]: e.target.value }))}
+                              className="w-full bg-white border border-[#D9E2E3] rounded-[6px] px-3 py-2 text-sm text-[#102A43]"
+                            >
+                              <option value="">Select Yes or No...</option>
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
+                          ) : ftype === 'enum' ? (
+                            <select
+                              required
+                              value={val}
+                              onChange={(e) => setDynamicAnswers((prev) => ({ ...prev, [field.fieldId]: e.target.value }))}
+                              className="w-full bg-white border border-[#D9E2E3] rounded-[6px] px-3 py-2 text-sm text-[#102A43]"
+                            >
+                              <option value="">Select an option...</option>
+                              {choices.map((ch) => (
+                                <option key={ch} value={ch}>{ch}</option>
+                              ))}
+                            </select>
+                          ) : ftype === 'integer' ? (
+                            <input
+                              type="number"
+                              step={1}
+                              min={minRange}
+                              max={maxRange}
+                              required
+                              value={val}
+                              onChange={(e) => setDynamicAnswers((prev) => ({ ...prev, [field.fieldId]: e.target.value }))}
+                              className="w-full bg-white border border-[#D9E2E3] rounded-[6px] px-3 py-2 text-sm text-[#102A43]"
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              required
+                              value={val}
+                              onChange={(e) => setDynamicAnswers((prev) => ({ ...prev, [field.fieldId]: e.target.value }))}
+                              className="w-full bg-white border border-[#D9E2E3] rounded-[6px] px-3 py-2 text-sm text-[#102A43]"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label className="block font-semibold text-[#343A35] mb-1">{t.stateLabel}</label>
@@ -899,6 +1113,17 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
               />
             </div>
           </div>
+
+          {selectedPolicyCategory?.evidenceMode === 'before_after' && (
+            <div className="bg-[#E6F4F3] border border-[#159D98]/40 text-[#0F6E6A] rounded-[6px] px-3 py-2 text-xs">
+              Evidence requirement: This category uses before/after photo verification. Please attach a clear site photo below.
+            </div>
+          )}
+          {selectedPolicyCategory?.evidenceMode === 'officer_note' && (
+            <div className="bg-[#F7F9F8] border border-[#D9E2E3] text-[#334E68] rounded-[6px] px-3 py-2 text-xs">
+              Evidence mode: Field officer work note verification applies to this category.
+            </div>
+          )}
 
           <CameraPhotoCapture value={photoEvidence} onChange={setPhotoEvidence} />
 

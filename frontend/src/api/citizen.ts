@@ -35,7 +35,42 @@ export interface CreateCitizenRequestPayload {
   citizenNamePrivate?: string;
   citizenContactPrivate?: string;
   consentGiven: boolean;
+  categoryId?: string;
+  subcategory?: string;
+  answersJson?: string;
 }
+
+export interface PublicIntakeField {
+  fieldId: string;
+  prompt: string;
+  type: string;
+  constraint?: string;
+}
+
+export interface PublicIntakeCategory {
+  categoryId: string;
+  categoryName: string;
+  subcategory: string;
+  departmentId: string;
+  slaDays: number;
+  sensitive: boolean;
+  identityHiding: boolean;
+  requiredFields: string[];
+  evidenceMode: string;
+}
+
+export interface PublicActiveIntakeSchema {
+  policyVersionId: string;
+  versionNumber: number;
+  publishedAt?: string | null;
+  categories: PublicIntakeCategory[];
+  fields: PublicIntakeField[];
+}
+
+export const fetchPublicActiveIntakeSchema = async (): Promise<PublicActiveIntakeSchema> => {
+  const res = await apiClient.get<PublicActiveIntakeSchema>('/public/policies/active-intake-schema');
+  return res.data;
+};
 
 export interface CitizenRequestCreationResponse {
   referenceId: string;

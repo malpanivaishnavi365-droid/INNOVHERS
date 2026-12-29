@@ -53,6 +53,9 @@ const GovernmentLoginPage = lazy(() =>
 const ObservabilityPage = lazy(() =>
   import('./pages/ObservabilityPage').then((m) => ({ default: m.ObservabilityPage }))
 );
+const PolicyManagementPage = lazy(() =>
+  import('./pages/PolicyManagementPage').then((m) => ({ default: m.PolicyManagementPage }))
+);
 const BulkVerificationPage = lazy(() =>
   import('./pages/BulkVerificationPage').then((m) => ({ default: m.BulkVerificationPage }))
 );
@@ -338,6 +341,9 @@ export const App: React.FC = () => {
               )}
               {currentTab === 'observability' && allowedTabs.includes('observability') && (
                 <ObservabilityPage />
+              )}
+              {currentTab === 'policies' && allowedTabs.includes('policies') && (
+                <PolicyManagementPage />
               )}
               {currentTab === 'detail' && selectedProjectId && allowedTabs.includes('projects') && (
                 <ProjectDetailPage projectId={selectedProjectId} onBack={handleBackToProjects} />

@@ -48,6 +48,7 @@ const GOV_PATH_TO_TAB: Record<string, NavigationTab> = {
   '/government/imports': 'imports',
   '/government/bulk-verification': 'bulk_verification',
   '/government/observability': 'observability',
+  '/government/policies': 'policies',
   '/government/project': 'detail',
 };
 
@@ -64,6 +65,7 @@ const GOV_TAB_TO_PATH: Partial<Record<NavigationTab, string>> = {
   imports: '/government/imports',
   bulk_verification: '/government/bulk-verification',
   observability: '/government/observability',
+  policies: '/government/policies',
   detail: '/government/project',
 };
 
