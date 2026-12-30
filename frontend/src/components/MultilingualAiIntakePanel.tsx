@@ -39,7 +39,27 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
     createInitialVoiceIntakeState(controlledLanguage || 'en')
   );
   const [micLevel, setMicLevel] = useState(0);
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>('');
   const [submittingRoute, setSubmittingRoute] = useState(false);
+
+  const refreshAudioDevices = React.useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const mics = devices.filter((d) => d.kind === 'audioinput');
+      setAudioDevices(mics);
+      if (mics.length > 0 && !selectedMicId) {
+        setSelectedMicId(mics[0].deviceId);
+      }
+    } catch {
+      // ignore
+    }
+  }, [selectedMicId]);
+
+  React.useEffect(() => {
+    refreshAudioDevices();
+  }, [refreshAudioDevices]);
 
   React.useEffect(() => {
     if (controlledLanguage) {
@@ -361,7 +381,11 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const startMediaRecorder = async () => {
     const newSessionId = resetComplaintSession();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioConstraint: MediaTrackConstraints | boolean = selectedMicId
+        ? { deviceId: { exact: selectedMicId } }
+        : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
+      refreshAudioDevices();
       if (newSessionId !== sessionIdRef.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -659,6 +683,20 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                 : 'Voice Input'}
             </span>
           </button>
+          {!recordingAudio && audioDevices.length > 1 && (
+            <select
+              aria-label="Select microphone"
+              value={selectedMicId}
+              onChange={(e) => setSelectedMicId(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-[#E5E1D7] bg-white text-[#343A35] text-[11px] max-w-[220px] truncate"
+            >
+              {audioDevices.map((d, idx) => (
+                <option key={d.deviceId || idx} value={d.deviceId}>
+                  {d.label || `Microphone ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+          )}
           {recordingAudio && (
             <button
               type="button"

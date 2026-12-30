@@ -464,7 +464,7 @@ export const transcribeCitizenAudio = async (
       preferredLanguage,
       durationSeconds,
     },
-    { timeout: 15000 }
+    { timeout: 35000 }
   );
   return res.data;
 };

@@ -575,7 +575,11 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
     t = SpanTimer()
     parsed, meta = LLM_CLIENT.transcribe_audio(audio_bytes, base_mime, request.preferredLanguage)
     safe_transcript = parsed.transcript if parsed else None
-    if parsed is not None:
+    if parsed is not None and not parsed.transcript.strip():
+        safe_transcript = None
+        stt_status = "TRANSCRIPTION_FAILED"
+        msg = "No speech detected in the recording. Please speak clearly into your microphone and try again, or type your complaint below."
+    elif parsed is not None:
         stt_sec = inspect_untrusted_input(parsed.transcript, source_channel="VOICE_STT")
         if stt_sec.outcome == "BLOCKED":
             safe_transcript = ""

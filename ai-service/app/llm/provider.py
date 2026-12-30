@@ -33,7 +33,7 @@ class LlmExplanationOutput(BaseModel):
 
 
 class LlmAudioTranscriptionOutput(BaseModel):
-    transcript: str = Field(..., min_length=1, max_length=4000)
+    transcript: str = Field(default="", max_length=4000)
     detectedLanguage: str = Field(..., pattern="^(mr|hi|en)$")
 
 
