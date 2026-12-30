@@ -15,6 +15,7 @@ import { AdminDashboard } from './pages/dashboards/AdminDashboard';
 import { AnalystDashboard } from './pages/dashboards/AnalystDashboard';
 import { ReviewerDashboard } from './pages/dashboards/ReviewerDashboard';
 import { InspectorDashboard } from './pages/dashboards/InspectorDashboard';
+import { CitizenLoginPage } from './pages/CitizenLoginPage';
 
 // Route-level code splitting for secondary heavy pages (Map / Analytics / Dossier)
 const ProjectListPage = lazy(() =>
@@ -97,6 +98,30 @@ export const App: React.FC = () => {
   const user = useActiveUser();
   const isGovernmentAuthenticated = user.role !== 'GUEST';
   const allowedTabs = getTabsForRole(user.role);
+
+  const [isCitizenAuthenticated, setIsCitizenAuthenticated] = useState<boolean>(() => {
+    try {
+      return Boolean(sessionStorage.getItem('nirikshan_citizen_token'));
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const syncCitizenAuth = () => {
+      try {
+        setIsCitizenAuthenticated(Boolean(sessionStorage.getItem('nirikshan_citizen_token')));
+      } catch {
+        setIsCitizenAuthenticated(false);
+      }
+    };
+    window.addEventListener('nirikshan_citizen_auth_changed', syncCitizenAuth);
+    window.addEventListener('storage', syncCitizenAuth);
+    return () => {
+      window.removeEventListener('nirikshan_citizen_auth_changed', syncCitizenAuth);
+      window.removeEventListener('storage', syncCitizenAuth);
+    };
+  }, []);
 
   const initialRoute = (() => {
     try {
@@ -258,11 +283,25 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col font-sans selection:bg-[#0755B8] selection:text-white">
       {/* Independent Portal Header */}
       {portal === 'citizen' ? (
-        <CitizenNavbar
-          currentTab={currentTab}
-          onSelectTab={handleSelectTab}
-          selectedProjectCode={selectedProjectId ? 'Active Work' : null}
-        />
+        isCitizenAuthenticated ? (
+          <CitizenNavbar
+            currentTab={currentTab}
+            onSelectTab={handleSelectTab}
+            selectedProjectCode={selectedProjectId ? 'Active Work' : null}
+          />
+        ) : (
+          <header className="bg-white border-b border-[#D9E2E3] px-4 md:px-6 h-16 flex items-center justify-between">
+            <div className="max-w-[1360px] mx-auto w-full flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <img src="/branding/nirikshan-logo.svg" alt="NIRIKSHAN" className="h-7 w-auto" />
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-[6px] bg-[#F0F4F8] text-[#334E68]">
+                  Citizen Portal
+                </span>
+              </div>
+              <span className="text-xs text-[#486581]">Prototype OTP Sign In</span>
+            </div>
+          </header>
+        )
       ) : isGovernmentAuthenticated ? (
         <Navbar
           currentTab={currentTab}
@@ -354,6 +393,9 @@ export const App: React.FC = () => {
       ) : (
         <main className={`flex-1 w-full ${portal === 'citizen' && currentTab === 'dashboard' ? '' : 'max-w-7xl mx-auto p-4 md:p-6'}`}>
           {portal === 'citizen' ? (
+            !isCitizenAuthenticated ? (
+              <CitizenLoginPage onSuccess={() => setIsCitizenAuthenticated(true)} />
+            ) : (
             <>
               {currentTab === 'dashboard' && renderRoleDashboard()}
               <Suspense fallback={<PageLoader />}>
@@ -409,6 +451,7 @@ export const App: React.FC = () => {
                 )}
               </Suspense>
             </>
+            )
           ) : (
             <Suspense fallback={<PageLoader />}>
               <GovernmentLoginPage

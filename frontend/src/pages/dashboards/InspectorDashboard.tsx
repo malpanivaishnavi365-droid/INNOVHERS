@@ -229,6 +229,53 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
     }
   };
 
+  const submitComplaintWithOutcome = async (
+    resolutionOutcome: 'RESOLVED_CLOSE' | 'ESCALATE_TO_REVIEWER'
+  ) => {
+    if (!activeSite) return;
+    setSubmittedNote(null);
+    setSubmitError(null);
+    try {
+      await apiClient.post(`/routing/my-assignments/${activeSite.id}/submit-verification`, {
+        observations:
+          fieldNotes ||
+          (resolutionOutcome === 'RESOLVED_CLOSE'
+            ? 'Field issue solved and closed by inspector.'
+            : 'Issue not resolved in field; escalated to District Reviewer.'),
+        latitude: gpsCoords?.lat ?? null,
+        longitude: gpsCoords?.lon ?? null,
+        photoName: inspectorPhoto?.file?.name ?? null,
+        resolutionOutcome,
+      });
+      if (inspectorPhoto?.file) {
+        const fd = new FormData();
+        fd.append('file', inspectorPhoto.file);
+        if (gpsCoords?.lat != null) fd.append('latitude', String(gpsCoords.lat));
+        if (gpsCoords?.lon != null) fd.append('longitude', String(gpsCoords.lon));
+        if (gpsCoords?.acc != null) fd.append('gpsAccuracyMeters', String(gpsCoords.acc));
+        fd.append('capturedAt', inspectorPhoto.capturedAt || new Date().toISOString());
+        await apiClient.post(`/routing/my-assignments/${activeSite.id}/verification-photo`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        setInspectorPhoto(null);
+        try {
+          const cmp = await compareAssignmentEvidence(activeSite.id);
+          setEvidenceAssessment(cmp);
+        } catch {
+          // Non-blocking
+        }
+      }
+      setSubmittedNote(
+        resolutionOutcome === 'RESOLVED_CLOSE'
+          ? `Complaint ${activeSite.workCodeOrRef} solved and CLOSED by Field Inspector.`
+          : `Complaint ${activeSite.workCodeOrRef} not solved — submitted to District Reviewer (UNDER_REVIEW).`
+      );
+      loadAssignments();
+    } catch (err: any) {
+      setSubmitError(err?.response?.data?.message || 'Failed to submit complaint outcome.');
+    }
+  };
+
   const handleInspectionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeSite) return;
@@ -236,38 +283,7 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
     setSubmitError(null);
 
     if (activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST') {
-      try {
-        await apiClient.post(`/routing/my-assignments/${activeSite.id}/submit-verification`, {
-          observations: fieldNotes || 'Field verification completed on site.',
-          latitude: gpsCoords?.lat ?? null,
-          longitude: gpsCoords?.lon ?? null,
-          photoName: inspectorPhoto?.file?.name ?? null,
-        });
-        if (inspectorPhoto?.file) {
-          const fd = new FormData();
-          fd.append('file', inspectorPhoto.file);
-          if (gpsCoords?.lat != null) fd.append('latitude', String(gpsCoords.lat));
-          if (gpsCoords?.lon != null) fd.append('longitude', String(gpsCoords.lon));
-          if (gpsCoords?.acc != null) fd.append('gpsAccuracyMeters', String(gpsCoords.acc));
-          fd.append('capturedAt', inspectorPhoto.capturedAt || new Date().toISOString());
-          await apiClient.post(`/routing/my-assignments/${activeSite.id}/verification-photo`, fd, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-          });
-          setInspectorPhoto(null);
-          try {
-            const cmp = await compareAssignmentEvidence(activeSite.id);
-            setEvidenceAssessment(cmp);
-          } catch {
-            // Non-blocking: verification photo already persisted
-          }
-        }
-        setSubmittedNote(
-          `Complaint ${activeSite.workCodeOrRef} verification submitted (status: UNDER_REVIEW) for District Reviewer approval.`
-        );
-        loadAssignments();
-      } catch (err: any) {
-        setSubmitError(err?.response?.data?.message || 'Failed to submit complaint verification.');
-      }
+      await submitComplaintWithOutcome('ESCALATE_TO_REVIEWER');
       return;
     }
 
@@ -736,13 +752,34 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
             </div>
           )}
 
-          <button
-            type="submit"
-            className="w-full py-3 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
-          >
-            <UploadCloud className="h-4 w-4" />
-            <span>Submit Field Inspection to District Reviewer</span>
-          </button>
+          {activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => void submitComplaintWithOutcome('RESOLVED_CLOSE')}
+                className="w-full py-3 px-4 rounded-md bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <CheckSquare className="h-4 w-4" />
+                <span>Solved — Close Case</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitComplaintWithOutcome('ESCALATE_TO_REVIEWER')}
+                className="w-full py-3 px-4 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <UploadCloud className="h-4 w-4" />
+                <span>Not Solved — Submit to District Reviewer</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="submit"
+              className="w-full py-3 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+            >
+              <UploadCloud className="h-4 w-4" />
+              <span>Submit Field Inspection to District Reviewer</span>
+            </button>
+          )}
         </form>
       )}
 

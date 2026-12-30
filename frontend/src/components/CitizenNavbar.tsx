@@ -92,6 +92,18 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
           >
             Report a problem
           </button>
+          {citizenLoggedIn && (
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.removeItem('nirikshan_citizen_token');
+                window.dispatchEvent(new Event('nirikshan_citizen_auth_changed'));
+              }}
+              className="px-3 py-2 rounded-[6px] border border-[#D9E2E3] bg-white hover:bg-[#FEF2F2] text-[#B91C1C] text-sm font-medium whitespace-nowrap transition-colors"
+            >
+              Sign out
+            </button>
+          )}
         </div>
 
         <div className="flex xl:hidden items-center gap-2 shrink-0">

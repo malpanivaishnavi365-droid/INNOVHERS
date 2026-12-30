@@ -35,6 +35,9 @@ public class VoiceTranscriptionService {
     @Value("${GEMINI_STT_MODEL:${GEMINI_MODEL:gemini-flash-lite-latest}}")
     private String geminiModel;
 
+    @Value("${nirikshan.ai-service.base-url:${AI_SERVICE_BASE_URL:http://localhost:8000}}")
+    private String aiServiceBaseUrl;
+
     public VoiceTranscriptionService(ObjectMapper objectMapper, AdversarialInputGuard adversarialInputGuard) {
         this.objectMapper = objectMapper;
         this.adversarialInputGuard = adversarialInputGuard;
@@ -106,6 +109,23 @@ public class VoiceTranscriptionService {
             apiKey = Optional.ofNullable(System.getenv("GEMINI_API_KEY")).orElse("").trim();
         }
         if (apiKey.isEmpty()) {
+            try {
+                String base = (aiServiceBaseUrl == null || aiServiceBaseUrl.isBlank())
+                        ? "http://localhost:8000"
+                        : aiServiceBaseUrl.replaceAll("/+$", "");
+                HttpRequest aiReq = HttpRequest.newBuilder()
+                        .uri(URI.create(base + "/api/v1/ai/agents/transcribe"))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(req)))
+                        .build();
+                HttpResponse<String> aiResp = httpClient.send(aiReq, HttpResponse.BodyHandlers.ofString());
+                if (aiResp.statusCode() >= 200 && aiResp.statusCode() < 300) {
+                    return objectMapper.readValue(aiResp.body(), TranscribeResponse.class);
+                }
+            } catch (Exception ignored) {
+                // Fall through to PROVIDER_UNAVAILABLE
+            }
             return new TranscribeResponse(
                     traceId, "PROVIDER_UNAVAILABLE", null, langHint, audioRef, baseMime, audioBytes.length,
                     "backend-gemini", geminiModel, System.currentTimeMillis() - start, true,

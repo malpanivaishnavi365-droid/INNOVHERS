@@ -48,38 +48,8 @@ export const AnalyticsPage: React.FC = () => {
           COMPLETE_EVALUATION: 28,
           INSUFFICIENT_EVIDENCE_FIELD_VERIFICATION_RECOMMENDED: 17,
         },
-        workCategoryDistribution: {
-          ROADS: 18,
-          DRINKING_WATER: 12,
-          COMMUNITY_INFRASTRUCTURE: 9,
-          EDUCATION: 6,
-        },
-        districts: [
-          {
-            district: 'Varanasi',
-            state: 'Uttar Pradesh',
-            totalProjects: 24,
-            totalSanctionedAmount: 98000000,
-            totalExpenditure: 61000000,
-            highRiskCount: 8,
-            moderateRiskCount: 10,
-            lowRiskCount: 4,
-            unassessedCount: 2,
-            averageCompletenessIndex: 0.885,
-          },
-          {
-            district: 'Gorakhpur',
-            state: 'Uttar Pradesh',
-            totalProjects: 21,
-            totalSanctionedAmount: 87000000,
-            totalExpenditure: 51000000,
-            highRiskCount: 7,
-            moderateRiskCount: 8,
-            lowRiskCount: 4,
-            unassessedCount: 2,
-            averageCompletenessIndex: 0.842,
-          },
-        ],
+        workCategoryDistribution: {},
+        districts: [],
       });
     } finally {
       setLoading(false);

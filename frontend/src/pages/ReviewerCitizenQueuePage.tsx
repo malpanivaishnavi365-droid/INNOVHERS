@@ -284,6 +284,50 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     });
   }, [requests, search, statusFilter, stateFilter, districtFilter]);
 
+  const duplicateMatchesById = useMemo(() => {
+    const tokenize = (item: PublicRequestItem) => {
+      const text = `${item.title || ''} ${item.description || ''} ${item.villageLocality || ''}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ');
+      return new Set(text.split(/\s+/).filter((w) => w.length >= 3));
+    };
+    const tokenMap = new Map<string, Set<string>>();
+    requests.forEach((r) => tokenMap.set(r.id, tokenize(r)));
+
+    const result: Record<string, string[]> = {};
+    for (let i = 0; i < requests.length; i += 1) {
+      const a = requests[i];
+      const tokA = tokenMap.get(a.id) || new Set<string>();
+      const matches: string[] = [];
+      for (let j = 0; j < requests.length; j += 1) {
+        if (i === j) continue;
+        const b = requests[j];
+        if ((a.district || '').toLowerCase() !== (b.district || '').toLowerCase()) continue;
+        if ((a.category || '').toLowerCase() !== (b.category || '').toLowerCase()) continue;
+        const normTitleA = (a.title || '').trim().toLowerCase();
+        const normTitleB = (b.title || '').trim().toLowerCase();
+        if (normTitleA && normTitleA === normTitleB) {
+          matches.push(b.referenceId);
+          continue;
+        }
+        const tokB = tokenMap.get(b.id) || new Set<string>();
+        if (tokA.size === 0 || tokB.size === 0) continue;
+        let overlap = 0;
+        tokA.forEach((t) => {
+          if (tokB.has(t)) overlap += 1;
+        });
+        const union = tokA.size + tokB.size - overlap;
+        if (union > 0 && overlap / union >= 0.45) {
+          matches.push(b.referenceId);
+        }
+      }
+      if (matches.length > 0) {
+        result[a.id] = matches;
+      }
+    }
+    return result;
+  }, [requests]);
+
   const stateOptions = useMemo(() => {
     const fromData = requests.map((r) => r.state).filter(Boolean) as string[];
     return Array.from(new Set([...getStates(BUILTIN_ADMIN_LOCATIONS), ...fromData])).sort();
@@ -620,7 +664,14 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           {/* Full Table with Filters */}
           <section className="bg-white border border-[#D9E2E3] rounded-[10px] overflow-hidden">
             <div className="p-5 border-b border-[#D9E2E3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-[#102A43]">All complaints ({filteredRequests.length})</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-semibold text-[#102A43]">All complaints ({filteredRequests.length})</h2>
+                {Object.keys(duplicateMatchesById).length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] text-xs font-semibold">
+                    {Object.keys(duplicateMatchesById).length} Duplicate Complaint(s) Detected
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
                 <div className="relative">
                   <Search className="h-4 w-4 text-[#486581] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -693,6 +744,12 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                           <td className="py-3.5 px-4">
                             <div className="font-medium text-[#102A43]">{r.title}</div>
                             <div className="text-sm text-[#486581]">{r.category}</div>
+                            {duplicateMatchesById[r.id] && (
+                              <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] text-xs font-semibold">
+                                Duplicate Complaint ({duplicateMatchesById[r.id].length} similar:{' '}
+                                {duplicateMatchesById[r.id].slice(0, 2).join(', ')})
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-sm text-[#486581]">
                             {[r.villageLocality, r.district].filter(Boolean).join(', ')}
