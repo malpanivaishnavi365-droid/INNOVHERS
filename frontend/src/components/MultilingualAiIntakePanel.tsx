@@ -61,14 +61,28 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const audioMonitorRef = React.useRef<{ stop: () => void; hadSignal: () => boolean } | null>(null);
   const speechRecognitionRef = React.useRef<any>(null);
   const speechTranscriptRef = React.useRef<string>('');
+  const speechEndResolverRef = React.useRef<(() => void) | null>(null);
 
-  const stopBrowserSpeechRecognition = React.useCallback(() => {
-    try {
-      speechRecognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
+  const stopBrowserSpeechRecognition = React.useCallback((): Promise<void> => {
+    const rec = speechRecognitionRef.current;
     speechRecognitionRef.current = null;
+    if (!rec) return Promise.resolve();
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        speechEndResolverRef.current = null;
+        resolve();
+      };
+      speechEndResolverRef.current = done;
+      window.setTimeout(done, 650);
+      try {
+        rec.stop();
+      } catch {
+        done();
+      }
+    });
   }, []);
 
   const startBrowserSpeechRecognition = React.useCallback((langCode: 'mr' | 'hi' | 'en') => {
@@ -95,10 +109,14 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         const combined = `${finalTranscript}${interimTranscript}`.trim();
         if (combined) {
           speechTranscriptRef.current = combined;
+          setIntakeState((prev) => ({ ...prev, inputText: combined }));
         }
       };
+      rec.onend = () => {
+        speechEndResolverRef.current?.();
+      };
       rec.onerror = () => {
-        // Keep MediaRecorder running even if browser SpeechRecognition errors
+        speechEndResolverRef.current?.();
       };
       rec.start();
       speechRecognitionRef.current = rec;
@@ -194,6 +212,45 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
 
     transcribingSessionRef.current = targetSessionId;
     setIntakeState((prev) => applyTranscriptionStart(prev, targetSessionId));
+
+    const isLocalHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const hasConfiguredAiUrl = Boolean(import.meta.env.VITE_AI_SERVICE_URL);
+
+    if (!isLocalHost && !hasConfiguredAiUrl) {
+      const browserText = speechTranscriptRef.current.trim();
+      if (browserText) {
+        setIntakeState((prev) =>
+          applyTranscriptionResult(prev, targetSessionId, {
+            traceId: `browser-${Date.now()}`,
+            status: 'TRANSCRIBED',
+            transcript: browserText,
+            detectedLanguage: language,
+            audioReferenceId: `AUD-WEB-${Date.now().toString(36).toUpperCase()}`,
+            mimeType: blob.type || 'audio/webm',
+            byteLength: blob.size,
+            provider: 'browser-speech',
+            model: 'WebSpeechAPI',
+            latencyMs: 0,
+            usedFallback: true,
+            message: `Transcribed via browser speech recognition (${language.toUpperCase()}).`,
+          })
+        );
+      } else {
+        setIntakeState((prev) =>
+          applyTranscriptionError(
+            prev,
+            targetSessionId,
+            'No speech was captured by your browser microphone. Please speak clearly in Chrome/Edge or type your complaint below.'
+          )
+        );
+      }
+      if (transcribingSessionRef.current === targetSessionId) {
+        transcribingSessionRef.current = null;
+      }
+      return;
+    }
 
     try {
       const res = await transcribeCitizenAudio(blob, language, durationSecs);
@@ -345,7 +402,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         }
         audioMonitorRef.current?.stop();
         audioMonitorRef.current = null;
-        stopBrowserSpeechRecognition();
+        await stopBrowserSpeechRecognition();
         stream.getTracks().forEach((t) => t.stop());
 
         const wasCancelled = cancelledSessionRef.current === newSessionId;
