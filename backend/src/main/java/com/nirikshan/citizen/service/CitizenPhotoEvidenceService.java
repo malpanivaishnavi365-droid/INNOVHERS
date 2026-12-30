@@ -190,6 +190,14 @@ public class CitizenPhotoEvidenceService {
                 .orElseThrow(() -> new IllegalArgumentException("Photo not found."));
     }
 
+    @Transactional(readOnly = true)
+    public CitizenComplaintPhoto getPhotoForGovernment(String referenceId, UUID photoId) {
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Photo not found."));
+        return photoRepository.findByIdAndRequestId(photoId, req.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Photo not found."));
+    }
+
     private static void verifyOwnership(CitizenDevelopmentRequest req, String token) {
         if (token == null || token.isBlank()) {
             throw new org.springframework.security.access.AccessDeniedException("Invalid request ownership proof.");

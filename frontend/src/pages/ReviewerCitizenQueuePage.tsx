@@ -237,7 +237,11 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
       setEvidenceAssessments(list);
       setTimeout(() => evidencePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Unable to load field evidence assessments.');
+      if (err?.response?.status === 403) {
+        setError('Cross-district evidence access denied for your current reviewer jurisdiction. Switch to District Reviewer (Nanded) or Ministry Admin.');
+      } else {
+        setError(err?.response?.data?.message || 'Unable to load field evidence assessments.');
+      }
     }
   };
 

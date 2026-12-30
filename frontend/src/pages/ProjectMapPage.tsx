@@ -18,13 +18,14 @@ import {
 import { ProjectSummaryDto, PhotoEvidenceDto } from '../types/project';
 import { formatINR } from '../components/cards/FinancialSummaryCard';
 import { fetchProjects, fetchProjectEvidence } from '../api/projects';
-import { fetchPublicProjectsApi } from '../api/citizen';
+import { fetchPublicProjectsApi, fetchPublicRequests, PublicRequestItem } from '../api/citizen';
 import { fetchHotspots, HotspotAssessmentItem } from '../api/hotspots';
 import { useActiveUser } from '../hooks/useActiveUser';
 import {
   CANONICAL_PUBLIC_PROJECTS,
   isOtherCategory,
 } from '../data/publicProjects';
+import { LivingCity3DMap } from '../components/LivingCity3DMap';
 
 interface ProjectMapPageProps {
   onSelectProject?: (projectId: string) => void;
@@ -130,7 +131,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       );
       if (match?.district) return match.district;
     }
-    return 'Varanasi';
+    return 'Nanded';
   });
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>(() =>
@@ -138,7 +139,8 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch || '');
   const [selectedBufferRadius, setSelectedBufferRadius] = useState<number>(50); // meters
-  const [mapTileProvider, setMapTileProvider] = useState<'voyager' | 'osm'>('osm');
+  const [mapTileProvider, setMapTileProvider] = useState<'voyager' | 'osm' | 'satellite'>('voyager');
+  const [districtComplaints, setDistrictComplaints] = useState<PublicRequestItem[]>([]);
 
   const [selectedProject, setSelectedProject] = useState<ProjectSummaryDto | null>(() => {
     if (queryProjectId) {
@@ -185,8 +187,11 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
     }
   }, [initialSearch, initialProjectId]);
 
+  const [mapViewMode, setMapViewMode] = useState<'GIS_2D' | 'LIVING_3D'>('GIS_2D');
+
   // Default coordinate center by district
   const districtCenter: [number, number] = useMemo(() => {
+    if (districtFilter === 'Nanded') return [19.1383, 77.321];
     return districtFilter === 'Gorakhpur' ? [26.7606, 83.3732] : [25.3176, 82.9739];
   }, [districtFilter]);
 
@@ -198,6 +203,12 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
       .then((res) => setRecurringHotspots(res.recurringHotspots || []))
       .catch(() => setRecurringHotspots([]));
   }, [activeUser?.role]);
+
+  useEffect(() => {
+    fetchPublicRequests({ district: districtFilter, size: 50 })
+      .then((res) => setDistrictComplaints(res.content || []))
+      .catch(() => setDistrictComplaints([]));
+  }, [districtFilter]);
 
   // Load project markers
   useEffect(() => {
@@ -572,6 +583,7 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                 onChange={(e) => setDistrictFilter(e.target.value)}
                 className="bg-transparent font-bold text-[#343A35] focus:outline-none cursor-pointer"
               >
+                <option value="Nanded">Nanded, MH</option>
                 <option value="Varanasi">Varanasi, UP</option>
                 <option value="Gorakhpur">Gorakhpur, UP</option>
               </select>
@@ -665,15 +677,148 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
                 }`}
                 title="Standard OpenStreetMap basemap"
               >
-                Standard OSM
+                Street OSM
+              </button>
+              <button
+                onClick={() => setMapTileProvider('satellite')}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                  mapTileProvider === 'satellite'
+                    ? 'bg-[#101B35] text-[#38C6D9] shadow-xs'
+                    : 'text-[#5B635D] hover:text-[#343A35] hover:bg-[#F2EFE9]'
+                }`}
+                title="Esri World Imagery Satellite View"
+              >
+                Satellite
+              </button>
+            </div>
+
+            {/* 2D GIS vs Living City 3D Map Switcher */}
+            <div className="flex items-center space-x-1 bg-[#101B35] border border-[#2457C5]/40 rounded-xl p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setMapViewMode('GIS_2D')}
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                  mapViewMode === 'GIS_2D'
+                    ? 'bg-[#38C6D9] text-[#101B35]'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                2D GIS Map
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapViewMode('LIVING_3D')}
+                className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold transition ${
+                  mapViewMode === 'LIVING_3D'
+                    ? 'bg-[#38C6D9] text-[#101B35]'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                Living City 3D
               </button>
             </div>
           </div>
         </div>
       </div>
 
+      {/* Nanded GIS Command Centre: Clickable Summary Cards & 10-Category Colour Legend */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {[
+            {
+              key: 'ALL',
+              label: 'Total',
+              count: projects.length + districtComplaints.length,
+              color: '#101B35',
+              onClick: () => setStatusFilter('ALL'),
+            },
+            {
+              key: 'PENDING',
+              label: 'Pending',
+              count: districtComplaints.filter((c) => c.status === 'SUBMITTED' || c.status === 'HUMAN_REVIEW_REQUIRED' || c.status === 'UNDER_REVIEW').length,
+              color: '#F97316',
+              onClick: () => setStatusFilter('PLANNED'),
+            },
+            {
+              key: 'IN_PROGRESS',
+              label: 'In Progress',
+              count: projects.filter((p) => p.status === 'IN_PROGRESS').length + districtComplaints.filter((c) => c.status === 'FIELD_VERIFICATION_IN_PROGRESS').length,
+              color: '#2563EB',
+              onClick: () => setStatusFilter('IN_PROGRESS'),
+            },
+            {
+              key: 'RESOLVED',
+              label: 'Resolved',
+              count: projects.filter((p) => p.status === 'COMPLETED').length + districtComplaints.filter((c) => c.status === 'RESOLVED' || c.status === 'COMPLETED').length,
+              color: '#16A34A',
+              onClick: () => setStatusFilter('COMPLETED'),
+            },
+            {
+              key: 'CRITICAL',
+              label: 'Critical',
+              count: projects.filter((p) => p.latestAssessment?.priorityLevel === 'HIGH' || p.status === 'DELAYED').length,
+              color: '#EF4444',
+              onClick: () => setStatusFilter('DELAYED'),
+            },
+            {
+              key: 'HOTSPOTS',
+              label: 'Hotspots',
+              count: recurringHotspots.length,
+              color: '#9333EA',
+              onClick: () => setStatusFilter('ALL'),
+            },
+          ].map((card) => (
+            <button
+              key={card.key}
+              type="button"
+              onClick={card.onClick}
+              className="bg-white border border-[#DCE4F2] hover:border-[#2457C5] rounded-[10px] px-3 py-2 text-left transition-all shadow-xs"
+            >
+              <div className="text-[11px] font-semibold text-[#475569]">{card.label}</div>
+              <div className="text-lg font-extrabold mt-0.5" style={{ color: card.color }}>
+                {card.count}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#F6F8FC] border border-[#DCE4F2] rounded-[10px] px-3 py-2 text-[11px]">
+          <span className="font-bold text-[#101B35] mr-1">Category Colours:</span>
+          {[
+            { label: 'Healthcare', color: '#EF4444', cat: 'HEALTH' },
+            { label: 'Education', color: '#2563EB', cat: 'EDUCATION' },
+            { label: 'Water Supply', color: '#06B6D4', cat: 'DRINKING_WATER' },
+            { label: 'Road & Construction', color: '#F97316', cat: 'ROADS' },
+            { label: 'Drainage & Sewerage', color: '#9333EA', cat: 'AGRICULTURE_WATER' },
+            { label: 'Electricity', color: '#EAB308', cat: 'ENERGY' },
+            { label: 'Garbage & Sanitation', color: '#16A34A', cat: 'SANITATION' },
+            { label: "Women's Safety", color: '#EC4899', cat: 'PUBLIC_SAFETY' },
+            { label: 'Public Infrastructure', color: '#92400E', cat: 'COMMUNITY_BUILDINGS' },
+            { label: 'Other Complaints', color: '#64748B', cat: 'OTHER' },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setCategoryFilter((prev) => (prev === item.cat ? 'ALL' : item.cat))}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition ${
+                categoryFilter === item.cat
+                  ? 'bg-[#101B35] text-white border-[#101B35]'
+                  : 'bg-white text-[#334155] border-[#DCE4F2] hover:border-[#2457C5]'
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mapViewMode === 'LIVING_3D' && (
+        <LivingCity3DMap />
+      )}
+
       {/* Main Two-Panel Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${mapViewMode === 'LIVING_3D' ? 'hidden' : ''}`}>
         {/* LEFT PANEL: Leaflet Map Container (Col 7 / 58%) */}
         <div className="lg:col-span-7 space-y-3">
           <div className="relative h-[600px] w-full rounded-lg overflow-hidden border border-[#E5E1D7] shadow-sm bg-[#E8E4DA]">
@@ -709,13 +854,28 @@ export const ProjectMapPage: React.FC<ProjectMapPageProps> = ({
               className="h-full w-full"
               style={{ background: '#F5F3ED' }}
             >
-              {/* Detailed Real-World Basemap Tile Layer */}
-              {mapTileProvider === 'voyager' ? (
+              {/* Detailed Real-World Basemap Tile Layer (supports optional VITE_MAP_TILE_URL / VITE_MAP_API_KEY) */}
+              {import.meta.env.VITE_MAP_TILE_URL && mapTileProvider === 'voyager' ? (
+                <TileLayer
+                  attribution='&copy; Map Provider'
+                  url={String(import.meta.env.VITE_MAP_TILE_URL).replace(
+                    '{apiKey}',
+                    String(import.meta.env.VITE_MAP_API_KEY || '')
+                  )}
+                  maxZoom={20}
+                />
+              ) : mapTileProvider === 'voyager' ? (
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
                   url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
                   subdomains={['a', 'b', 'c', 'd']}
                   maxZoom={20}
+                />
+              ) : mapTileProvider === 'satellite' ? (
+                <TileLayer
+                  attribution='Tiles &copy; Esri'
+                  url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                  maxZoom={19}
                 />
               ) : (
                 <TileLayer

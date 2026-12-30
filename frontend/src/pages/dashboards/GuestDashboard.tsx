@@ -6,6 +6,7 @@ import {
   calculateCategoryStats,
   fetchPublicProjectsList,
 } from '../../data/publicProjects';
+import { Citizen3DExperience } from '../../components/Citizen3DExperience';
 
 interface GuestDashboardProps {
   onNavigateToMap: () => void;
@@ -180,6 +181,11 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
       </section>
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-12">
+        <Citizen3DExperience
+          onReportProblem={() => onNavigateToJanAavashyakta?.()}
+          onExploreWorks={(cat) => onNavigateToListing(cat)}
+          onOpenMap={onNavigateToMap}
+        />
         {error && (
           <div className="bg-white border border-[#B91C1C]/40 rounded-[10px] p-4 flex items-center justify-between gap-4 text-base text-[#B91C1C]">
             <div className="flex items-center gap-2">

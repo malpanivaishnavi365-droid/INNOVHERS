@@ -32,6 +32,16 @@ export const PRESET_USERS: Record<string, UserProfile> = {
     token: 'mock-jwt-analyst-up',
     badge: 'State: Uttar Pradesh',
   },
+  reviewer_nanded: {
+    id: 'usr-reviewer-nanded',
+    name: 'District Reviewer (Nanded)',
+    role: 'DISTRICT_REVIEWER',
+    state: 'Maharashtra',
+    district: 'Nanded',
+    nationwideAccess: false,
+    token: 'mock-jwt-reviewer-nanded',
+    badge: 'District: Nanded, MH',
+  },
   reviewer_varanasi: {
     id: 'usr-reviewer-varanasi',
     name: 'District Reviewer',

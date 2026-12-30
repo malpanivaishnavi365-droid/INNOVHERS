@@ -37,12 +37,13 @@ export type AllowedTab =
   | 'bulk_verification'
   | 'gov_login'
   | 'observability'
-  | 'policies';
+  | 'policies'
+  | 'policy_lab';
 
 export const getTabsForRole = (role: AppRole): AllowedTab[] => {
   switch (role) {
     case 'NIRIKSHAN_ADMIN':
-      return ['dashboard', 'projects', 'map', 'analytics', 'jansanket', 'drishti_ai', 'nyayalens', 'citizen_queue', 'imports', 'bulk_verification', 'observability', 'policies'];
+      return ['dashboard', 'projects', 'map', 'analytics', 'jansanket', 'drishti_ai', 'nyayalens', 'citizen_queue', 'imports', 'bulk_verification', 'observability', 'policies', 'policy_lab'];
     case 'RISK_ANALYST':
       return ['dashboard', 'projects', 'map', 'analytics', 'jansanket', 'drishti_ai', 'nyayalens', 'citizen_queue', 'imports', 'bulk_verification', 'observability'];
     case 'DISTRICT_REVIEWER':

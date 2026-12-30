@@ -134,6 +134,22 @@ public class FieldEvidenceComparisonService {
     }
 
     @Transactional
+    public EvidenceAssessmentDto compareForRequest(String referenceId, String actorId, String actorRole, String actorDistrict) {
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + referenceId));
+        checkJurisdiction(req, actorRole, actorDistrict);
+
+        List<CitizenComplaintPhoto> photos = photoRepository.findByRequestIdOrderByCreatedAtDesc(req.getId());
+        UUID afterPhotoId = photos.stream()
+                .filter(p -> "AFTER".equalsIgnoreCase(p.getEvidencePhase()))
+                .map(CitizenComplaintPhoto::getId)
+                .findFirst()
+                .orElse(null);
+
+        return compareAndRecord(req.getId(), afterPhotoId, actorId);
+    }
+
+    @Transactional
     public EvidenceAssessmentDto compareAndRecord(UUID requestId, UUID afterPhotoId, String actorId) {
         CitizenDevelopmentRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + requestId));
@@ -663,9 +679,12 @@ public class FieldEvidenceComparisonService {
             throw new AccessDeniedException("Citizens cannot access internal evidence verification assessments.");
         }
         if (("ROLE_DISTRICT_REVIEWER".equals(role) || "ROLE_FIELD_INSPECTOR".equals(role))
-                && district != null && !district.isBlank()
-                && !req.getDistrict().equalsIgnoreCase(district.trim())) {
-            throw new AccessDeniedException("Cross-district evidence access denied for " + req.getDistrict());
+                && district != null && !district.isBlank()) {
+            String reqDist = req.getDistrict() != null ? req.getDistrict().trim().toLowerCase() : "";
+            String userDist = district.trim().toLowerCase();
+            if (!reqDist.equals(userDist) && !reqDist.contains(userDist)) {
+                throw new AccessDeniedException("Cross-district evidence access denied for " + req.getDistrict());
+            }
         }
     }
 

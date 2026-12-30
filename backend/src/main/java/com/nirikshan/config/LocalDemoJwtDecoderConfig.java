@@ -75,6 +75,15 @@ public class LocalDemoJwtDecoderConfig {
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
             )),
+            Map.entry("mock-jwt-reviewer-nanded", Map.of(
+                    "sub", "usr-reviewer-nanded",
+                    "roles", List.of("DISTRICT_REVIEWER"),
+                    "state", "Maharashtra",
+                    "district", "Nanded",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
             Map.entry("mock-jwt-reviewer-varanasi", Map.of(
                     "sub", "usr-reviewer-varanasi",
                     "roles", List.of("DISTRICT_REVIEWER"),

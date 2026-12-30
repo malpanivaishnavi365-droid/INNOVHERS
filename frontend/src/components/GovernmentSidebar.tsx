@@ -50,6 +50,7 @@ const getRoleModules = (role: AppRole): SidebarItem[] => {
         { id: 'bulk_verification', label: 'Bulk AI check', subtitle: 'Check uploaded sheets', icon: <Shield className="h-4 w-4" /> },
         { id: 'imports', label: 'Data import', subtitle: 'Upload CSV or Excel', icon: <FilePlus2 className="h-4 w-4" /> },
         { id: 'policies', label: 'Live policies', subtitle: 'Policy versions & rollback', icon: <SlidersHorizontal className="h-4 w-4" /> },
+        { id: 'policy_lab', label: 'Policy Update Lab', subtitle: 'One-click V2/V3/V4 & evaluator', icon: <Shield className="h-4 w-4" /> },
         { id: 'observability', label: 'Audit log', subtitle: 'System & officer actions', icon: <Activity className="h-4 w-4" /> },
       ];
     case 'RISK_ANALYST':

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchAnalyticsSummary, fetchDistrictAnalytics } from '../api/analytics';
 import { fetchDepartmentLeaderboard, DepartmentLeaderboardEntry } from '../api/agentic';
+import { fetchReviewerRequests, PublicRequestItem } from '../api/citizen';
+import { fetchHotspots, HotspotAnalysisSummary } from '../api/hotspots';
 import { fetchProjects } from '../api/projects';
 import { AnalyticsSummaryDto, DistrictAnalyticsDto, ProjectSummaryDto } from '../types/project';
 import { RecurringHotspotsSection } from '../components/RecurringHotspotsSection';
@@ -15,6 +17,8 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
   const [districts, setDistricts] = useState<DistrictAnalyticsDto[]>([]);
   const [leaderboard, setLeaderboard] = useState<DepartmentLeaderboardEntry[]>([]);
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([]);
+  const [complaints, setComplaints] = useState<PublicRequestItem[]>([]);
+  const [hotspotSummary, setHotspotSummary] = useState<HotspotAnalysisSummary | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
@@ -29,14 +33,23 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
       fetchDistrictAnalytics(),
       fetchDepartmentLeaderboard(),
       fetchProjects({ size: 50 }),
+      fetchReviewerRequests(),
+      fetchHotspots(),
     ])
-      .then(([sumRes, distRes, lbRes, projRes]) => {
+      .then(([sumRes, distRes, lbRes, projRes, reqRes, hsRes]) => {
         if (!active) return;
         if (sumRes.status === 'fulfilled') setSummary(sumRes.value);
         if (distRes.status === 'fulfilled') setDistricts(distRes.value || []);
         if (lbRes.status === 'fulfilled') setLeaderboard(lbRes.value || []);
         if (projRes.status === 'fulfilled') setProjects(projRes.value.content || []);
-        if (sumRes.status === 'rejected' && distRes.status === 'rejected' && projRes.status === 'rejected') {
+        if (reqRes.status === 'fulfilled') setComplaints(reqRes.value.content || []);
+        if (hsRes.status === 'fulfilled') setHotspotSummary(hsRes.value || null);
+        if (
+          sumRes.status === 'rejected' &&
+          distRes.status === 'rejected' &&
+          projRes.status === 'rejected' &&
+          reqRes.status === 'rejected'
+        ) {
           setError('Unable to load area records right now.');
         }
       })
@@ -49,14 +62,68 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
   }, []);
 
   const districtNames = useMemo(
-    () => Array.from(new Set(districts.map((d) => d.district).filter(Boolean))).sort(),
-    [districts]
+    () =>
+      Array.from(
+        new Set([
+          ...districts.map((d) => d.district),
+          ...complaints.map((c) => c.district),
+        ].filter(Boolean))
+      ).sort(),
+    [districts, complaints]
   );
 
   const categoryNames = useMemo(
-    () => Array.from(new Set(projects.map((p) => p.workCategory).filter(Boolean))).sort(),
-    [projects]
+    () =>
+      Array.from(
+        new Set([
+          ...projects.map((p) => p.workCategory),
+          ...complaints.map((c) => c.category),
+        ].filter(Boolean))
+      ).sort(),
+    [projects, complaints]
   );
+
+  const filteredComplaints = useMemo(
+    () =>
+      complaints.filter(
+        (c) =>
+          (selectedDistrict === 'ALL' || c.district === selectedDistrict) &&
+          (selectedCategory === 'ALL' || c.category === selectedCategory)
+      ),
+    [complaints, selectedDistrict, selectedCategory]
+  );
+
+  const complaintsWithGps = useMemo(
+    () => filteredComplaints.filter((c) => c.latitude != null && c.longitude != null).length,
+    [filteredComplaints]
+  );
+
+  const categoryTrends = useMemo(() => {
+    const counts = new Map<string, number>();
+    filteredComplaints.forEach((c) => {
+      const key = c.category || 'UNCATEGORIZED';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [filteredComplaints]);
+
+  const affectedLocalities = useMemo(() => {
+    const counts = new Map<string, { locality: string; district: string; count: number }>();
+    filteredComplaints.forEach((c) => {
+      const loc = (c.villageLocality || 'Unspecified locality').trim();
+      const dist = (c.district || 'Unknown district').trim();
+      const key = `${loc.toLowerCase()}|${dist.toLowerCase()}`;
+      const prev = counts.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        counts.set(key, { locality: loc, district: dist, count: 1 });
+      }
+    });
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count);
+  }, [filteredComplaints]);
 
   const filteredDistricts = useMemo(
     () => (selectedDistrict === 'ALL' ? districts : districts.filter((d) => d.district === selectedDistrict)),
@@ -103,6 +170,81 @@ export const JanSanketPage: React.FC<JanSanketPageProps> = ({ onOpenMap, onSelec
           {error}
         </div>
       )}
+
+      {/* Real Grievance Pattern KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-4">
+          <div className="text-xs font-medium text-[#486581]">Total complaints analysed</div>
+          <div className="text-2xl font-semibold text-[#102A43] mt-1">{filteredComplaints.length}</div>
+        </div>
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-4">
+          <div className="text-xs font-medium text-[#486581]">Recurring issue groups</div>
+          <div className="text-2xl font-semibold text-[#0F6E6A] mt-1">
+            {hotspotSummary?.incidentGroups?.length ?? 0}
+          </div>
+        </div>
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-4">
+          <div className="text-xs font-medium text-[#486581]">Detected civic hotspots</div>
+          <div className="text-2xl font-semibold text-[#B45309] mt-1">
+            {hotspotSummary?.recurringHotspots?.length ?? 0}
+          </div>
+        </div>
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-4">
+          <div className="text-xs font-medium text-[#486581]">Coordinate coverage</div>
+          <div className="text-sm font-semibold text-[#102A43] mt-2">
+            {complaintsWithGps} with GPS · {Math.max(0, filteredComplaints.length - complaintsWithGps)} text-only
+          </div>
+        </div>
+      </section>
+
+      {/* Category Trends & Most Affected Localities */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-3">
+          <h2 className="text-base font-semibold text-[#102A43]">Category-wise complaint trends</h2>
+          {categoryTrends.length === 0 ? (
+            <p className="text-sm text-[#486581]">No citizen complaints in current filter.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {categoryTrends.slice(0, 6).map((item) => {
+                const maxCount = Math.max(1, categoryTrends[0]?.count || 1);
+                const widthPct = Math.round((item.count / maxCount) * 100);
+                return (
+                  <div key={item.category} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#102A43]">{item.category.replace(/_/g, ' ')}</span>
+                      <span className="font-semibold text-[#0F6E6A]">{item.count}</span>
+                    </div>
+                    <div className="h-2 rounded bg-[#E8EEEF] overflow-hidden">
+                      <div className="h-full bg-[#0F6E6A]" style={{ width: `${Math.max(6, widthPct)}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-3">
+          <h2 className="text-base font-semibold text-[#102A43]">Most affected localities</h2>
+          {affectedLocalities.length === 0 ? (
+            <p className="text-sm text-[#486581]">No locality records available in current filter.</p>
+          ) : (
+            <div className="divide-y divide-[#D9E2E3]">
+              {affectedLocalities.slice(0, 6).map((loc) => (
+                <div key={`${loc.locality}-${loc.district}`} className="py-2 flex items-center justify-between text-sm">
+                  <div>
+                    <div className="font-medium text-[#102A43]">{loc.locality}</div>
+                    <div className="text-xs text-[#486581]">{loc.district}</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-[#F0F4F5] text-xs font-semibold text-[#102A43]">
+                    {loc.count} reports
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Map / Hotspot overview first, Filters beside it */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

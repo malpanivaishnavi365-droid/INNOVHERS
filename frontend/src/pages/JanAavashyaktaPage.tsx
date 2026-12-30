@@ -28,6 +28,7 @@ import {
   submitCitizenDispute,
 } from '../api/agentic';
 import { apiClient } from '../api/client';
+import { CategoryWorld3DScene } from '../components/CategoryWorld3DScene';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
 import { DraftsAndOfflineQueuePanel } from '../components/DraftsAndOfflineQueuePanel';
@@ -83,9 +84,36 @@ const DEVELOPMENT_CATEGORIES = [
 ];
 
 export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialSection = 'board' }) => {
-  const [section, setSection] = useState<'board' | 'submit' | 'track' | 'account'>(initialSection);
+  const [section, setSection] = useState<'board' | 'submit' | 'track' | 'account'>(() => {
+    try {
+      const initSec = sessionStorage.getItem('nirikshan_initial_section');
+      if (initSec === 'track' || initSec === 'submit' || initSec === 'board' || initSec === 'account') {
+        return initSec;
+      }
+      if (sessionStorage.getItem('nirikshan_voice_world_draft') || sessionStorage.getItem('nirikshan_preselected_category')) {
+        return 'submit';
+      }
+    } catch {
+      // ignore
+    }
+    return initialSection;
+  });
 
   useEffect(() => {
+    try {
+      const initSec = sessionStorage.getItem('nirikshan_initial_section');
+      if (initSec === 'track' || initSec === 'submit' || initSec === 'board' || initSec === 'account') {
+        sessionStorage.removeItem('nirikshan_initial_section');
+        setSection(initSec);
+        return;
+      }
+      if (sessionStorage.getItem('nirikshan_voice_world_draft') || sessionStorage.getItem('nirikshan_preselected_category')) {
+        setSection('submit');
+        return;
+      }
+    } catch {
+      // ignore
+    }
     setSection(initialSection);
   }, [initialSection]);
 
@@ -102,6 +130,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [adminLocations, setAdminLocations] = useState<AdminLocationEntry[]>(BUILTIN_ADMIN_LOCATIONS);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('DRINKING_WATER');
+  const [contextualDetail, setContextualDetail] = useState('');
   const [stateName, setStateName] = useState('');
   const [district, setDistrict] = useState('');
   const [blockTaluka, setBlockTaluka] = useState('');
@@ -285,6 +314,27 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   };
 
   const t = JAN_AAVASHYAKTA_FORM_I18N[formLang];
+
+  // Auto-apply voice-to-3D-world draft or preselected category from Citizen3DExperience
+  useEffect(() => {
+    try {
+      const rawDraft = sessionStorage.getItem('nirikshan_voice_world_draft');
+      const rawCat = sessionStorage.getItem('nirikshan_preselected_category');
+      if (rawDraft) {
+        sessionStorage.removeItem('nirikshan_voice_world_draft');
+        sessionStorage.removeItem('nirikshan_preselected_category');
+        const parsed = JSON.parse(rawDraft) as CitizenIntakeDraft;
+        setSection('submit');
+        applyDraftToForm(parsed);
+      } else if (rawCat) {
+        sessionStorage.removeItem('nirikshan_preselected_category');
+        setSection('submit');
+        setCategory(rawCat);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
   const availableStates = getStates(adminLocations);
   const availableDistricts = getDistrictsForState(adminLocations, stateName);
   const availableBlocks = getBlocksForDistrict(adminLocations, stateName, district);
@@ -579,7 +629,7 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     setSubmitError(null);
     setCreatedResult(null);
 
-    const sensitiveFound = detectSensitiveDataInFields([title, description, reasonForNeed]);
+    const sensitiveFound = detectSensitiveDataInFields([title, description, reasonForNeed, contextualDetail]);
     if (sensitiveFound.length > 0) {
       setSubmitError(
         `Sensitive personal/confidential data captured (${sensitiveFound.join(', ')}). Request NOT submitted. Please remove Aadhaar, PAN, bank/card details, OTP/password, or phone/email from public complaint fields (use Private Contact below for contact info).`
@@ -1018,6 +1068,69 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 {t.categoryNote}
               </span>
             </div>
+
+            <div className="md:col-span-2">
+              <CategoryWorld3DScene
+                category={category}
+                heightClass="h-44"
+                interactiveLabel="Synced to Voice & Category"
+              />
+            </div>
+
+            {/* Contextual Category World Field */}
+            {(() => {
+              const cKey = category.toUpperCase();
+              let label = 'Custom Issue Title (Never force a wrong category)';
+              let placeholder = 'Enter exact local issue title';
+              let notice: string | null = null;
+              if (cKey.includes('EDU')) {
+                label = 'Institution Name (Every child deserves a better education)';
+                placeholder = 'e.g., ZP High School, Taroda';
+              } else if (cKey.includes('WATER') && !cKey.includes('LOGGING')) {
+                label = 'Locality & Supply Details (Every drop matters)';
+                placeholder = 'e.g., Pipeline pressure, days without supply, ward/street';
+              } else if (cKey.includes('HEALTH')) {
+                label = 'Hospital / PHC Name';
+                placeholder = 'e.g., Primary Health Centre / District Hospital';
+                notice = 'Medical emergency? Call 112 immediately for ambulance & emergency response.';
+              } else if (cKey.includes('SAFETY') || cKey.includes('WOMEN')) {
+                label = 'Confidential Safe Contact / Location Note';
+                placeholder = 'Safe contact note or dark spot location (masked in public views)';
+                notice = 'Emergency Women & Citizen Helplines: Dial 112 (Emergency) or 181 (Women Helpline).';
+              } else if (cKey.includes('ROAD')) {
+                label = 'Severity Level';
+                placeholder = 'e.g., Moderate pothole / Severe road collapse / Traffic blocked';
+              } else if (cKey.includes('SANITAT') || cKey.includes('GARBAGE')) {
+                label = 'Sanitation Issue Type';
+                placeholder = 'e.g., Uncollected garbage / Blocked public toilet / Overflowing bin';
+              } else if (cKey.includes('ENERGY') || cKey.includes('ELECTR')) {
+                label = 'Hazard Level';
+                placeholder = 'e.g., Streetlight outage / Sparking pole / Exposed live wire';
+              } else if (cKey.includes('ENV') || cKey.includes('DRAIN') || cKey.includes('AGRI')) {
+                label = 'Environmental / Drainage Issue Type';
+                placeholder = 'e.g., Stormwater drain blockage / Waterlogging / Tree hazard';
+              } else if (cKey.includes('COMMUN') || cKey.includes('GOV')) {
+                label = 'Office or Department / Facility Name';
+                placeholder = 'e.g., Panchayat Bhavan / Tehsil Office / Public Hall';
+              }
+              return (
+                <div className="md:col-span-2 bg-[#F6F8FC] border border-[#DCE4F2] rounded-lg p-3 space-y-2">
+                  <label className="block text-xs font-semibold text-[#101B35]">{label}</label>
+                  <input
+                    type="text"
+                    value={contextualDetail}
+                    onChange={(e) => setContextualDetail(e.target.value)}
+                    placeholder={placeholder}
+                    className="w-full bg-white border border-[#DCE4F2] rounded-lg px-3 py-2 text-xs text-[#101B35]"
+                  />
+                  {notice && (
+                    <div className="text-[11px] font-semibold text-[#B91C1C] bg-[#FEE2E2] border border-[#FECACA] rounded px-2.5 py-1.5">
+                      {notice}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {intakeSchemaLoading && (
               <div className="md:col-span-2 text-xs text-[#486581]">

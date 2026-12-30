@@ -33,7 +33,9 @@ public class CitizenEvidenceController {
             Double latitude,
             Double longitude,
             Double gpsAccuracyMeters,
-            String gpsNotice
+            String gpsNotice,
+            String evidencePhase,
+            java.time.OffsetDateTime capturedAt
     ) {}
 
     @PostMapping(value = "/public/citizen/requests/{referenceId}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -58,7 +60,9 @@ public class CitizenEvidenceController {
                     saved.getLatitude(),
                     saved.getLongitude(),
                     saved.getGpsAccuracyMeters(),
-                    saved.isGpsAvailable() ? "GPS coordinates recorded with citizen permission." : "GPS metadata unavailable (submitted without location permission)."
+                    saved.isGpsAvailable() ? "GPS coordinates recorded with citizen permission." : "GPS metadata unavailable (submitted without location permission).",
+                    saved.getEvidencePhase(),
+                    saved.getCapturedAt()
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -76,9 +80,27 @@ public class CitizenEvidenceController {
                 .map(p -> new PhotoMetaDto(
                         p.getId(), p.getFileName(), p.getContentType(), p.getFileSizeBytes(),
                         p.isGpsAvailable(), p.getLatitude(), p.getLongitude(), p.getGpsAccuracyMeters(),
-                        p.isGpsAvailable() ? "GPS coordinates captured" : "GPS metadata unavailable"
+                        p.isGpsAvailable() ? "GPS coordinates captured" : "GPS metadata unavailable",
+                        p.getEvidencePhase(),
+                        p.getCapturedAt()
                 )).toList();
         return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/citizen/requests/{referenceId}/photos/{photoId}/content")
+    @PreAuthorize("hasAnyRole('NIRIKSHAN_ADMIN', 'RISK_ANALYST', 'DISTRICT_REVIEWER', 'FIELD_INSPECTOR')")
+    public ResponseEntity<byte[]> getGovernmentPhotoContent(
+            @PathVariable String referenceId,
+            @PathVariable UUID photoId) {
+        try {
+            CitizenComplaintPhoto photo = photoService.getPhotoForGovernment(referenceId, photoId);
+            byte[] bytes = photoService.loadPhotoBytes(photo);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, photo.getContentType())
+                    .body(bytes);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping("/public/citizen/requests/{referenceId}/photos/{photoId}/content")

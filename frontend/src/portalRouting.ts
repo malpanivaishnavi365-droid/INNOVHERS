@@ -44,11 +44,15 @@ const GOV_PATH_TO_TAB: Record<string, NavigationTab> = {
   '/government/jansanket': 'jansanket',
   '/government/drishti-ai': 'drishti_ai',
   '/government/nyayalens': 'nyayalens',
+  '/admin/intelligence/drishti': 'drishti_ai',
+  '/admin/intelligence/jansanket': 'jansanket',
+  '/admin/intelligence/nyayalens': 'nyayalens',
   '/government/citizen-queue': 'citizen_queue',
   '/government/imports': 'imports',
   '/government/bulk-verification': 'bulk_verification',
   '/government/observability': 'observability',
   '/government/policies': 'policies',
+  '/government/policy-lab': 'policy_lab',
   '/government/project': 'detail',
 };
 
@@ -66,6 +70,7 @@ const GOV_TAB_TO_PATH: Partial<Record<NavigationTab, string>> = {
   bulk_verification: '/government/bulk-verification',
   observability: '/government/observability',
   policies: '/government/policies',
+  policy_lab: '/government/policy-lab',
   detail: '/government/project',
 };
 
@@ -84,7 +89,11 @@ export function resolvePortalFromLocation(pathname: string, search: string): Res
   const params = new URLSearchParams(search || '');
   const tabParam = params.get('tab') as NavigationTab | null;
 
-  if (cleanPath === '/government' || cleanPath.startsWith('/government/')) {
+  if (
+    cleanPath === '/government' ||
+    cleanPath.startsWith('/government/') ||
+    cleanPath.startsWith('/admin/intelligence/')
+  ) {
     const mapped = GOV_PATH_TO_TAB[cleanPath] || 'dashboard';
     return { portal: 'government', tab: mapped };
   }

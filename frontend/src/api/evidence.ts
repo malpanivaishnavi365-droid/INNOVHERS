@@ -42,8 +42,39 @@ export interface EvidenceAssessmentItem {
   afterPhoto?: PhotoSummaryItem | null;
 }
 
+export interface RequestPhotoMetaItem {
+  id: string;
+  fileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+  gpsAvailable: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  gpsAccuracyMeters?: number | null;
+  gpsNotice?: string | null;
+  evidencePhase?: string | null;
+  capturedAt?: string | null;
+}
+
+export const fetchRequestPhotos = async (referenceId: string): Promise<RequestPhotoMetaItem[]> => {
+  const res = await apiClient.get<RequestPhotoMetaItem[]>(`/citizen/requests/${encodeURIComponent(referenceId)}/photos`);
+  return res.data;
+};
+
+export const fetchGovernmentPhotoBlobUrl = async (referenceId: string, photoId: string): Promise<string> => {
+  const res = await apiClient.get<Blob>(`/citizen/requests/${encodeURIComponent(referenceId)}/photos/${encodeURIComponent(photoId)}/content`, {
+    responseType: 'blob',
+  });
+  return URL.createObjectURL(res.data);
+};
+
 export const compareAssignmentEvidence = async (assignmentId: string): Promise<EvidenceAssessmentItem> => {
   const res = await apiClient.post<EvidenceAssessmentItem>(`/routing/evidence/assignments/${encodeURIComponent(assignmentId)}/compare`);
+  return res.data;
+};
+
+export const compareRequestEvidence = async (referenceId: string): Promise<EvidenceAssessmentItem> => {
+  const res = await apiClient.post<EvidenceAssessmentItem>(`/routing/evidence/requests/${encodeURIComponent(referenceId)}/compare`);
   return res.data;
 };
 

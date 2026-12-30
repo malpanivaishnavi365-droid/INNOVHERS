@@ -44,6 +44,16 @@ public class FieldEvidenceController {
         ));
     }
 
+    @PostMapping("/requests/{referenceId}/compare")
+    @PreAuthorize("hasAnyRole('FIELD_INSPECTOR', 'DISTRICT_REVIEWER', 'RISK_ANALYST', 'NIRIKSHAN_ADMIN')")
+    public ResponseEntity<EvidenceAssessmentDto> compareForRequest(
+            @PathVariable String referenceId,
+            Authentication auth) {
+        return ResponseEntity.ok(comparisonService.compareForRequest(
+                referenceId, extractActor(auth), extractRole(auth), extractDistrict(auth)
+        ));
+    }
+
     @GetMapping("/requests/{referenceId}/assessments")
     @PreAuthorize("hasAnyRole('FIELD_INSPECTOR', 'DISTRICT_REVIEWER', 'RISK_ANALYST', 'NIRIKSHAN_ADMIN')")
     public ResponseEntity<List<EvidenceAssessmentDto>> listAssessments(
