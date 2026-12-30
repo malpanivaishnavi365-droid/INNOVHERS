@@ -9,6 +9,9 @@ import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmD
 import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.SanitizedTraceDto;
 import com.nirikshan.agentic.service.PublicDisputeRateLimiter;
+import com.nirikshan.agentic.service.VoiceTranscriptionService;
+import com.nirikshan.agentic.service.VoiceTranscriptionService.TranscribeRequest;
+import com.nirikshan.agentic.service.VoiceTranscriptionService.TranscribeResponse;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -29,12 +32,20 @@ public class PublicAgenticController {
 
     private final AgenticGovernanceService service;
     private final PublicDisputeRateLimiter disputeRateLimiter;
+    private final VoiceTranscriptionService voiceTranscriptionService;
 
     public PublicAgenticController(
             AgenticGovernanceService service,
-            PublicDisputeRateLimiter disputeRateLimiter) {
+            PublicDisputeRateLimiter disputeRateLimiter,
+            VoiceTranscriptionService voiceTranscriptionService) {
         this.service = service;
         this.disputeRateLimiter = disputeRateLimiter;
+        this.voiceTranscriptionService = voiceTranscriptionService;
+    }
+
+    @PostMapping("/transcribe")
+    public ResponseEntity<TranscribeResponse> transcribeCitizenVoice(@RequestBody TranscribeRequest dto) {
+        return ResponseEntity.ok(voiceTranscriptionService.transcribe(dto));
     }
 
     @PostMapping("/disputes")

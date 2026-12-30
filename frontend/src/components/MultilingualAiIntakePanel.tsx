@@ -261,50 +261,6 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
     transcribingSessionRef.current = targetSessionId;
     setIntakeState((prev) => applyTranscriptionStart(prev, targetSessionId));
 
-    const isLocalHost =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    const hasConfiguredAiUrl = Boolean(import.meta.env.VITE_AI_SERVICE_URL);
-
-    if (!isLocalHost && !hasConfiguredAiUrl) {
-      const browserText = speechTranscriptRef.current.trim();
-      if (browserText) {
-        setIntakeState((prev) =>
-          applyTranscriptionResult(prev, targetSessionId, {
-            traceId: `browser-${Date.now()}`,
-            status: 'TRANSCRIBED',
-            transcript: browserText,
-            detectedLanguage: language,
-            audioReferenceId: `AUD-WEB-${Date.now().toString(36).toUpperCase()}`,
-            mimeType: blob.type || 'audio/webm',
-            byteLength: blob.size,
-            provider: 'browser-speech',
-            model: 'WebSpeechAPI',
-            latencyMs: 0,
-            usedFallback: true,
-            message: `Transcribed via browser speech recognition (${language.toUpperCase()}).`,
-          })
-        );
-      } else {
-        const speechErr = speechErrorRef.current;
-        const msg =
-          speechErr === 'unsupported'
-            ? 'Browser speech recognition is unavailable here and no remote AI transcription service is configured. Please use Chrome/Edge or type your complaint below.'
-            : speechErr === 'not-allowed' || speechErr === 'service-not-allowed'
-            ? 'Microphone / speech permission was denied by the browser. Allow microphone access in the address bar and retry.'
-            : speechErr === 'network'
-            ? 'Browser speech recognition network error. Check your internet connection or type your complaint below.'
-            : speechErr === 'audio-capture'
-            ? 'No audio could be captured from the selected microphone. Select your physical microphone (not Stereo Mix) and retry.'
-            : 'No speech was captured by your microphone. Ensure a physical microphone (not Stereo Mix) is selected and unmuted, then speak clearly or type below.';
-        setIntakeState((prev) => applyTranscriptionError(prev, targetSessionId, msg));
-      }
-      if (transcribingSessionRef.current === targetSessionId) {
-        transcribingSessionRef.current = null;
-      }
-      return;
-    }
-
     try {
       const res = await transcribeCitizenAudio(blob, language, durationSecs);
       if (targetSessionId !== sessionIdRef.current) return;
@@ -348,20 +304,20 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         );
         return;
       }
-      const hostHint =
-        typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
-          ? 'http://127.0.0.1:8000'
-          : 'http://localhost:8000';
+      const status = err?.response?.status;
       const detail = err?.response?.data?.detail || err?.response?.data?.message;
-      setIntakeState((prev) =>
-        applyTranscriptionError(
-          prev,
-          targetSessionId,
-          detail
-            ? `Transcription error: ${detail}`
-            : `Could not reach AI transcription service (${hostHint}). Retry transcription or type your complaint below.`
-        )
-      );
+      const isTimeout = err?.code === 'ECONNABORTED';
+      const isNetwork = !err?.response && !isTimeout;
+      const errorMsg = detail
+        ? `Transcription error: ${detail}`
+        : isTimeout
+        ? 'Audio was recorded, but transcription timed out. Click Retry Transcription or type your complaint below.'
+        : isNetwork
+        ? 'Network error while uploading audio for transcription. Check your connection and click Retry Transcription.'
+        : status === 503
+        ? 'Transcription service is temporarily unavailable (503). Click Retry Transcription or type below.'
+        : 'Audio was recorded, but automatic transcription failed. Click Retry Transcription or type your complaint below.';
+      setIntakeState((prev) => applyTranscriptionError(prev, targetSessionId, errorMsg));
     } finally {
       if (transcribingSessionRef.current === targetSessionId) {
         transcribingSessionRef.current = null;
@@ -677,7 +633,22 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             <span className="text-[11px] font-semibold text-[#315B48]">
               Recorded Audio{audioReferenceId ? ` (${audioReferenceId})` : ''}{recordingSeconds > 0 ? ` • ${formatDuration(recordingSeconds)}` : ''}:
             </span>
-            <audio controls src={recordedAudioUrl} className="h-7 flex-1 min-w-[160px]" />
+            <audio
+              controls
+              src={recordedAudioUrl}
+              onLoadedMetadata={(e) => {
+                const audioEl = e.currentTarget;
+                if (audioEl.duration === Infinity || Number.isNaN(audioEl.duration)) {
+                  audioEl.currentTime = 1e101;
+                  const resetToStart = () => {
+                    audioEl.currentTime = 0;
+                    audioEl.removeEventListener('timeupdate', resetToStart);
+                  };
+                  audioEl.addEventListener('timeupdate', resetToStart);
+                }
+              }}
+              className="h-7 flex-1 min-w-[160px]"
+            />
             {lastRecordedBlobRef.current && (
               <button
                 type="button"

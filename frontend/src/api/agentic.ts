@@ -456,15 +456,36 @@ export const transcribeCitizenAudio = async (
   durationSeconds?: number
 ): Promise<AudioTranscriptionResult> => {
   const audioBase64 = await blobToBase64(blob);
-  const res = await axios.post<AudioTranscriptionResult>(
-    `${AI_BASE_URL}/ai/agents/transcribe`,
-    {
-      audioBase64,
-      mimeType: blob.type || 'audio/webm',
-      preferredLanguage,
-      durationSeconds,
-    },
+  const payload = {
+    audioBase64,
+    mimeType: blob.type || 'audio/webm',
+    preferredLanguage,
+    durationSeconds,
+  };
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const hasConfiguredAiUrl = Boolean(import.meta.env.VITE_AI_SERVICE_URL);
+
+  if (isLocalHost || hasConfiguredAiUrl) {
+    try {
+      const res = await axios.post<AudioTranscriptionResult>(
+        `${AI_BASE_URL}/ai/agents/transcribe`,
+        payload,
+        { timeout: 35000 }
+      );
+      if (res.data?.status === 'TRANSCRIBED') {
+        return res.data;
+      }
+    } catch {
+      // Fall through to authoritative backend /public/agentic/transcribe
+    }
+  }
+
+  const backendRes = await apiClient.post<AudioTranscriptionResult>(
+    '/public/agentic/transcribe',
+    payload,
     { timeout: 35000 }
   );
-  return res.data;
+  return backendRes.data;
 };
