@@ -43,14 +43,29 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const [selectedMicId, setSelectedMicId] = useState<string>('');
   const [submittingRoute, setSubmittingRoute] = useState(false);
 
+  const isLoopbackDevice = (label: string) =>
+    /stereo mix|what u hear|loopback|wave out|stereo-mix/i.test(label || '');
+
   const refreshAudioDevices = React.useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const mics = devices.filter((d) => d.kind === 'audioinput');
-      setAudioDevices(mics);
-      if (mics.length > 0 && !selectedMicId) {
-        setSelectedMicId(mics[0].deviceId);
+      const allMics = devices.filter((d) => d.kind === 'audioinput');
+      const physicalMics = allMics.filter((d) => !isLoopbackDevice(d.label));
+      const orderedMics = physicalMics.length > 0 ? physicalMics : allMics;
+      setAudioDevices(orderedMics);
+
+      const currentDevice = allMics.find((d) => d.deviceId === selectedMicId);
+      const currentIsLoopback = currentDevice ? isLoopbackDevice(currentDevice.label) : false;
+
+      if (orderedMics.length > 0 && (!selectedMicId || !currentDevice || currentIsLoopback)) {
+        const preferred =
+          orderedMics.find((d) => d.deviceId === 'default' && !isLoopbackDevice(d.label)) ||
+          orderedMics.find((d) => /microphone|mic|headset|array/i.test(d.label)) ||
+          orderedMics[0];
+        if (preferred) {
+          setSelectedMicId(preferred.deviceId);
+        }
       }
     } catch {
       // ignore
@@ -59,6 +74,12 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
 
   React.useEffect(() => {
     refreshAudioDevices();
+    const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    if (!md?.addEventListener) return;
+    md.addEventListener('devicechange', refreshAudioDevices);
+    return () => {
+      md.removeEventListener('devicechange', refreshAudioDevices);
+    };
   }, [refreshAudioDevices]);
 
   React.useEffect(() => {
@@ -81,6 +102,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const audioMonitorRef = React.useRef<{ stop: () => void; hadSignal: () => boolean } | null>(null);
   const speechRecognitionRef = React.useRef<any>(null);
   const speechTranscriptRef = React.useRef<string>('');
+  const speechErrorRef = React.useRef<string | null>(null);
   const speechEndResolverRef = React.useRef<(() => void) | null>(null);
 
   const stopBrowserSpeechRecognition = React.useCallback((): Promise<void> => {
@@ -107,9 +129,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
 
   const startBrowserSpeechRecognition = React.useCallback((langCode: 'mr' | 'hi' | 'en') => {
     speechTranscriptRef.current = '';
+    speechErrorRef.current = null;
     if (typeof window === 'undefined') return;
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRec) return;
+    if (!SpeechRec) {
+      speechErrorRef.current = 'unsupported';
+      return;
+    }
     try {
       const rec = new SpeechRec();
       rec.lang = langCode === 'mr' ? 'mr-IN' : langCode === 'hi' ? 'hi-IN' : 'en-IN';
@@ -135,13 +161,15 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
       rec.onend = () => {
         speechEndResolverRef.current?.();
       };
-      rec.onerror = () => {
+      rec.onerror = (ev: any) => {
+        speechErrorRef.current = ev?.error || 'speech-error';
         speechEndResolverRef.current?.();
       };
       rec.start();
       speechRecognitionRef.current = rec;
     } catch {
       speechRecognitionRef.current = null;
+      speechErrorRef.current = 'start-failed';
     }
   }, []);
 
@@ -258,13 +286,18 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           })
         );
       } else {
-        setIntakeState((prev) =>
-          applyTranscriptionError(
-            prev,
-            targetSessionId,
-            'No speech was captured by your browser microphone. Please speak clearly in Chrome/Edge or type your complaint below.'
-          )
-        );
+        const speechErr = speechErrorRef.current;
+        const msg =
+          speechErr === 'unsupported'
+            ? 'Browser speech recognition is unavailable here and no remote AI transcription service is configured. Please use Chrome/Edge or type your complaint below.'
+            : speechErr === 'not-allowed' || speechErr === 'service-not-allowed'
+            ? 'Microphone / speech permission was denied by the browser. Allow microphone access in the address bar and retry.'
+            : speechErr === 'network'
+            ? 'Browser speech recognition network error. Check your internet connection or type your complaint below.'
+            : speechErr === 'audio-capture'
+            ? 'No audio could be captured from the selected microphone. Select your physical microphone (not Stereo Mix) and retry.'
+            : 'No speech was captured by your microphone. Ensure a physical microphone (not Stereo Mix) is selected and unmuted, then speak clearly or type below.';
+        setIntakeState((prev) => applyTranscriptionError(prev, targetSessionId, msg));
       }
       if (transcribingSessionRef.current === targetSessionId) {
         transcribingSessionRef.current = null;
@@ -642,7 +675,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         {recordedAudioUrl && (
           <div className="flex flex-wrap items-center gap-2 bg-white border border-[#E5E1D7] rounded-lg p-2">
             <span className="text-[11px] font-semibold text-[#315B48]">
-              Recorded Audio{audioReferenceId ? ` (${audioReferenceId})` : ''}:
+              Recorded Audio{audioReferenceId ? ` (${audioReferenceId})` : ''}{recordingSeconds > 0 ? ` • ${formatDuration(recordingSeconds)}` : ''}:
             </span>
             <audio controls src={recordedAudioUrl} className="h-7 flex-1 min-w-[160px]" />
             {lastRecordedBlobRef.current && (
@@ -683,12 +716,12 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                 : 'Voice Input'}
             </span>
           </button>
-          {!recordingAudio && audioDevices.length > 1 && (
+          {!recordingAudio && audioDevices.length > 0 && (
             <select
               aria-label="Select microphone"
               value={selectedMicId}
               onChange={(e) => setSelectedMicId(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-[#E5E1D7] bg-white text-[#343A35] text-[11px] max-w-[220px] truncate"
+              className="px-2.5 py-1.5 rounded-lg border border-[#E5E1D7] bg-white text-[#343A35] text-[11px] max-w-[240px] truncate"
             >
               {audioDevices.map((d, idx) => (
                 <option key={d.deviceId || idx} value={d.deviceId}>
