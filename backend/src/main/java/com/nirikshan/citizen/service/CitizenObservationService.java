@@ -116,6 +116,12 @@ public class CitizenObservationService {
     }
 
     @Transactional
+    public PublicAttachmentDto uploadAttachmentByReference(String referenceId, MultipartFile file) {
+        CitizenObservation obs = observationRepository.findByReferenceId(referenceId)
+                .orElseThrow(() -> new IllegalArgumentException("Observation not found: " + referenceId));
+        return uploadAttachment(obs.getId(), file);
+    }
+
     public PublicAttachmentDto uploadAttachment(UUID observationId, MultipartFile file) {
         CitizenObservation obs = observationRepository.findById(observationId)
                 .orElseThrow(() -> new IllegalArgumentException("Observation not found: " + observationId));
@@ -144,6 +150,52 @@ public class CitizenObservationService {
             );
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Failed to read uploaded attachment.", e);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<PublicAttachmentDto> listAttachmentsForReviewer(
+            UUID observationId, ProjectSecurityService.UserGeographicScope scope) {
+        if (!scope.isAuthorized()) {
+            throw new AccessDeniedException("Caller lacks geographic authorization.");
+        }
+        CitizenObservation obs = observationRepository.findById(observationId)
+                .orElseThrow(() -> new IllegalArgumentException("Observation not found: " + observationId));
+        Project project = projectRepository.findById(obs.getProjectId())
+                .orElseThrow(() -> new ProjectNotFoundException("Project not found: " + obs.getProjectId()));
+        if (!scope.isNationwide()) {
+            if (scope.state() != null && !scope.state().equalsIgnoreCase(project.getState())) {
+                throw new AccessDeniedException("Cross-state observation access denied.");
+            }
+            if (scope.district() != null && !scope.district().equalsIgnoreCase(project.getDistrict())) {
+                throw new AccessDeniedException("Cross-district observation access denied.");
+            }
+        }
+        return attachmentRepository.findByObservationId(observationId).stream()
+                .map(a -> new PublicAttachmentDto(
+                        a.getId(), "PHOTO", a.getOriginalFilename(),
+                        a.getMimeType(), a.getFileSizeBytes(), a.getUploadedAt()))
+                .toList();
+    }
+
+    public record AttachmentFileData(byte[] bytes, String mimeType, String filename) {}
+
+    @Transactional(readOnly = true)
+    public AttachmentFileData loadAttachmentFileForReviewer(
+            UUID observationId, UUID attachmentId, ProjectSecurityService.UserGeographicScope scope) {
+        listAttachmentsForReviewer(observationId, scope);
+        ObservationAttachment att = attachmentRepository.findById(attachmentId)
+                .filter(a -> observationId.equals(a.getObservationId()))
+                .orElseThrow(() -> new IllegalArgumentException("Attachment not found: " + attachmentId));
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(att.getStorageUri()));
+            String rawMime = att.getMimeType() != null ? att.getMimeType().trim().toLowerCase() : "jpeg";
+            String mime = rawMime.contains("/")
+                    ? rawMime
+                    : ("pdf".equals(rawMime) ? "application/pdf" : "image/" + ("jpg".equals(rawMime) ? "jpeg" : rawMime));
+            return new AttachmentFileData(bytes, mime, att.getOriginalFilename());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Unable to read stored attachment file.", e);
         }
     }
 

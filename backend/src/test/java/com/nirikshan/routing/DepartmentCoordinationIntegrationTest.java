@@ -1,10 +1,14 @@
 package com.nirikshan.routing;
 
+import com.nirikshan.citizen.dto.CitizenDtos.ReviewerDecisionDto;
 import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
+import com.nirikshan.citizen.service.JanAavashyaktaService;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService.CoordinationSummaryDto;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService.DependencyDto;
 import com.nirikshan.routing.coordination.DepartmentCoordinationService.HandoffResultDto;
+import com.nirikshan.security.ProjectSecurityService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -45,6 +49,9 @@ class DepartmentCoordinationIntegrationTest {
 
     @Autowired
     private CitizenDevelopmentRequestRepository requestRepository;
+
+    @Autowired
+    private JanAavashyaktaService janAavashyaktaService;
 
     private CitizenDevelopmentRequest seedRequest(String district, String deptCode) {
         String ref = "JA-EXT3-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
@@ -171,5 +178,81 @@ class DepartmentCoordinationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.toDepartmentCode").value("ROADS_CIVIL"));
+    }
+
+    @Test
+    void enforcesPrerequisiteBlockingParallelTasksTaskDeadlinesAndParentClosureGuard() {
+        CitizenDevelopmentRequest req = seedRequest("Nanded", "WATER");
+        java.time.OffsetDateTime elecDeadline = java.time.OffsetDateTime.now().plusDays(2);
+        java.time.OffsetDateTime roadsDeadline = java.time.OffsetDateTime.now().plusDays(6);
+
+        CoordinationSummaryDto registered = coordinationService.registerDependencies(
+                req.getReferenceId(),
+                "WATER",
+                List.of("ELECTRICAL", "ROADS_CIVIL"),
+                "Water burst + streetlight + road resurfacing",
+                java.util.Map.of("ELECTRICAL", elecDeadline, "ROADS_CIVIL", roadsDeadline),
+                java.util.Map.of("ROADS_CIVIL", "WATER"),
+                "usr-admin-01",
+                "ROLE_NIRIKSHAN_ADMIN",
+                null
+        );
+
+        DependencyDto roadsDep = registered.dependencies().stream()
+                .filter(d -> "ROADS_CIVIL".equals(d.departmentCode()))
+                .findFirst().orElseThrow();
+        DependencyDto elecDep = registered.dependencies().stream()
+                .filter(d -> "ELECTRICAL".equals(d.departmentCode()))
+                .findFirst().orElseThrow();
+
+        assertThat(roadsDep.status()).isEqualTo("BLOCKED");
+        assertThat(roadsDep.prerequisiteDepartmentCode()).isEqualTo("WATER");
+        assertThat(roadsDep.deadlineAt()).isEqualTo(roadsDeadline);
+        assertThat(elecDep.status()).isEqualTo("PENDING");
+        assertThat(elecDep.deadlineAt()).isEqualTo(elecDeadline);
+
+        // ROADS_CIVIL must NOT start or complete while WATER is incomplete
+        assertThatThrownBy(() -> coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ROADS_CIVIL", "IN_PROGRESS",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        )).isInstanceOf(IllegalStateException.class);
+
+        // Parallel task ELECTRICAL CAN progress & complete independently
+        CoordinationSummaryDto afterElec = coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ELECTRICAL", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        assertThat(afterElec.dependencies().stream()
+                .filter(d -> "ELECTRICAL".equals(d.departmentCode()))
+                .findFirst().orElseThrow().status()).isEqualTo("COMPLETED");
+
+        // Parent grievance cannot be closed while WATER and ROADS_CIVIL are incomplete
+        ProjectSecurityService.UserGeographicScope adminScope =
+                new ProjectSecurityService.UserGeographicScope(true, null, null, "ROLE_NIRIKSHAN_ADMIN", true);
+        assertThatThrownBy(() -> janAavashyaktaService.reviewRequest(
+                req.getId(), adminScope, "usr-admin-01",
+                new ReviewerDecisionDto("CLOSED", null, null, "Attempt premature close", null, null)
+        )).isInstanceOf(IllegalStateException.class);
+
+        // Complete prerequisite WATER -> ROADS_CIVIL can now start and complete
+        coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "WATER", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ROADS_CIVIL", "IN_PROGRESS",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+        coordinationService.updateDependencyStatus(
+                req.getReferenceId(), "ROADS_CIVIL", "COMPLETED",
+                "usr-admin-01", "ROLE_NIRIKSHAN_ADMIN", null
+        );
+
+        // Parent closure now succeeds cleanly
+        var closed = janAavashyaktaService.reviewRequest(
+                req.getId(), adminScope, "usr-admin-01",
+                new ReviewerDecisionDto("CLOSED", null, null, "All departmental tasks completed", null, null)
+        );
+        assertThat(closed.status()).isEqualTo("CLOSED");
     }
 }

@@ -46,6 +46,10 @@ from app.security.security_guard import (
     inspect_untrusted_input,
     sanitize_rag_records,
 )
+from app.agents.voice_assistant import (
+    process_voice_conversation_turn,
+    synthesize_speech_audio,
+)
 from app.schemas.agentic import (
     AudioTranscriptionRequest,
     AudioTranscriptionResponse,
@@ -57,6 +61,10 @@ from app.schemas.agentic import (
     PolicyEvaluationRequest,
     SlaPredictionOutput,
     SlaPredictionRequest,
+    TextToSpeechRequest,
+    TextToSpeechResponse,
+    VoiceConversationTurnRequest,
+    VoiceConversationTurnResponse,
 )
 from app.schemas.assessment import ProjectAssessmentRequest, ProjectAssessmentResponse
 
@@ -629,6 +637,54 @@ async def transcribe_citizen_audio(request: AudioTranscriptionRequest):
         message=msg,
         error=meta.error,
     )
+
+
+@api_router.post(
+    "/ai/agents/tts",
+    response_model=TextToSpeechResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Agentic AI"],
+)
+async def synthesize_citizen_tts(request: TextToSpeechRequest):
+    """Neural Text-to-Speech endpoint for English, Hindi, and Marathi assistant questions."""
+    trace_id = f"trace-{uuid.uuid4().hex[:12]}"
+    audio_bytes, mime_type, provider, voice, latency_ms, err = await synthesize_speech_audio(
+        request.text, request.language
+    )
+    if not audio_bytes or err:
+        return TextToSpeechResponse(
+            traceId=trace_id,
+            status="TTS_FAILED",
+            audioBase64=None,
+            mimeType=None,
+            byteLength=0,
+            provider=provider,
+            voice=voice,
+            latencyMs=latency_ms,
+            error=err or "TTS failed to produce audio.",
+        )
+    return TextToSpeechResponse(
+        traceId=trace_id,
+        status="SYNTHESIZED",
+        audioBase64=base64.b64encode(audio_bytes).decode("ascii"),
+        mimeType=mime_type,
+        byteLength=len(audio_bytes),
+        provider=provider,
+        voice=voice,
+        latencyMs=latency_ms,
+        error=None,
+    )
+
+
+@api_router.post(
+    "/ai/agents/voice-conversation/turn",
+    response_model=VoiceConversationTurnResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Agentic AI"],
+)
+async def voice_conversation_turn(request: VoiceConversationTurnRequest):
+    """Two-way conversational AI voice assistant turn with real neural TTS response."""
+    return await process_voice_conversation_turn(request)
 
 
 @api_router.post("/agents/hotspot-root-cause")

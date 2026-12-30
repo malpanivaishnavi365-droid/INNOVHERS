@@ -29,6 +29,9 @@ public class AdversarialInputGuard {
     private static final Pattern PII_PHONE_RE = Pattern.compile("\\b(?:\\+?\\d[\\d\\s\\-]{7,}\\d)\\b");
     private static final Pattern PII_EMAIL_RE = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PII_AADHAAR_RE = Pattern.compile("\\b\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}\\b");
+    private static final Pattern PII_PAN_RE = Pattern.compile("\\b[A-Z]{5}\\d{4}[A-Z]\\b");
+    private static final Pattern PII_BANK_CARD_RE = Pattern.compile("\\b(?:\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}|[A-Z]{4}0[A-Z0-9]{6})\\b");
+    private static final Pattern PII_CREDENTIAL_RE = Pattern.compile("\\b(?:otp\\s*(?:is|:)?\\s*\\d{4,8}|password\\s*(?:is|:)\\s*\\S+|atm\\s*pin\\s*(?:is|:)?\\s*\\d{4,6}|cvv\\s*(?:is|:)?\\s*\\d{3,4})\\b", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern CIVIC_SIGNALS_RE = Pattern.compile(
             "\\b(water|leakage|pipeline|handpump|drain|drainage|sewer|road|pothole|street\\s*light|electricity|school|hospital|clinic|garbage|waste|sanitation|bridge|toilet|ration|contamination|shortage|broken|damaged|overflow|blocked|village|ward|taluka|district)\\b"
@@ -229,6 +232,22 @@ public class AdversarialInputGuard {
         masked = PII_AADHAAR_RE.matcher(masked).replaceAll("[ID_REDACTED]");
         masked = PII_PHONE_RE.matcher(masked).replaceAll("[PHONE_REDACTED]");
         return masked;
+    }
+
+    /**
+     * Captures sensitive personal or confidential data inside public complaint fields
+     * so the submission can be blocked before persistence or public display.
+     */
+    public static List<String> detectSensitiveData(String input) {
+        if (input == null || input.isBlank()) return List.of();
+        List<String> findings = new ArrayList<>();
+        if (PII_AADHAAR_RE.matcher(input).find()) findings.add("Aadhaar Number");
+        if (PII_PAN_RE.matcher(input).find()) findings.add("PAN Number");
+        if (PII_BANK_CARD_RE.matcher(input).find()) findings.add("Bank Card / IFSC Code");
+        if (PII_CREDENTIAL_RE.matcher(input).find()) findings.add("Password / OTP / PIN");
+        if (PII_EMAIL_RE.matcher(input).find()) findings.add("Email Address");
+        if (PII_PHONE_RE.matcher(input).find() && !PII_AADHAAR_RE.matcher(input).find()) findings.add("Phone Number");
+        return findings;
     }
 
     private static boolean matchesAnyRule(String text) {

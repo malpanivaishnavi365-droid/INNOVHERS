@@ -54,6 +54,17 @@ public class CitizenObservationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.uploadAttachment(observationId, file));
     }
 
+    @PostMapping("/ref/{referenceId}/attachments")
+    public ResponseEntity<PublicAttachmentDto> uploadAttachmentByRef(
+            @PathVariable String referenceId,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request) {
+        if (!rateLimiter.tryAcquire("obs-attach:" + clientIp(request), 20, 300)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.uploadAttachmentByReference(referenceId, file));
+    }
+
     private static String clientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {

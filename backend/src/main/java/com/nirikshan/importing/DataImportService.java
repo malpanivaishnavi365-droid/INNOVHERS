@@ -145,7 +145,7 @@ public class DataImportService {
             case "estimatedcost", "estimate", "estcost" -> "estimatedCost";
             case "sanctionedamount", "sanctionamount", "amount", "cost" -> "sanctionedAmount";
             case "expenditure", "cumulativeexpenditure", "spent" -> "cumulativeExpenditure";
-            case "progress", "physicalprogress", "reportedphysicalprogresspct" -> "reportedPhysicalProgressPct";
+            case "progress", "physicalprogress", "physicalprogresspct", "progresspct", "reportedphysicalprogresspct" -> "reportedPhysicalProgressPct";
             case "latitude", "lat" -> "latitude";
             case "longitude", "lon", "lng" -> "longitude";
             case "implementingagency", "agency", "implementingagencyname" -> "implementingAgencyName";
@@ -427,15 +427,30 @@ public class DataImportService {
             return null;
         }
         List<Constituency> constituencies = constituencyRepository.findAll();
+        Constituency constituency;
+        if (constituencies.isEmpty()) {
+            String dName = (row.get("district") != null && !row.get("district").isBlank()) ? row.get("district").trim() : "General";
+            String sName = (row.get("state") != null && !row.get("state").isBlank()) ? row.get("state").trim() : "India";
+            constituency = constituencyRepository.save(new Constituency(UUID.randomUUID(), dName + " Constituency", sName, "LOK_SABHA"));
+        } else {
+            constituency = constituencies.get(0);
+        }
+
         List<MP> mps = mpRepository.findAll();
-        if (constituencies.isEmpty() || mps.isEmpty()) {
-            return null;
+        MP mp;
+        if (mps.isEmpty()) {
+            String dName = (row.get("district") != null && !row.get("district").isBlank()) ? row.get("district").trim() : "General";
+            MP createdMp = new MP(UUID.randomUUID(), "District Nodal Authority", "LOK_SABHA", LocalDate.now().minusYears(1), dName);
+            createdMp.setConstituency(constituency);
+            mp = mpRepository.save(createdMp);
+        } else {
+            mp = mps.get(0);
         }
 
         Project p = new Project();
         p.setSourceRecordRef(sourceRecord);
-        p.setConstituency(constituencies.get(0));
-        p.setMp(mps.get(0));
+        p.setConstituency(constituency);
+        p.setMp(mp);
         p.setWorkCode(row.get("workCode"));
         p.setTitle(row.get("title"));
         p.setDescription(row.getOrDefault("description", ""));
@@ -456,7 +471,8 @@ public class DataImportService {
         if (expectedDate != null) p.setStipulatedCompletionDate(expectedDate);
         LocalDate actualDate = parseLocalDateOrNull(row.get("actualCompletionDate"));
         if (actualDate != null) p.setActualCompletionDate(actualDate);
-        p.setStatus("SANCTIONED");
+        String rawStatus = row.get("status");
+        p.setStatus((rawStatus != null && !rawStatus.isBlank()) ? rawStatus.trim().toUpperCase(Locale.ROOT) : "SANCTIONED");
         p.setLocationGeom(GEOMETRY_FACTORY.createPoint(new Coordinate(lon, lat)));
         p.setLocationPrecision("IMPORTED_COORDINATES");
         return p;

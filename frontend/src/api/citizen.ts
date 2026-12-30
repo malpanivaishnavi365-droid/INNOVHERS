@@ -262,6 +262,35 @@ export const fetchReviewerObservations = async (status?: string): Promise<{ cont
   return res.data;
 };
 
+export interface ObservationAttachmentDto {
+  id: string;
+  attachmentType: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  uploadedAt: string;
+}
+
+export const fetchReviewerObservationAttachments = async (
+  observationId: string
+): Promise<ObservationAttachmentDto[]> => {
+  const res = await apiClient.get<ObservationAttachmentDto[]>(
+    `/reviewer/citizen/observations/${observationId}/attachments`
+  );
+  return res.data;
+};
+
+export const fetchReviewerObservationPhotoBlobUrl = async (
+  observationId: string,
+  attachmentId: string
+): Promise<string> => {
+  const res = await apiClient.get(
+    `/reviewer/citizen/observations/${observationId}/attachments/${attachmentId}/file`,
+    { responseType: 'blob' }
+  );
+  return URL.createObjectURL(res.data);
+};
+
 export const submitReviewerObservationDecision = async (
   observationId: string,
   payload: {

@@ -1,10 +1,27 @@
 import React, { useState } from 'react';
-import { Mic, MicOff, Sparkles, CheckCircle2, AlertTriangle, X, RotateCcw } from 'lucide-react';
+import {
+  Mic,
+  MicOff,
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  RotateCcw,
+  Volume2,
+  Pause,
+  Play,
+  Send,
+  MessageSquare,
+} from 'lucide-react';
 import {
   runCitizenAiIntake,
   transcribeCitizenAudio,
   confirmVoiceIntakeAndRoute,
+  runVoiceConversationTurn,
+  synthesizeAssistantSpeech,
   CitizenIntakeDraft,
+  VoiceConversationStage,
+  VoiceConversationState,
 } from '../api/agentic';
 import {
   VoiceIntakeState,
@@ -17,6 +34,7 @@ import {
   applyStructuredDraftResult,
   applyStructuredDraftError,
 } from './voiceIntakeSession';
+import { detectSensitiveDataInText } from '../utils/sensitiveDataGuard';
 
 interface MultilingualAiIntakePanelProps {
   district?: string;
@@ -42,6 +60,28 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedMicId, setSelectedMicId] = useState<string>('');
   const [submittingRoute, setSubmittingRoute] = useState(false);
+
+  // Two-Way Conversational AI Voice Assistant state
+  const [convMode, setConvMode] = useState<boolean>(true);
+  const [convSessionId, setConvSessionId] = useState<string | null>(null);
+  const [convStage, setConvStage] = useState<VoiceConversationStage>('INITIAL_COMPLAINT');
+  const [convState, setConvState] = useState<VoiceConversationState | null>(null);
+  const [convBusy, setConvBusy] = useState<boolean>(false);
+  const [convReplyInput, setConvReplyInput] = useState<string>('');
+  const [convMessages, setConvMessages] = useState<
+    Array<{
+      id: string;
+      role: 'citizen' | 'assistant';
+      text: string;
+      audioUrl?: string | null;
+      ttsStatus?: 'SYNTHESIZED' | 'TTS_FAILED';
+      playbackStatus?: 'PLAYING' | 'PLAYED' | 'FAILED' | 'PAUSED' | 'PENDING';
+      ttsError?: string | null;
+    }>
+  >([]);
+  const assistantAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const [isAssistantSpeaking, setIsAssistantSpeaking] = useState<boolean>(false);
+  const [isAssistantPaused, setIsAssistantPaused] = useState<boolean>(false);
 
   const isLoopbackDevice = (label: string) =>
     /stereo mix|what u hear|loopback|wave out|stereo-mix/i.test(label || '');
@@ -226,7 +266,17 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const setVoiceError = (val: string | null) =>
     setIntakeState((prev) => ({ ...prev, voiceError: val }));
 
+  const stopAssistantVoice = React.useCallback(() => {
+    if (assistantAudioRef.current) {
+      assistantAudioRef.current.pause();
+      assistantAudioRef.current.currentTime = 0;
+    }
+    setIsAssistantSpeaking(false);
+    setIsAssistantPaused(false);
+  }, []);
+
   const resetComplaintSession = React.useCallback(() => {
+    stopAssistantVoice();
     if (recordedAudioUrlRef.current) {
       URL.revokeObjectURL(recordedAudioUrlRef.current);
       recordedAudioUrlRef.current = null;
@@ -240,9 +290,237 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
       ...startNewComplaintSession(prev),
       sessionId: nextSessionId,
     }));
+    setConvSessionId(null);
+    setConvStage('INITIAL_COMPLAINT');
+    setConvState(null);
+    setConvMessages([]);
+    setConvReplyInput('');
     onResetSession?.();
     return nextSessionId;
-  }, []);
+  }, [stopAssistantVoice]);
+
+  const playAssistantAudio = React.useCallback(
+    async (msgId: string, audioBase64?: string | null, mimeType?: string | null, existingUrl?: string | null) => {
+      let audioUrl = existingUrl || null;
+      if (!audioUrl && audioBase64) {
+        try {
+          const bin = atob(audioBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i += 1) {
+            bytes[i] = bin.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: mimeType || 'audio/mpeg' });
+          audioUrl = URL.createObjectURL(blob);
+        } catch {
+          setConvMessages((prev) =>
+            prev.map((m) => (m.id === msgId ? { ...m, playbackStatus: 'FAILED', ttsError: 'Invalid audio stream.' } : m))
+          );
+          return;
+        }
+      }
+      if (!audioUrl) {
+        setConvMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, playbackStatus: 'FAILED' } : m))
+        );
+        return;
+      }
+
+      stopAssistantVoice();
+      const audioEl = assistantAudioRef.current || new Audio();
+      assistantAudioRef.current = audioEl;
+      audioEl.src = audioUrl;
+
+      audioEl.onplay = () => {
+        setIsAssistantSpeaking(true);
+        setIsAssistantPaused(false);
+        setConvMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, audioUrl, playbackStatus: 'PLAYING' } : m))
+        );
+      };
+      audioEl.onpause = () => {
+        if (!audioEl.ended) {
+          setIsAssistantSpeaking(false);
+          setIsAssistantPaused(true);
+          setConvMessages((prev) =>
+            prev.map((m) => (m.id === msgId ? { ...m, playbackStatus: 'PAUSED' } : m))
+          );
+        }
+      };
+      audioEl.onended = () => {
+        setIsAssistantSpeaking(false);
+        setIsAssistantPaused(false);
+        setConvMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, playbackStatus: 'PLAYED' } : m))
+        );
+      };
+      audioEl.onerror = () => {
+        setIsAssistantSpeaking(false);
+        setIsAssistantPaused(false);
+        setConvMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, playbackStatus: 'FAILED', ttsError: 'Browser audio playback failed.' } : m))
+        );
+      };
+
+      try {
+        await audioEl.play();
+      } catch {
+        setIsAssistantSpeaking(false);
+        setConvMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  audioUrl,
+                  playbackStatus: 'FAILED',
+                  ttsError: 'Auto-playback blocked by browser; click Replay Voice.',
+                }
+              : m
+          )
+        );
+      }
+    },
+    [stopAssistantVoice]
+  );
+
+  const handleConversationTurn = React.useCallback(
+    async (userText: string, overrideStage?: VoiceConversationStage) => {
+      const trimmed = userText.trim();
+      if (!trimmed && convStage === 'INITIAL_COMPLAINT') return;
+      const activeStage = overrideStage || convStage;
+      const citizenMsgId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      if (trimmed) {
+        setConvMessages((prev) => [
+          ...prev,
+          { id: citizenMsgId, role: 'citizen', text: trimmed },
+        ]);
+      }
+      setConvBusy(true);
+      setVoiceError(null);
+      setRouteError(null);
+
+      try {
+        const turnRes = await runVoiceConversationTurn({
+          sessionId: convSessionId,
+          stage: activeStage,
+          userText: trimmed,
+          preferredLanguage: language,
+          state: convState,
+        });
+
+        setConvSessionId(turnRes.sessionId);
+        setConvStage(turnRes.nextStage);
+        setConvState(turnRes.state);
+
+        // Synchronize structured draft with the Jan Aavashyakta form
+        const syncedDraft: CitizenIntakeDraft = {
+          workflowType: 'JAN_AAVASHYAKTA',
+          detectedLanguage: (turnRes.state.detectedLanguage as 'mr' | 'hi' | 'en') || language,
+          title: turnRes.state.title || 'Civic Development Request',
+          category: turnRes.state.category || 'DRINKING_WATER',
+          categoryId: turnRes.state.categoryId || null,
+          subcategory: turnRes.state.subcategory || 'General',
+          description: turnRes.state.description || turnRes.state.originalComplaint || trimmed,
+          state: turnRes.state.state || null,
+          district: turnRes.state.district || _district || null,
+          block: turnRes.state.block || null,
+          village: turnRes.state.village || null,
+          recommendedDepartmentCode: turnRes.state.recommendedDepartmentCode || null,
+          originalTranscript: turnRes.state.originalComplaint || trimmed,
+          urgency: (turnRes.state.urgency as 'LOW' | 'MEDIUM' | 'HIGH') || 'MEDIUM',
+          missingInformation: turnRes.missingFields || [],
+          supportingEvidenceHints: turnRes.state.attachmentsNote ? [turnRes.state.attachmentsNote] : [],
+          requiresConfirmation: true,
+          responseMessage: turnRes.assistantText,
+        };
+        setIntakeState((prev) => ({
+          ...prev,
+          inputText: turnRes.state.originalComplaint || prev.inputText,
+          editableTitle: syncedDraft.title,
+          editableDesc: syncedDraft.description,
+          editableState: syncedDraft.state || '',
+          editableDistrict: syncedDraft.district || '',
+          editableBlock: syncedDraft.block || '',
+          editableVillage: syncedDraft.village || '',
+          voiceError: turnRes.safetyNotice || prev.voiceError,
+        }));
+        onDraftPrepared?.(syncedDraft);
+
+        const assistantMsgId = `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        setConvMessages((prev) => [
+          ...prev,
+          {
+            id: assistantMsgId,
+            role: 'assistant',
+            text: turnRes.assistantText,
+            ttsStatus: turnRes.ttsStatus,
+            playbackStatus: turnRes.ttsStatus === 'SYNTHESIZED' ? 'PENDING' : 'FAILED',
+            ttsError: turnRes.ttsError || null,
+          },
+        ]);
+
+        if (turnRes.ttsStatus === 'SYNTHESIZED' && turnRes.audioBase64) {
+          void playAssistantAudio(assistantMsgId, turnRes.audioBase64, turnRes.audioMimeType);
+        }
+
+        // Submit and route ONLY after explicit citizen final confirmation
+        if (turnRes.readyToSubmit && turnRes.nextStage === 'READY_TO_SUBMIT') {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            setRouteError('You are offline. Your draft has been synced to the form below so you can save or auto-retry when back online.');
+            return;
+          }
+          setSubmittingRoute(true);
+          try {
+            const routed = await confirmVoiceIntakeAndRoute({
+              traceId: turnRes.traceId,
+              citizenConfirmed: true,
+              title: syncedDraft.title,
+              category: syncedDraft.category,
+              categoryId: syncedDraft.categoryId || undefined,
+              subcategory: syncedDraft.subcategory || undefined,
+              description: syncedDraft.description,
+              district: syncedDraft.district || _district || 'Unverified',
+              state: syncedDraft.state || undefined,
+              block: syncedDraft.block || undefined,
+              village: syncedDraft.village || undefined,
+              urgency: syncedDraft.urgency,
+              detectedLanguage: syncedDraft.detectedLanguage,
+              audioReferenceId: audioReferenceId,
+              originalTranscript: syncedDraft.originalTranscript,
+              confidence: turnRes.state.confidence ?? 0.85,
+              sensitiveCase: Boolean(turnRes.state.sensitiveCase),
+              humanReviewRequired: Boolean(turnRes.state.humanReviewRequired),
+              policyOutcome: turnRes.state.policyOutcome || 'HUMAN_REVIEW',
+              policyReason: turnRes.state.policyReason || 'Explicit citizen voice confirmation received.',
+              consentGiven: true,
+            });
+            setRoutedResult(routed);
+          } catch (submitErr: any) {
+            setRouteError(submitErr?.response?.data?.message || 'Unable to register complaint right now. Your structured details remain preserved below.');
+          } finally {
+            setSubmittingRoute(false);
+          }
+        }
+      } catch (err: any) {
+        setVoiceError(
+          err?.response?.data?.detail ||
+            err?.message ||
+            'Conversational voice assistant service unavailable. You can still type or submit your complaint below.'
+        );
+      } finally {
+        setConvBusy(false);
+      }
+    },
+    [
+      _district,
+      audioReferenceId,
+      convSessionId,
+      convStage,
+      convState,
+      language,
+      onDraftPrepared,
+      playAssistantAudio,
+    ]
+  );
 
   const formatDuration = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -266,6 +544,9 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
       if (targetSessionId !== sessionIdRef.current) return;
       if (res.status === 'TRANSCRIBED' && res.transcript) {
         setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
+        if (convMode) {
+          void handleConversationTurn(res.transcript);
+        }
       } else if (speechTranscriptRef.current.trim()) {
         const browserText = speechTranscriptRef.current.trim();
         setIntakeState((prev) =>
@@ -279,6 +560,9 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
             message: `Transcribed via browser speech recognition (${language.toUpperCase()}).`,
           })
         );
+        if (convMode) {
+          void handleConversationTurn(browserText);
+        }
       } else {
         setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
       }
@@ -368,7 +652,14 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   };
 
   const startMediaRecorder = async () => {
-    const newSessionId = resetComplaintSession();
+    stopAssistantVoice();
+    const isContinuingConversation =
+      convMode && convStage !== 'INITIAL_COMPLAINT' && convStage !== 'CANCELLED' && convStage !== 'READY_TO_SUBMIT';
+    const newSessionId = isContinuingConversation ? sessionIdRef.current : resetComplaintSession();
+    if (isContinuingConversation && recordedAudioUrlRef.current) {
+      URL.revokeObjectURL(recordedAudioUrlRef.current);
+      recordedAudioUrlRef.current = null;
+    }
     try {
       const audioConstraint: MediaTrackConstraints | boolean = selectedMicId
         ? { deviceId: { exact: selectedMicId } }
@@ -504,6 +795,13 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
     e.preventDefault();
     const currentText = inputText.trim();
     if (!currentText) return;
+    const sensitiveFound = detectSensitiveDataInText(currentText);
+    if (sensitiveFound.length > 0) {
+      setVoiceError(
+        `Sensitive personal/confidential data captured (${sensitiveFound.join(', ')}). Request will NOT be submitted. Please remove sensitive data before preparing a public complaint.`
+      );
+      return;
+    }
     const targetSessionId = sessionIdRef.current;
     if (loadingSessionRef.current === targetSessionId) return;
 
@@ -573,6 +871,19 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           <span>Multilingual AI Intake Assistant (Marathi / Hindi / English)</span>
         </div>
         <div className="flex items-center gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setConvMode((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg font-semibold border flex items-center gap-1 ${
+              convMode
+                ? 'bg-[#EFF5FD] text-[#0755B8] border-[#BFDBFE]'
+                : 'bg-white text-[#5B635D] border-[#E5E1D7]'
+            }`}
+            title="Toggle Two-Way Conversational AI Voice Assistant"
+          >
+            <Volume2 className="h-3 w-3" />
+            <span>{convMode ? '2-Way AI Voice: ON' : '2-Way AI Voice: OFF'}</span>
+          </button>
           {[
             { code: 'mr', label: 'मराठी' },
             { code: 'hi', label: 'हिन्दी' },
@@ -718,7 +1029,18 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           >
             {loading ? 'Structuring Draft...' : 'Prepare Structured Draft'}
           </button>
-          {!recordingAudio && (inputText || result || recordedAudioUrl || voiceError || transcriptionSuccess || transcribing) && (
+          {convMode && convMessages.length === 0 && inputText.trim().length >= 3 && (
+            <button
+              type="button"
+              disabled={convBusy || recordingAudio}
+              onClick={() => void handleConversationTurn(inputText, 'INITIAL_COMPLAINT')}
+              className="px-3.5 py-1.5 bg-[#0755B8] hover:bg-[#064599] text-white rounded-lg font-bold flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>{convBusy ? 'Starting AI Voice...' : 'Start 2-Way Voice Assistant'}</span>
+            </button>
+          )}
+          {!recordingAudio && (inputText || result || recordedAudioUrl || voiceError || transcriptionSuccess || transcribing || convMessages.length > 0) && (
             <button
               type="button"
               onClick={resetComplaintSession}
@@ -730,6 +1052,228 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
           )}
         </div>
       </form>
+
+      {/* Two-Way Conversational AI Voice Assistant */}
+      {(convMessages.length > 0 || convBusy) && (
+        <div className="bg-white border border-[#BFDBFE] rounded-xl p-4 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E1D7] pb-2">
+            <div className="flex items-center gap-2">
+              <Volume2 className={`h-4 w-4 ${isAssistantSpeaking ? 'text-[#0F6E6A] animate-pulse' : 'text-[#0755B8]'}`} />
+              <span className="font-bold text-[#102A43]">
+                Conversational AI Voice Assistant
+              </span>
+              <span className="px-2 py-0.5 rounded bg-[#EFF5FD] text-[#0755B8] text-[10px] font-semibold">
+                {convStage.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {isAssistantSpeaking && (
+                <button
+                  type="button"
+                  onClick={() => assistantAudioRef.current?.pause()}
+                  className="px-2 py-1 rounded border border-[#E5E1D7] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#F5F3ED]"
+                >
+                  <Pause className="h-3 w-3" />
+                  <span>Pause Voice</span>
+                </button>
+              )}
+              {isAssistantPaused && (
+                <button
+                  type="button"
+                  onClick={() => void assistantAudioRef.current?.play().catch(() => {})}
+                  className="px-2 py-1 rounded border border-[#E5E1D7] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#F5F3ED]"
+                >
+                  <Play className="h-3 w-3" />
+                  <span>Resume Voice</span>
+                </button>
+              )}
+              {(isAssistantSpeaking || isAssistantPaused) && (
+                <button
+                  type="button"
+                  onClick={stopAssistantVoice}
+                  className="px-2 py-1 rounded border border-[#E5E1D7] text-[11px] font-semibold text-[#874532] hover:bg-[#F9ECE8]"
+                >
+                  Stop Voice
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {convMessages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`p-2.5 rounded-lg border ${
+                  msg.role === 'assistant'
+                    ? 'bg-[#F7F9F8] border-[#D9E2E3] text-[#102A43]'
+                    : 'bg-[#F0FDF4] border-[#BBF7D0] text-[#14532D] ml-6'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-bold text-[10px] uppercase tracking-wider">
+                    {msg.role === 'assistant' ? 'NIRIKSHAN AI Assistant' : 'Citizen'}
+                  </span>
+                  {msg.role === 'assistant' && (
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          msg.playbackStatus === 'FAILED' || msg.ttsStatus === 'TTS_FAILED'
+                            ? 'text-[#B91C1C]'
+                            : 'text-[#0F6E6A]'
+                        }`}
+                      >
+                        {msg.playbackStatus === 'PLAYING'
+                          ? 'Speaking...'
+                          : msg.playbackStatus === 'PLAYED'
+                          ? 'Spoken (AI Voice)'
+                          : msg.playbackStatus === 'PAUSED'
+                          ? 'Paused'
+                          : msg.ttsError || 'Voice playback failed'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (msg.audioUrl) {
+                            void playAssistantAudio(msg.id, null, null, msg.audioUrl);
+                          } else {
+                            const tts = await synthesizeAssistantSpeech(msg.text, language);
+                            if (tts.status === 'SYNTHESIZED' && tts.audioBase64) {
+                              void playAssistantAudio(msg.id, tts.audioBase64, tts.mimeType);
+                            }
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded border border-[#D9E2E3] bg-white text-[10px] font-semibold hover:bg-[#F5F3ED]"
+                      >
+                        Repeat Question
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="text-xs leading-relaxed">{msg.text}</div>
+              </div>
+            ))}
+            {convBusy && (
+              <div className="text-[11px] text-[#0755B8] font-semibold animate-pulse">
+                AI Assistant is understanding and generating spoken response...
+              </div>
+            )}
+          </div>
+
+          {convStage !== 'READY_TO_SUBMIT' && convStage !== 'CANCELLED' && (
+            <div className="space-y-2 pt-1 border-t border-[#E5E1D7]">
+              {(convStage === 'AWAIT_REGISTER_PERMISSION' || convStage === 'AWAIT_FINAL_CONFIRMATION') && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={convBusy || recordingAudio}
+                    onClick={() => void handleConversationTurn('Yes, proceed')}
+                    className="px-3 py-1.5 rounded-lg bg-[#0F6E6A] text-white font-semibold hover:bg-[#0B5754] disabled:opacity-50"
+                  >
+                    Yes, Proceed
+                  </button>
+                  <button
+                    type="button"
+                    disabled={convBusy || recordingAudio}
+                    onClick={() => void handleConversationTurn('No, do not submit')}
+                    className="px-3 py-1.5 rounded-lg border border-[#E5E1D7] bg-white text-[#874532] font-semibold hover:bg-[#F9ECE8] disabled:opacity-50"
+                  >
+                    No / Cancel or Correct
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 items-center">
+                <button
+                  type="button"
+                  disabled={convBusy}
+                  onClick={handleVoiceToggle}
+                  className={`px-3 py-1.5 rounded-lg font-semibold border flex items-center gap-1.5 ${
+                    recordingAudio
+                      ? 'bg-[#A65D48] text-white border-[#A65D48]'
+                      : 'bg-[#315B48] text-white border-[#315B48]'
+                  }`}
+                >
+                  {recordingAudio ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  <span>
+                    {recordingAudio ? `Stop Answer (${formatDuration(recordingSeconds)})` : 'Speak Answer'}
+                  </span>
+                </button>
+                <input
+                  type="text"
+                  value={convReplyInput}
+                  onChange={(e) => setConvReplyInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && convReplyInput.trim() && !convBusy) {
+                      e.preventDefault();
+                      const txt = convReplyInput;
+                      setConvReplyInput('');
+                      void handleConversationTurn(txt);
+                    }
+                  }}
+                  placeholder="Or type your answer in English, Hindi, or Marathi..."
+                  className="flex-1 min-w-[180px] bg-white border border-[#E5E1D7] rounded-lg px-3 py-1.5 text-xs text-[#102A43]"
+                />
+                <button
+                  type="button"
+                  disabled={convBusy || !convReplyInput.trim()}
+                  onClick={() => {
+                    const txt = convReplyInput;
+                    setConvReplyInput('');
+                    void handleConversationTurn(txt);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#0755B8] text-white font-semibold flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Send className="h-3 w-3" />
+                  <span>Reply</span>
+                </button>
+                <label className="px-2.5 py-1.5 rounded-lg border border-[#E5E1D7] bg-white text-[#343A35] font-semibold cursor-pointer hover:bg-[#F5F3ED] text-[11px]">
+                  <span>Attach Photo/Doc</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      void handleConversationTurn(`Attached file: ${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)`);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {submittingRoute && (
+            <div className="text-[11px] text-[#0F6E6A] font-semibold">
+              Registering and routing your confirmed complaint...
+            </div>
+          )}
+
+          {routedResult && (
+            <div className="bg-[#EEF4F0] border border-[#BCD2C4] rounded-lg p-3 space-y-1">
+              <div className="font-bold text-[#264839] flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Complaint Registered &amp; Routed!</span>
+              </div>
+              <div className="text-xs text-[#102A43]">
+                <strong>Reference ID:</strong> <span className="font-mono">{routedResult.grievanceReference}</span> •{' '}
+                <strong>Department:</strong> {routedResult.departmentCode} •{' '}
+                <strong>Status:</strong> {routedResult.status}
+              </div>
+              <div className="text-[11px] text-[#486581]">
+                Tracking Token: <span className="font-mono">{routedResult.trackingToken}</span>
+              </div>
+            </div>
+          )}
+
+          {routeError && (
+            <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-lg p-2.5 text-[11px] text-[#B91C1C]">
+              {routeError}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Citizen Confirmation Gate */}
       {result && (

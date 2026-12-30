@@ -36,6 +36,31 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?:[\r\n]+|(?<=[.!?।;])\s+)")
 _PII_PHONE_RE = re.compile(r"\b(?:\+?\d[\d\s\-]{7,}\d)\b")
 _PII_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _PII_AADHAAR_RE = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b")
+_PII_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_PII_BANK_CARD_RE = re.compile(r"\b(?:\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}|[A-Z]{4}0[A-Z0-9]{6})\b")
+_PII_CREDENTIAL_RE = re.compile(
+    r"\b(?:otp\s*(?:is|:)?\s*\d{4,8}|password\s*(?:is|:)\s*\S+|atm\s*pin\s*(?:is|:)?\s*\d{4,6}|cvv\s*(?:is|:)?\s*\d{3,4})\b",
+    re.IGNORECASE,
+)
+
+
+def detect_sensitive_data(text: str) -> List[str]:
+    if not text or not text.strip():
+        return []
+    findings: List[str] = []
+    if _PII_AADHAAR_RE.search(text):
+        findings.append("Aadhaar Number")
+    if _PII_PAN_RE.search(text):
+        findings.append("PAN Number")
+    if _PII_BANK_CARD_RE.search(text):
+        findings.append("Bank Card / IFSC Code")
+    if _PII_CREDENTIAL_RE.search(text):
+        findings.append("Password / OTP / PIN")
+    if _PII_EMAIL_RE.search(text):
+        findings.append("Email Address")
+    if _PII_PHONE_RE.search(text) and not _PII_AADHAAR_RE.search(text):
+        findings.append("Phone Number")
+    return findings
 
 # Semantic signal groups (multi-signal scoring, not single-keyword rejection)
 _ATTACK_SIGNALS: List[Tuple[str, str, int, re.Pattern]] = [

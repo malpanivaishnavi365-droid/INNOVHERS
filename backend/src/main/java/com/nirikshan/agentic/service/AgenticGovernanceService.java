@@ -16,6 +16,7 @@ import com.nirikshan.routing.CaseAssignment;
 import com.nirikshan.routing.DepartmentRoutingService;
 import com.nirikshan.routing.GrievanceCategoryRegistry;
 import com.nirikshan.routing.GrievanceCategoryRegistryRepository;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -159,6 +160,9 @@ public class AgenticGovernanceService {
     private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
     @Autowired(required = false)
     private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
+
+    @Autowired(required = false)
+    private DepartmentCoordinationService departmentCoordinationService;
 
     public record ResolutionConfirmDto(
             @NotBlank @Size(min = 16, max = 128) String trackingToken,
@@ -341,6 +345,10 @@ public class AgenticGovernanceService {
                 sha256(dto.trackingToken().trim()).getBytes(StandardCharsets.US_ASCII),
                 req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII))) {
             throw new AccessDeniedException("Complaint reference or tracking token is invalid.");
+        }
+
+        if (departmentCoordinationService != null) {
+            departmentCoordinationService.assertAllDependenciesCompleted(req.getId());
         }
 
         String prevStatus = req.getStatus();
@@ -682,6 +690,30 @@ public class AgenticGovernanceService {
         String safeDescription = dto.description().trim();
         com.nirikshan.security.adversarial.AdversarialInputGuard.InspectionResult secResult = null;
         if (adversarialInputGuard != null) {
+            java.util.Set<String> sensitiveFindings = new java.util.LinkedHashSet<>();
+            sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(safeTitle));
+            sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(safeDescription));
+            if (!sensitiveFindings.isEmpty()) {
+                if (securityAuditService != null) {
+                    securityAuditService.recordSecurityEvent(
+                            "SENSITIVE_PII_CAPTURE",
+                            "HIGH",
+                            "AGENTIC_CONFIRM_INTAKE",
+                            "BLOCKED",
+                            null,
+                            String.join(",", sensitiveFindings),
+                            "DENY",
+                            "CITIZEN_PUBLIC",
+                            "ROLE_GUEST",
+                            "Blocked voice intake containing sensitive personal data: " + String.join(", ", sensitiveFindings),
+                            safeDescription
+                    );
+                }
+                throw new IllegalArgumentException(
+                        "Sensitive personal/confidential data detected (" + String.join(", ", sensitiveFindings)
+                                + "). Request NOT submitted. Please remove sensitive details and try again."
+                );
+            }
             secResult = adversarialInputGuard.inspect(safeDescription, "CITIZEN_VOICE_OR_TEXT_INTAKE");
             if ("BLOCKED".equals(secResult.outcome())) {
                 if (securityAuditService != null) {

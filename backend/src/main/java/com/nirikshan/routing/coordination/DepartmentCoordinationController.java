@@ -10,7 +10,9 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -24,7 +26,9 @@ public class DepartmentCoordinationController {
     public record RegisterDependenciesDto(
             String primaryDepartmentCode,
             List<String> supportingDepartmentCodes,
-            @NotBlank String reason
+            @NotBlank String reason,
+            Map<String, OffsetDateTime> departmentDeadlines,
+            Map<String, String> prerequisiteDepartments
     ) {}
 
     public record HandoffInputDto(
@@ -69,6 +73,8 @@ public class DepartmentCoordinationController {
                 dto.primaryDepartmentCode(),
                 dto.supportingDepartmentCodes(),
                 dto.reason(),
+                dto.departmentDeadlines(),
+                dto.prerequisiteDepartments(),
                 extractActor(auth),
                 extractRole(auth),
                 extractDistrict(auth)

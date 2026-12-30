@@ -14,6 +14,7 @@ import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
 import com.nirikshan.routing.CaseAssignment;
 import com.nirikshan.routing.DepartmentRoutingService;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
 import com.nirikshan.security.ProjectSecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +42,9 @@ public class ComplaintLifecycleService {
     private final AuditService auditService;
     private final CitizenAuthService citizenAuthService;
     private final DepartmentRoutingService departmentRoutingService;
+
+    @Autowired(required = false)
+    private DepartmentCoordinationService departmentCoordinationService;
 
     @Autowired
     public ComplaintLifecycleService(
@@ -246,6 +250,9 @@ public class ComplaintLifecycleService {
         OffsetDateTime now = OffsetDateTime.now();
 
         if ("APPROVE_RESPONSE".equals(normDecision) || "APPROVE".equals(normDecision)) {
+            if (departmentCoordinationService != null) {
+                departmentCoordinationService.assertAllDependenciesCompleted(req.getId());
+            }
             req.setDistrictApprovedAt(now);
             req.setGovernmentResponseAt(now);
             req.setGovernmentResponseText(governmentResponseText != null && !governmentResponseText.isBlank()
@@ -354,6 +361,9 @@ public class ComplaintLifecycleService {
         req.setCitizenVerifiedAt(now);
 
         if (confirmed) {
+            if (departmentCoordinationService != null) {
+                departmentCoordinationService.assertAllDependenciesCompleted(req.getId());
+            }
             req.setStatus("CLOSED");
             req.setClosedAt(now);
             req.setCitizenVerificationStatus("CONFIRMED");

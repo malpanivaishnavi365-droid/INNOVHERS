@@ -42,11 +42,18 @@ public class DepartmentDependency {
     @Column(name = "resolved_at")
     private OffsetDateTime resolvedAt;
 
+    @Column(name = "deadline_at")
+    private OffsetDateTime deadlineAt;
+
+    @Column(name = "prerequisite_department_code", length = 64)
+    private String prerequisiteDepartmentCode;
+
     @PrePersist
     public void prePersist() {
         if (id == null) id = UUID.randomUUID();
         if (createdAt == null) createdAt = OffsetDateTime.now();
         if (status == null) status = "PENDING";
+        if (deadlineAt == null) deadlineAt = createdAt.plusDays(5);
     }
 
     public UUID getId() { return id; }
@@ -71,4 +78,8 @@ public class DepartmentDependency {
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
     public OffsetDateTime getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(OffsetDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
+    public OffsetDateTime getDeadlineAt() { return deadlineAt; }
+    public void setDeadlineAt(OffsetDateTime deadlineAt) { this.deadlineAt = deadlineAt; }
+    public String getPrerequisiteDepartmentCode() { return prerequisiteDepartmentCode; }
+    public void setPrerequisiteDepartmentCode(String prerequisiteDepartmentCode) { this.prerequisiteDepartmentCode = prerequisiteDepartmentCode; }
 }

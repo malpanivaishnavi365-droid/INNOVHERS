@@ -489,3 +489,120 @@ export const transcribeCitizenAudio = async (
   );
   return backendRes.data;
 };
+
+export type VoiceConversationStage =
+  | 'INITIAL_COMPLAINT'
+  | 'AWAIT_REGISTER_PERMISSION'
+  | 'COLLECTING_DETAILS'
+  | 'AWAIT_FINAL_CONFIRMATION'
+  | 'READY_TO_SUBMIT'
+  | 'CANCELLED';
+
+export interface VoiceConversationState {
+  title: string;
+  category: string;
+  categoryId?: string | null;
+  subcategory?: string | null;
+  description: string;
+  originalComplaint: string;
+  summary: string;
+  village?: string | null;
+  block?: string | null;
+  district?: string | null;
+  state?: string | null;
+  exactLocation?: string | null;
+  durationSince?: string | null;
+  attachmentsNote?: string | null;
+  urgency: string;
+  detectedLanguage: 'mr' | 'hi' | 'en';
+  recommendedDepartmentCode?: string | null;
+  traceId?: string | null;
+  audioReferenceId?: string | null;
+  currentQuestionField?: string | null;
+  askedFields: string[];
+  confidence: number;
+  sensitiveCase: boolean;
+  humanReviewRequired: boolean;
+  policyOutcome: string;
+  policyReason: string;
+}
+
+export interface VoiceConversationTurnResponse {
+  sessionId: string;
+  traceId: string;
+  stage: VoiceConversationStage;
+  nextStage: VoiceConversationStage;
+  assistantText: string;
+  currentQuestionField?: string | null;
+  missingFields: string[];
+  readyToSubmit: boolean;
+  cancelled: boolean;
+  intent: 'YES' | 'NO' | 'UNCLEAR' | 'CORRECTION' | 'INFO';
+  state: VoiceConversationState;
+  ttsStatus: 'SYNTHESIZED' | 'TTS_FAILED';
+  audioBase64?: string | null;
+  audioMimeType?: string | null;
+  ttsProvider: string;
+  ttsVoice?: string | null;
+  ttsError?: string | null;
+  safetyNotice?: string | null;
+}
+
+export interface TextToSpeechResponse {
+  traceId: string;
+  status: 'SYNTHESIZED' | 'TTS_FAILED';
+  audioBase64?: string | null;
+  mimeType?: string | null;
+  byteLength: number;
+  provider: string;
+  voice?: string | null;
+  latencyMs: number;
+  error?: string | null;
+}
+
+export const runVoiceConversationTurn = async (payload: {
+  sessionId?: string | null;
+  stage: VoiceConversationStage;
+  userText: string;
+  preferredLanguage: 'mr' | 'hi' | 'en';
+  state?: VoiceConversationState | null;
+}): Promise<VoiceConversationTurnResponse> => {
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const hasConfiguredAiUrl = Boolean(import.meta.env.VITE_AI_SERVICE_URL);
+
+  if (isLocalHost || hasConfiguredAiUrl) {
+    try {
+      const res = await axios.post<VoiceConversationTurnResponse>(
+        `${AI_BASE_URL}/ai/agents/voice-conversation/turn`,
+        payload,
+        { timeout: 35000 }
+      );
+      if (res.data?.assistantText) {
+        return res.data;
+      }
+    } catch {
+      // Fall through to Spring Boot proxy /public/agentic/voice-conversation/turn
+    }
+  }
+
+  const backendRes = await apiClient.post<VoiceConversationTurnResponse>(
+    '/public/agentic/voice-conversation/turn',
+    payload,
+    { timeout: 35000 }
+  );
+  return backendRes.data;
+};
+
+export const synthesizeAssistantSpeech = async (
+  text: string,
+  language: 'mr' | 'hi' | 'en'
+): Promise<TextToSpeechResponse> => {
+  const res = await apiClient.post<TextToSpeechResponse>(
+    '/public/agentic/tts',
+    { text, language },
+    { timeout: 25000 }
+  );
+  return res.data;
+};

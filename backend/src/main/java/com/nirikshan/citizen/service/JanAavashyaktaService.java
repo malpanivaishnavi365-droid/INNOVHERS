@@ -1,15 +1,19 @@
 package com.nirikshan.citizen.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nirikshan.audit.AuditService;
 import com.nirikshan.agentic.entity.PolicyEvaluationRecord;
 import com.nirikshan.agentic.repository.PolicyEvaluationRecordRepository;
 import com.nirikshan.batch.GrievanceBatchService;
+import com.nirikshan.citizen.auth.CitizenAuthService;
 import com.nirikshan.citizen.dto.CitizenDtos.*;
 import com.nirikshan.citizen.entity.*;
 import com.nirikshan.citizen.repository.*;
 import com.nirikshan.evidence.FileValidationService;
 import com.nirikshan.evidence.LocalStorageService;
 import com.nirikshan.routing.DepartmentRoutingService;
+import com.nirikshan.routing.coordination.DepartmentCoordinationService;
 import com.nirikshan.security.ProjectSecurityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,6 +74,12 @@ public class JanAavashyaktaService {
     private com.nirikshan.security.adversarial.AdversarialInputGuard adversarialInputGuard;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nirikshan.security.adversarial.SecurityAuditService securityAuditService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DepartmentCoordinationService departmentCoordinationService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ObjectMapper objectMapper;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.nirikshan.citizen.auth.CitizenAuthService citizenAuthService;
 
@@ -115,6 +125,35 @@ public class JanAavashyaktaService {
         com.nirikshan.security.adversarial.AdversarialInputGuard.InspectionResult secDesc = null;
 
         if (adversarialInputGuard != null) {
+            java.util.Set<String> sensitiveFindings = new java.util.LinkedHashSet<>();
+            sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(safeTitle));
+            sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(safeDescription));
+            sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(safeReason));
+            if (dto.answersJson() != null && !dto.answersJson().isBlank()) {
+                sensitiveFindings.addAll(com.nirikshan.security.adversarial.AdversarialInputGuard.detectSensitiveData(dto.answersJson()));
+            }
+            if (!sensitiveFindings.isEmpty()) {
+                if (securityAuditService != null) {
+                    securityAuditService.recordSecurityEvent(
+                            "SENSITIVE_PII_CAPTURE",
+                            "HIGH",
+                            "CITIZEN_INTAKE",
+                            "BLOCKED",
+                            null,
+                            String.join(",", sensitiveFindings),
+                            "DENY",
+                            "CITIZEN_PUBLIC",
+                            "ROLE_GUEST",
+                            "Blocked public submission containing sensitive personal data: " + String.join(", ", sensitiveFindings),
+                            safeDescription
+                    );
+                }
+                throw new IllegalArgumentException(
+                        "Sensitive personal/confidential data detected (" + String.join(", ", sensitiveFindings)
+                                + "). Request NOT submitted. Please remove Aadhaar, PAN, bank/card, OTP/password, or contact details from public complaint fields."
+                );
+            }
+
             secDesc = adversarialInputGuard.inspect(safeDescription, "CITIZEN_TEXT");
             var secTitle = adversarialInputGuard.inspect(safeTitle, "CITIZEN_TITLE");
             if ("BLOCKED".equals(secDesc.outcome()) || "BLOCKED".equals(secTitle.outcome())) {
@@ -417,6 +456,10 @@ public class JanAavashyaktaService {
         if (!ALLOWED_STATUSES.contains(nextStatus)) {
             throw new IllegalArgumentException("Unsupported request status: " + nextStatus);
         }
+        if (departmentCoordinationService != null
+                && Set.of("RESOLVED", "CLOSED", "APPROVED", "COMPLETED").contains(nextStatus)) {
+            departmentCoordinationService.assertAllDependenciesCompleted(req.getId());
+        }
 
         String prevStatus = req.getStatus();
         req.setStatus(nextStatus);
@@ -564,6 +607,183 @@ public class JanAavashyaktaService {
                 attachments,
                 history
         );
+    }
+
+    public record MissingFieldPromptDto(
+            String fieldId,
+            String prompt,
+            String fieldType,
+            String constraintExpr
+    ) {}
+
+    public record MissingFieldsStatusDto(
+            String referenceId,
+            String policyVersionId,
+            List<String> missingFieldIds,
+            List<MissingFieldPromptDto> missingFields,
+            String intakeAnswersJson,
+            OffsetDateTime createdAt,
+            boolean updated
+    ) {}
+
+    @Transactional(readOnly = true)
+    public MissingFieldsStatusDto getMissingPolicyFields(
+            String referenceId, String trackingToken, String citizenSessionToken) {
+        CitizenDevelopmentRequest req = loadOwnedRequest(referenceId, trackingToken, citizenSessionToken);
+        List<String> missingIds = parsePipeFields(req.getMissingOrInvalidFields());
+        List<MissingFieldPromptDto> prompts = resolveMissingFieldPrompts(missingIds);
+        return new MissingFieldsStatusDto(
+                req.getReferenceId(),
+                req.getPolicyVersionId(),
+                missingIds,
+                prompts,
+                req.getIntakeAnswersJson(),
+                req.getCreatedAt(),
+                false
+        );
+    }
+
+    @Transactional
+    public MissingFieldsStatusDto submitMissingPolicyFields(
+            String referenceId, String trackingToken, String citizenSessionToken, String answersJson) {
+        CitizenDevelopmentRequest req = loadOwnedRequest(referenceId, trackingToken, citizenSessionToken);
+        if (answersJson == null || answersJson.isBlank()) {
+            throw new IllegalArgumentException("answersJson is required.");
+        }
+
+        String safeAnswers = answersJson.trim();
+        if (adversarialInputGuard != null) {
+            var guard = adversarialInputGuard.inspect(safeAnswers, "CITIZEN_MISSING_FIELDS", 4000);
+            if ("BLOCKED".equals(guard.outcome())) {
+                if (securityAuditService != null) {
+                    securityAuditService.recordSecurityEvent(
+                            String.join(",", guard.attackCategories()), guard.severity(), "CITIZEN_MISSING_FIELDS",
+                            "BLOCKED", req.getReferenceId(), String.join(",", guard.attemptedActions()), "DENY",
+                            "CITIZEN_OWNER", "ROLE_CITIZEN", guard.sanitizedExplanation(), safeAnswers
+                    );
+                }
+                throw new IllegalArgumentException("Submitted answers rejected by security policy.");
+            }
+            if (!"SAFE".equals(guard.outcome()) && !guard.sanitizedText().isBlank()) {
+                safeAnswers = guard.sanitizedText();
+            }
+        }
+
+        String mergedAnswers = mergeAnswersJson(req.getIntakeAnswersJson(), safeAnswers);
+        if (livePolicyService != null && req.getCategoryId() != null && !req.getCategoryId().isBlank()) {
+            var decisionOpt = livePolicyService.tryEvaluateEffectivePolicy(
+                    req.getCategoryId(),
+                    req.getBlockTaluka(),
+                    req.getCreatedAt() != null ? req.getCreatedAt().toLocalDate() : java.time.LocalDate.now(),
+                    mergedAnswers
+            );
+            if (decisionOpt.isPresent()) {
+                var d = decisionOpt.get();
+                if (d.missingOrInvalidFields() != null && !d.missingOrInvalidFields().isEmpty()) {
+                    throw new IllegalArgumentException(
+                            "Missing or invalid required policy fields: " + String.join(", ", d.missingOrInvalidFields())
+                    );
+                }
+            }
+        }
+
+        String prevMissing = req.getMissingOrInvalidFields();
+        req.setIntakeAnswersJson(mergedAnswers);
+        req.setMissingOrInvalidFields(null);
+        CitizenDevelopmentRequest saved = requestRepository.save(req);
+
+        RequestStatusHistory h = new RequestStatusHistory();
+        h.setRequestId(saved.getId());
+        h.setPreviousStatus(saved.getStatus());
+        h.setNewStatus(saved.getStatus());
+        h.setChangedByActor("CITIZEN_OWNER");
+        h.setChangedByRole("ROLE_CITIZEN");
+        h.setReason("Citizen submitted missing policy schema fields (" + (prevMissing != null ? prevMissing : "supplemental") + ").");
+        historyRepository.save(h);
+
+        auditService.recordEvent("CITIZEN_OWNER", "ROLE_CITIZEN", saved.getDistrict(), saved.getState(),
+                "SUBMIT_MISSING_POLICY_FIELDS", "CitizenDevelopmentRequest", saved.getReferenceId(),
+                UUID.randomUUID().toString(), "SUCCESS", "CLEARED_MISSING_FIELDS");
+
+        return new MissingFieldsStatusDto(
+                saved.getReferenceId(),
+                saved.getPolicyVersionId(),
+                List.of(),
+                List.of(),
+                saved.getIntakeAnswersJson(),
+                saved.getCreatedAt(),
+                true
+        );
+    }
+
+    private CitizenDevelopmentRequest loadOwnedRequest(
+            String referenceId, String trackingToken, String citizenSessionToken) {
+        if (referenceId == null || referenceId.isBlank()) {
+            throw new IllegalArgumentException("Reference ID is required.");
+        }
+        CitizenDevelopmentRequest req = requestRepository.findByReferenceId(referenceId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Complaint reference or tracking token is invalid."));
+
+        boolean authorized = false;
+        if (citizenSessionToken != null && !citizenSessionToken.isBlank() && citizenAuthService != null) {
+            var accOpt = citizenAuthService.verifySessionToken(citizenSessionToken.trim());
+            if (accOpt.isPresent() && accOpt.get().getId().equals(req.getCitizenAccountId())) {
+                authorized = true;
+            }
+        }
+        if (!authorized && trackingToken != null && !trackingToken.isBlank() && req.getTrackingTokenHash() != null) {
+            byte[] providedHash = sha256(trackingToken.trim()).getBytes(StandardCharsets.US_ASCII);
+            byte[] expectedHash = req.getTrackingTokenHash().getBytes(StandardCharsets.US_ASCII);
+            if (MessageDigest.isEqual(providedHash, expectedHash)) {
+                authorized = true;
+            }
+        }
+        if (!authorized) {
+            throw new AccessDeniedException("Only the authenticated grievance owner or valid tracking token holder can update missing policy fields.");
+        }
+        return req;
+    }
+
+    private List<String> parsePipeFields(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        return java.util.Arrays.stream(raw.split("\\|"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .toList();
+    }
+
+    private List<MissingFieldPromptDto> resolveMissingFieldPrompts(List<String> missingIds) {
+        if (missingIds.isEmpty()) return List.of();
+        java.util.Map<String, MissingFieldPromptDto> byId = new java.util.LinkedHashMap<>();
+        if (livePolicyService != null) {
+            var schema = livePolicyService.getPublicActiveIntakeSchema();
+            if (schema != null && schema.fields() != null) {
+                for (var f : schema.fields()) {
+                    byId.put(f.fieldId().toLowerCase(java.util.Locale.ROOT),
+                            new MissingFieldPromptDto(f.fieldId(), f.prompt(), f.type(), f.constraint()));
+                }
+            }
+        }
+        return missingIds.stream()
+                .map(id -> byId.getOrDefault(id.toLowerCase(java.util.Locale.ROOT),
+                        new MissingFieldPromptDto(id, "Please provide " + id.replace('_', ' '), "text", null)))
+                .toList();
+    }
+
+    private String mergeAnswersJson(String existingJson, String newJson) {
+        ObjectMapper om = objectMapper != null ? objectMapper : new ObjectMapper();
+        try {
+            java.util.Map<String, Object> merged = new java.util.LinkedHashMap<>();
+            if (existingJson != null && !existingJson.isBlank()) {
+                merged.putAll(om.readValue(existingJson, new TypeReference<java.util.Map<String, Object>>() {}));
+            }
+            java.util.Map<String, Object> incoming = om.readValue(newJson, new TypeReference<java.util.Map<String, Object>>() {});
+            merged.putAll(incoming);
+            return om.writeValueAsString(merged);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Invalid JSON format for answersJson.");
+        }
     }
 
     private static String generateReferenceId(String prefix) {

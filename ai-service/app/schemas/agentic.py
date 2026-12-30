@@ -239,3 +239,81 @@ class AudioTranscriptionResponse(BaseModel):
     usedFallback: bool = False
     message: str
     error: Optional[str] = None
+
+
+class TextToSpeechRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    language: str = Field(default="en", pattern="^(mr|hi|en)$")
+
+
+class TextToSpeechResponse(BaseModel):
+    traceId: str
+    status: str  # SYNTHESIZED | TTS_FAILED
+    audioBase64: Optional[str] = None
+    mimeType: Optional[str] = None
+    byteLength: int = 0
+    provider: str
+    voice: Optional[str] = None
+    latencyMs: float = 0.0
+    error: Optional[str] = None
+
+
+class VoiceConversationState(BaseModel):
+    title: str = ""
+    category: str = ""
+    categoryId: Optional[str] = None
+    subcategory: Optional[str] = None
+    description: str = ""
+    originalComplaint: str = ""
+    summary: str = ""
+    village: Optional[str] = None
+    block: Optional[str] = None
+    district: Optional[str] = None
+    state: Optional[str] = None
+    exactLocation: Optional[str] = None
+    durationSince: Optional[str] = None
+    attachmentsNote: Optional[str] = None
+    urgency: str = "MEDIUM"
+    detectedLanguage: str = "en"
+    recommendedDepartmentCode: Optional[str] = None
+    traceId: Optional[str] = None
+    audioReferenceId: Optional[str] = None
+    currentQuestionField: Optional[str] = None
+    askedFields: List[str] = Field(default_factory=list)
+    confidence: float = 0.75
+    sensitiveCase: bool = False
+    humanReviewRequired: bool = True
+    policyOutcome: str = "HUMAN_REVIEW"
+    policyReason: str = "Pending officer review"
+
+
+class VoiceConversationTurnRequest(BaseModel):
+    sessionId: Optional[str] = None
+    stage: str = Field(
+        default="INITIAL_COMPLAINT",
+        pattern="^(INITIAL_COMPLAINT|AWAIT_REGISTER_PERMISSION|COLLECTING_DETAILS|AWAIT_FINAL_CONFIRMATION|READY_TO_SUBMIT|CANCELLED)$",
+    )
+    userText: str = Field(default="", max_length=4000)
+    preferredLanguage: str = Field(default="en", pattern="^(mr|hi|en)$")
+    state: Optional[VoiceConversationState] = None
+
+
+class VoiceConversationTurnResponse(BaseModel):
+    sessionId: str
+    traceId: str
+    stage: str
+    nextStage: str
+    assistantText: str
+    currentQuestionField: Optional[str] = None
+    missingFields: List[str] = Field(default_factory=list)
+    readyToSubmit: bool = False
+    cancelled: bool = False
+    intent: str = "INFO"  # YES | NO | UNCLEAR | CORRECTION | INFO
+    state: VoiceConversationState
+    ttsStatus: str  # SYNTHESIZED | TTS_FAILED
+    audioBase64: Optional[str] = None
+    audioMimeType: Optional[str] = None
+    ttsProvider: str = "edge-tts-neural"
+    ttsVoice: Optional[str] = None
+    ttsError: Optional[str] = None
+    safetyNotice: Optional[str] = None

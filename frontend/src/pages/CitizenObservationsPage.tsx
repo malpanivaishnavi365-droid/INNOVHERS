@@ -7,6 +7,8 @@ import {
   ObservationTrackingItem,
 } from '../api/citizen';
 import { submitCitizenDispute } from '../api/agentic';
+import { apiClient } from '../api/client';
+import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { fetchPublicProjectsList, PublicProjectDetailDto } from '../data/publicProjects';
 
 interface CitizenObservationsPageProps {
@@ -28,6 +30,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
   const [category, setCategory] = useState('INFO_BOARD_MISSING');
   const [description, setDescription] = useState('');
   const [contact, setContact] = useState('');
+  const [obsPhoto, setObsPhoto] = useState<CapturedPhotoPayload | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [created, setCreated] = useState<ObservationCreationResponse | null>(null);
@@ -64,10 +67,18 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
         description,
         citizenContactPrivate: contact || undefined,
       });
+      if (obsPhoto?.file && res.referenceId) {
+        const fd = new FormData();
+        fd.append('file', obsPhoto.file);
+        await apiClient.post(`/public/observations/ref/${encodeURIComponent(res.referenceId)}/attachments`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+      }
       setCreated(res);
       setOwnershipToken(res.trackingToken);
       setDescription('');
       setContact('');
+      setObsPhoto(null);
     } catch (err: any) {
       setSubmitError(
         err?.response?.data?.message ||
@@ -183,6 +194,12 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
               className="w-full bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2"
             />
           </div>
+
+          <CameraPhotoCapture
+            label="Site Construction / Progress Photo (Optional)"
+            value={obsPhoto}
+            onChange={setObsPhoto}
+          />
 
           <button
             type="submit"

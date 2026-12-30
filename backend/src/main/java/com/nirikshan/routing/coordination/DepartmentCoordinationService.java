@@ -38,7 +38,9 @@ public class DepartmentCoordinationService {
             String dependencyReason,
             String createdBy,
             OffsetDateTime createdAt,
-            OffsetDateTime resolvedAt
+            OffsetDateTime resolvedAt,
+            OffsetDateTime deadlineAt,
+            String prerequisiteDepartmentCode
     ) {}
 
     public record HandoffDto(
@@ -120,6 +122,30 @@ public class DepartmentCoordinationService {
             String actorId,
             String actorRole,
             String actorDistrict) {
+        return registerDependencies(
+                referenceId,
+                primaryDepartmentCode,
+                supportingDepartmentCodes,
+                reason,
+                null,
+                null,
+                actorId,
+                actorRole,
+                actorDistrict
+        );
+    }
+
+    @Transactional
+    public CoordinationSummaryDto registerDependencies(
+            String referenceId,
+            String primaryDepartmentCode,
+            List<String> supportingDepartmentCodes,
+            String reason,
+            Map<String, OffsetDateTime> departmentDeadlines,
+            Map<String, String> prerequisiteDepartments,
+            String actorId,
+            String actorRole,
+            String actorDistrict) {
         CitizenDevelopmentRequest req = loadRequestAndCheckJurisdiction(referenceId, actorRole, actorDistrict, true);
         String safeReason = sanitizeTextOrReject(reason, "COORDINATION_REASON", referenceId, actorId, actorRole);
 
@@ -127,7 +153,9 @@ public class DepartmentCoordinationService {
                 ? primaryDepartmentCode : req.getAssignedDepartmentCode());
         if (primaryCode != null && !primaryCode.isBlank()) {
             validateActiveDepartment(primaryCode);
-            upsertDependency(req, primaryCode, "PRIMARY", "IN_PROGRESS", safeReason, actorId);
+            OffsetDateTime primaryDeadline = resolveTaskDeadline(req, primaryCode, departmentDeadlines);
+            String primaryPrereq = resolvePrerequisiteCode(primaryCode, prerequisiteDepartments);
+            upsertDependency(req, primaryCode, "PRIMARY", "IN_PROGRESS", safeReason, actorId, primaryDeadline, primaryPrereq);
         }
 
         if (supportingDepartmentCodes != null) {
@@ -135,7 +163,12 @@ public class DepartmentCoordinationService {
                 String supCode = normalizeCode(rawSup);
                 if (supCode == null || supCode.isBlank() || supCode.equalsIgnoreCase(primaryCode)) continue;
                 Department supDept = validateActiveDepartment(supCode);
-                upsertDependency(req, supDept.getCode(), "SUPPORTING", "PENDING", safeReason, actorId);
+                OffsetDateTime supDeadline = resolveTaskDeadline(req, supDept.getCode(), departmentDeadlines);
+                String supPrereq = resolvePrerequisiteCode(supDept.getCode(), prerequisiteDepartments);
+                String initialStatus = (supPrereq != null && !isDependencyCompleted(req.getId(), supPrereq))
+                        ? "BLOCKED"
+                        : "PENDING";
+                upsertDependency(req, supDept.getCode(), "SUPPORTING", initialStatus, safeReason, actorId, supDeadline, supPrereq);
                 notificationService.sendNotification(
                         "ROLE_DISTRICT_REVIEWER",
                         req.getDistrict(),
@@ -174,6 +207,22 @@ public class DepartmentCoordinationService {
         DepartmentDependency dep = dependencyRepository
                 .findByRequestIdAndDepartmentCodeIgnoreCase(req.getId(), departmentCode.trim())
                 .orElseThrow(() -> new IllegalArgumentException("Dependency not found for department: " + departmentCode));
+
+        if (("IN_PROGRESS".equals(normStatus) || "COMPLETED".equals(normStatus))
+                && dep.getPrerequisiteDepartmentCode() != null
+                && !dep.getPrerequisiteDepartmentCode().isBlank()) {
+            String prereqCode = dep.getPrerequisiteDepartmentCode().trim();
+            DepartmentDependency prereq = dependencyRepository
+                    .findByRequestIdAndDepartmentCodeIgnoreCase(req.getId(), prereqCode)
+                    .orElse(null);
+            if (prereq == null || !"COMPLETED".equals(prereq.getStatus())) {
+                String prereqState = prereq != null ? prereq.getStatus() : "NOT_REGISTERED";
+                throw new IllegalStateException(
+                        "Cannot mark " + dep.getDepartmentCode() + " as " + normStatus
+                                + " while prerequisite department " + prereqCode + " is " + prereqState + "."
+                );
+            }
+        }
 
         dep.setStatus(normStatus);
         if ("COMPLETED".equals(normStatus)) {
@@ -412,9 +461,9 @@ public class DepartmentCoordinationService {
 
         // Preserve original reference_id & history; update active primary owner
         if (!"UNASSIGNED".equalsIgnoreCase(fromCode)) {
-            upsertDependency(req, fromCode, "SUPPORTING", "COMPLETED", "Handed off to " + targetDept.getCode(), initiatedBy);
+            upsertDependency(req, fromCode, "SUPPORTING", "COMPLETED", "Handed off to " + targetDept.getCode(), initiatedBy, null, null);
         }
-        upsertDependency(req, targetDept.getCode(), "PRIMARY", "IN_PROGRESS", safeReason, initiatedBy);
+        upsertDependency(req, targetDept.getCode(), "PRIMARY", "IN_PROGRESS", safeReason, initiatedBy, null, null);
 
         req.setAssignedDepartmentCode(targetDept.getCode());
         req.setHandoffCount(req.getHandoffCount() + 1);
@@ -462,13 +511,31 @@ public class DepartmentCoordinationService {
         );
     }
 
+    public void assertAllDependenciesCompleted(UUID requestId) {
+        if (requestId == null) return;
+        List<DepartmentDependency> incomplete = dependencyRepository.findByRequestIdOrderByCreatedAtAsc(requestId).stream()
+                .filter(d -> !"COMPLETED".equalsIgnoreCase(d.getStatus()))
+                .toList();
+        if (!incomplete.isEmpty()) {
+            String pendingList = incomplete.stream()
+                    .map(d -> d.getDepartmentCode() + "(" + d.getStatus() + ")")
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse("");
+            throw new IllegalStateException(
+                    "Cannot resolve or close parent grievance while departmental tasks remain incomplete: " + pendingList
+            );
+        }
+    }
+
     private void upsertDependency(
             CitizenDevelopmentRequest req,
             String deptCode,
             String role,
             String status,
             String reason,
-            String actorId) {
+            String actorId,
+            OffsetDateTime deadlineAt,
+            String prerequisiteDepartmentCode) {
         DepartmentDependency dep = dependencyRepository
                 .findByRequestIdAndDepartmentCodeIgnoreCase(req.getId(), deptCode)
                 .orElseGet(DepartmentDependency::new);
@@ -479,8 +546,51 @@ public class DepartmentCoordinationService {
         dep.setStatus(status);
         dep.setDependencyReason(reason);
         if (dep.getCreatedBy() == null) dep.setCreatedBy(actorId);
+        if (deadlineAt != null) {
+            dep.setDeadlineAt(deadlineAt);
+        } else if (dep.getDeadlineAt() == null) {
+            dep.setDeadlineAt(req.getResponseDeadlineAt() != null ? req.getResponseDeadlineAt() : OffsetDateTime.now().plusDays(5));
+        }
+        if (prerequisiteDepartmentCode != null) {
+            dep.setPrerequisiteDepartmentCode(prerequisiteDepartmentCode);
+        }
         if ("COMPLETED".equals(status)) dep.setResolvedAt(OffsetDateTime.now());
         dependencyRepository.save(dep);
+    }
+
+    private OffsetDateTime resolveTaskDeadline(
+            CitizenDevelopmentRequest req,
+            String deptCode,
+            Map<String, OffsetDateTime> departmentDeadlines) {
+        if (departmentDeadlines != null) {
+            for (Map.Entry<String, OffsetDateTime> entry : departmentDeadlines.entrySet()) {
+                if (entry.getKey() != null && entry.getKey().trim().equalsIgnoreCase(deptCode) && entry.getValue() != null) {
+                    return entry.getValue();
+                }
+            }
+        }
+        return req.getResponseDeadlineAt() != null ? req.getResponseDeadlineAt() : OffsetDateTime.now().plusDays(5);
+    }
+
+    private String resolvePrerequisiteCode(String deptCode, Map<String, String> prerequisiteDepartments) {
+        if (prerequisiteDepartments == null) return null;
+        for (Map.Entry<String, String> entry : prerequisiteDepartments.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().trim().equalsIgnoreCase(deptCode)
+                    && entry.getValue() != null && !entry.getValue().isBlank()) {
+                String prereq = normalizeCode(entry.getValue());
+                if (prereq.equalsIgnoreCase(deptCode)) {
+                    throw new IllegalArgumentException("Department cannot depend on itself: " + deptCode);
+                }
+                return prereq;
+            }
+        }
+        return null;
+    }
+
+    private boolean isDependencyCompleted(UUID requestId, String deptCode) {
+        return dependencyRepository.findByRequestIdAndDepartmentCodeIgnoreCase(requestId, deptCode)
+                .map(d -> "COMPLETED".equalsIgnoreCase(d.getStatus()))
+                .orElse(false);
     }
 
     private CitizenDevelopmentRequest loadRequestAndCheckJurisdiction(
@@ -548,7 +658,7 @@ public class DepartmentCoordinationService {
                 .map(d -> new DependencyDto(
                         d.getId(), d.getDepartmentCode(), d.getDependencyRole(), d.getStatus(),
                         d.getAssignedAuthorityRef(), d.getDependencyReason(), d.getCreatedBy(),
-                        d.getCreatedAt(), d.getResolvedAt()
+                        d.getCreatedAt(), d.getResolvedAt(), d.getDeadlineAt(), d.getPrerequisiteDepartmentCode()
                 )).toList();
         List<HandoffDto> handoffs = handoffRepository.findByRequestIdOrderByHopNumberAscCreatedAtAsc(req.getId()).stream()
                 .map(h -> new HandoffDto(

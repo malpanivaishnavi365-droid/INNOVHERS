@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   FilePlus2,
   ListChecks,
-  Search,
   ThumbsUp,
   ShieldAlert,
   CheckCircle2,
@@ -32,6 +31,7 @@ import { apiClient } from '../api/client';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../components/CameraPhotoCapture';
 import { MultilingualAiIntakePanel } from '../components/MultilingualAiIntakePanel';
 import { DraftsAndOfflineQueuePanel } from '../components/DraftsAndOfflineQueuePanel';
+import { detectSensitiveDataInFields } from '../utils/sensitiveDataGuard';
 import {
   CitizenDraftDto,
   deleteMyDraft,
@@ -146,6 +146,10 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
   const [trackRefId, setTrackRefId] = useState('');
   const [trackToken, setTrackToken] = useState('');
   const [trackedRequest, setTrackedRequest] = useState<PublicRequestItem | null>(null);
+  const [missingPolicyFields, setMissingPolicyFields] = useState<PublicIntakeField[]>([]);
+  const [missingAnswers, setMissingAnswers] = useState<Record<string, string>>({});
+  const [missingFieldMsg, setMissingFieldMsg] = useState<string | null>(null);
+  const [missingSubmitting, setMissingSubmitting] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
@@ -575,6 +579,14 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     setSubmitError(null);
     setCreatedResult(null);
 
+    const sensitiveFound = detectSensitiveDataInFields([title, description, reasonForNeed]);
+    if (sensitiveFound.length > 0) {
+      setSubmitError(
+        `Sensitive personal/confidential data captured (${sensitiveFound.join(', ')}). Request NOT submitted. Please remove Aadhaar, PAN, bank/card details, OTP/password, or phone/email from public complaint fields (use Private Contact below for contact info).`
+      );
+      return;
+    }
+
     const validatedAnswers = validateAndBuildAnswersJson();
     if (validatedAnswers.error) {
       setSubmitError(validatedAnswers.error);
@@ -734,6 +746,18 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     const item = await trackCitizenRequest(refId, token);
     setTrackedRequest(item);
     try {
+      const headers: Record<string, string> = {};
+      if (token) headers['X-Tracking-Token'] = token;
+      const mfRes = await apiClient.get<{ missingFields?: PublicIntakeField[] }>(
+        `/public/requests/${encodeURIComponent(refId)}/missing-fields`,
+        { headers }
+      );
+      setMissingPolicyFields(mfRes.data?.missingFields || []);
+      setMissingAnswers({});
+    } catch {
+      setMissingPolicyFields([]);
+    }
+    try {
       const notifs = await fetchComplaintSimulatedNotifications(refId);
       setSimNotifications(notifs);
     } catch {
@@ -800,17 +824,6 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>Submit Need</span>
-            </button>
-            <button
-              onClick={() => setSection('track')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
-                section === 'track'
-                  ? 'bg-[#315B48] text-white border-[#315B48]'
-                  : 'bg-[#FAF8F5] text-[#343A35] border-[#E5E1D7]'
-              }`}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span>Track My Request</span>
             </button>
             <button
               onClick={() => setSection('account')}
@@ -1574,6 +1587,69 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                 <div><strong className="text-[#102A43]">Response deadline:</strong> {trackedRequest.responseDeadlineAt ? new Date(trackedRequest.responseDeadlineAt).toLocaleString() : 'Not set'}</div>
                 {trackedRequest.confidential && <div className="font-semibold text-[#B45309]">Identity protected • confidential review</div>}
               </div>
+
+              {(missingPolicyFields.length > 0 || missingFieldMsg) && (
+                <div className="rounded-[10px] bg-[#FEF3C7]/40 border border-[#F59E0B]/40 p-4 space-y-3">
+                  <div className="text-sm font-semibold text-[#92400E]">
+                    Additional Policy Questions Required (Original Grievance Preserved)
+                  </div>
+                  {missingPolicyFields.length > 0 && (
+                    <div className="space-y-2.5">
+                      <p className="text-xs text-[#78350F]">
+                        Updated policy rules require only the missing details below. You do not need to re-submit your complaint.
+                      </p>
+                      {missingPolicyFields.map((f) => (
+                        <div key={f.fieldId} className="space-y-1">
+                          <label className="block text-xs font-semibold text-[#102A43]">
+                            {f.prompt} <span className="text-[#B91C1C]">*</span>
+                          </label>
+                          <input
+                            type={f.type === 'number' || f.type === 'integer' ? 'number' : 'text'}
+                            value={missingAnswers[f.fieldId] || ''}
+                            onChange={(e) =>
+                              setMissingAnswers((prev) => ({ ...prev, [f.fieldId]: e.target.value }))
+                            }
+                            placeholder={f.constraint ? `Required (${f.constraint})` : `Enter ${f.fieldId}`}
+                            className="w-full civic-input px-3 py-1.5 text-sm bg-white"
+                          />
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={missingSubmitting}
+                        onClick={async () => {
+                          setMissingFieldMsg(null);
+                          setMissingSubmitting(true);
+                          try {
+                            await apiClient.post(
+                              `/public/requests/${encodeURIComponent(trackedRequest.referenceId)}/missing-fields`,
+                              {
+                                trackingToken: trackToken.trim(),
+                                answersJson: JSON.stringify(missingAnswers),
+                              }
+                            );
+                            setMissingFieldMsg('Missing policy information saved under your original grievance.');
+                            await refreshTracked(trackedRequest.referenceId, trackToken.trim());
+                          } catch (err: any) {
+                            setMissingFieldMsg(
+                              err?.response?.data?.message ||
+                                'Invalid or incomplete answers. Please check the required fields and try again.'
+                            );
+                          } finally {
+                            setMissingSubmitting(false);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {missingSubmitting ? 'Saving...' : 'Submit Missing Information'}
+                      </button>
+                    </div>
+                  )}
+                  {missingFieldMsg && (
+                    <div className="text-xs font-medium text-[#102A43]">{missingFieldMsg}</div>
+                  )}
+                </div>
+              )}
 
               {trackedRequest.history && trackedRequest.history.length > 0 && (
                 <div className="pt-3 border-t border-[#D9E2E3] space-y-3">

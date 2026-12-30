@@ -4,9 +4,12 @@ import {
   fetchReviewerRequests,
   submitReviewerRequestDecision,
   fetchReviewerObservations,
+  fetchReviewerObservationAttachments,
+  fetchReviewerObservationPhotoBlobUrl,
   submitReviewerObservationDecision,
   PublicRequestItem,
   ReviewerObservationItem,
+  ObservationAttachmentDto,
 } from '../api/citizen';
 import {
   CoordinationSummary,
@@ -37,6 +40,10 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [tab, setTab] = useState<'requests' | 'observations'>('requests');
   const [requests, setRequests] = useState<PublicRequestItem[]>([]);
   const [observations, setObservations] = useState<ReviewerObservationItem[]>([]);
+  const [obsPhotos, setObsPhotos] = useState<
+    Record<string, Array<ObservationAttachmentDto & { previewUrl?: string }>>
+  >({});
+  const [obsActionNotes, setObsActionNotes] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [stateFilter, setStateFilter] = useState('ALL');
@@ -67,7 +74,31 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         fetchReviewerObservations(),
       ]);
       setRequests(reqRes.content || []);
-      setObservations(obsRes.content || []);
+      const obsList = obsRes.content || [];
+      setObservations(obsList);
+      obsList.forEach(async (o) => {
+        try {
+          const atts = await fetchReviewerObservationAttachments(o.id);
+          if (atts.length > 0) {
+            const withUrls = await Promise.all(
+              atts.map(async (att) => {
+                try {
+                  const isImg = /^(image\/|png|jpg|jpeg|webp|gif)/i.test(att.mimeType || '');
+                  const previewUrl = isImg
+                    ? await fetchReviewerObservationPhotoBlobUrl(o.id, att.id)
+                    : undefined;
+                  return { ...att, previewUrl };
+                } catch {
+                  return att;
+                }
+              })
+            );
+            setObsPhotos((prev) => ({ ...prev, [o.id]: withUrls }));
+          }
+        } catch {
+          // ignore attachment fetch failure
+        }
+      });
       try {
         const fu = await fetchPendingAttentionFollowups();
         setPendingFollowups(fu);
@@ -117,15 +148,30 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     }
   };
 
-  const handleObservationAction = async (id: string, status: string, moderationStatus: string) => {
+  const handleObservationAction = async (
+    obs: ReviewerObservationItem,
+    status: string,
+    moderationStatus: string
+  ) => {
     setFeedback(null);
+    setError(null);
+    const note = (obsActionNotes[obs.id] || '').trim();
+    if (status === 'ACTION_INITIATED' && note.length < 5) {
+      setError('Please enter the inspection/field action taken (at least 5 characters) before initiating action.');
+      return;
+    }
+    if (status === 'VERIFIED' && obs.status !== 'ACTION_INITIATED' && note.length < 5) {
+      setError('Take action first (or enter verification/resolution action remarks) before verifying this observation.');
+      return;
+    }
     try {
-      await submitReviewerObservationDecision(id, {
+      await submitReviewerObservationDecision(obs.id, {
         status,
         moderationStatus,
-        reviewerNotePrivate: `Reviewed via Officer Queue: ${status}`,
+        reviewerNotePrivate: note || obs.reviewerNotePrivate || `Officer action recorded: ${status}`,
       });
-      setFeedback(`Updated observation ${id} to ${status}.`);
+      setFeedback(`Updated observation ${obs.referenceId} to ${status}.`);
+      setObsActionNotes((prev) => ({ ...prev, [obs.id]: '' }));
       loadQueue();
     } catch {
       setError('Failed to record observation decision.');
@@ -889,33 +935,119 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           {observations.length === 0 ? (
             <div className="p-6 text-base text-[#486581]">No ground observations waiting for review.</div>
           ) : (
-            observations.map((obs) => (
-              <div key={obs.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="font-mono text-sm font-semibold text-[#102A43]">{obs.referenceId}</div>
-                  <div className="text-base text-[#102A43]">{obs.description}</div>
-                  <div className="text-sm text-[#486581]">
-                    {obs.observationCategory} • Status: {obs.status}
+            observations.map((obs) => {
+              const attachments = obsPhotos[obs.id] || [];
+              const actionTaken = obs.status === 'ACTION_INITIATED' || obs.status === 'VERIFIED';
+              return (
+                <div key={obs.id} className="p-5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="space-y-1.5 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-[#102A43]">{obs.referenceId}</span>
+                        <span className="px-2 py-0.5 rounded bg-[#E8EEEF] text-[#102A43] text-xs font-medium">
+                          {obs.observationCategory}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                            obs.status === 'VERIFIED'
+                              ? 'bg-[#E8EFEA] text-[#264839]'
+                              : obs.status === 'ACTION_INITIATED'
+                              ? 'bg-[#EFF5FD] text-[#0755B8]'
+                              : 'bg-[#FEF3C7] text-[#B45309]'
+                          }`}
+                        >
+                          {obs.status}
+                        </span>
+                      </div>
+                      <div className="text-base text-[#102A43]">{obs.description}</div>
+                      {obs.reviewerNotePrivate && (
+                        <div className="text-xs text-[#0F6E6A] bg-[#F0FDF4] border border-[#BBF7D0] rounded px-2.5 py-1.5">
+                          <strong>Officer Action Log:</strong> {obs.reviewerNotePrivate}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Uploaded Citizen Photo Preview */}
+                    {attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2 shrink-0">
+                        {attachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="border border-[#D9E2E3] rounded-lg p-1.5 bg-[#FAF8F5] text-center"
+                          >
+                            {att.previewUrl ? (
+                              <a href={att.previewUrl} target="_blank" rel="noreferrer" title="Open full photo">
+                                <img
+                                  src={att.previewUrl}
+                                  alt={att.originalFilename}
+                                  className="h-24 w-32 object-cover rounded border border-[#D9E2E3]"
+                                />
+                              </a>
+                            ) : (
+                              <div className="text-xs text-[#486581] px-2 py-3">{att.originalFilename}</div>
+                            )}
+                            <div className="text-[10px] text-[#486581] mt-1 max-w-[128px] truncate">
+                              {att.originalFilename}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Step 1: Take Action / Assign Inspection -> Step 2: Verify After Action */}
+                  {obs.status !== 'VERIFIED' && obs.status !== 'REJECTED' && (
+                    <div className="bg-[#F7F9F8] border border-[#D9E2E3] rounded-lg p-3 space-y-2">
+                      <div className="text-xs font-semibold text-[#102A43]">
+                        Officer Action &amp; Verification Workflow
+                      </div>
+                      <div className="flex flex-col md:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={obsActionNotes[obs.id] || ''}
+                          onChange={(e) =>
+                            setObsActionNotes((prev) => ({ ...prev, [obs.id]: e.target.value }))
+                          }
+                          placeholder="Describe action taken (e.g., Field engineer dispatched / board installed / progress checked)..."
+                          className="flex-1 civic-input px-3 py-1.5 text-xs bg-white"
+                        />
+                        <div className="flex flex-wrap gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleObservationAction(obs, 'ACTION_INITIATED', 'PENDING_MODERATION')
+                            }
+                            className="px-3 py-1.5 rounded-[6px] bg-[#0755B8] text-white text-xs font-semibold"
+                          >
+                            1. Take Action / Dispatch Field Check
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleObservationAction(obs, 'VERIFIED', 'APPROVED_PUBLIC')}
+                            disabled={!actionTaken && (obsActionNotes[obs.id] || '').trim().length < 5}
+                            title={
+                              actionTaken
+                                ? 'Mark verified after action'
+                                : 'Take action first or enter action remarks to verify'
+                            }
+                            className="px-3 py-1.5 rounded-[6px] bg-[#0F6E6A] text-white text-xs font-semibold disabled:opacity-45"
+                          >
+                            2. Verify (After Action)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleObservationAction(obs, 'REJECTED', 'REJECTED')}
+                            className="px-3 py-1.5 rounded-[6px] border border-[#D9E2E3] bg-white text-[#874532] text-xs font-medium"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleObservationAction(obs.id, 'VERIFIED', 'APPROVED_PUBLIC')}
-                    className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] text-white text-sm font-medium"
-                  >
-                    Verify
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleObservationAction(obs.id, 'REJECTED', 'REJECTED')}
-                    className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-sm font-medium"
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </section>
       )}

@@ -1,11 +1,14 @@
 package com.nirikshan.citizen.controller;
 
 import com.nirikshan.citizen.dto.CitizenDtos.*;
+import com.nirikshan.citizen.dto.CitizenDtos.PublicAttachmentDto;
 import com.nirikshan.citizen.service.CitizenObservationService;
 import com.nirikshan.citizen.service.JanAavashyaktaService;
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -74,6 +77,27 @@ public class CitizenReviewController {
             @RequestParam(defaultValue = "20") int size) {
         ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveCallerScope(authentication);
         return ResponseEntity.ok(observationService.listForReviewer(scope, status, page, size));
+    }
+
+    @GetMapping("/observations/{observationId}/attachments")
+    public ResponseEntity<java.util.List<PublicAttachmentDto>> listObservationAttachments(
+            Authentication authentication,
+            @PathVariable UUID observationId) {
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveCallerScope(authentication);
+        return ResponseEntity.ok(observationService.listAttachmentsForReviewer(observationId, scope));
+    }
+
+    @GetMapping("/observations/{observationId}/attachments/{attachmentId}/file")
+    public ResponseEntity<byte[]> downloadObservationAttachment(
+            Authentication authentication,
+            @PathVariable UUID observationId,
+            @PathVariable UUID attachmentId) {
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveCallerScope(authentication);
+        var file = observationService.loadAttachmentFileForReviewer(observationId, attachmentId, scope);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.filename() + "\"")
+                .contentType(MediaType.parseMediaType(file.mimeType()))
+                .body(file.bytes());
     }
 
     @PostMapping("/observations/{observationId}/decision")

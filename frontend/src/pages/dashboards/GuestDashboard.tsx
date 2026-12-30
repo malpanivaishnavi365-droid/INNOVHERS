@@ -6,7 +6,6 @@ import {
   calculateCategoryStats,
   fetchPublicProjectsList,
 } from '../../data/publicProjects';
-import { CitizenAiLabSection } from '../../components/CitizenAiLabSection';
 
 interface GuestDashboardProps {
   onNavigateToMap: () => void;
@@ -432,9 +431,6 @@ export const GuestDashboard: React.FC<GuestDashboardProps> = ({
             )}
           </div>
         </section>
-
-        {/* Citizen AI Verification Lab preserved */}
-        <CitizenAiLabSection />
       </div>
     </div>
   );

@@ -37,6 +37,7 @@ export const DataImportPage: React.FC = () => {
   const [commitResult, setCommitResult] = useState<ImportCommitResponse | null>(null);
   const [locationResult, setLocationResult] = useState<LocationImportResult | null>(null);
   const [batches, setBatches] = useState<ImportBatchSummaryDto[]>([]);
+  const [showManualMapping, setShowManualMapping] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +54,7 @@ export const DataImportPage: React.FC = () => {
     loadBatches();
   }, []);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     setPreview(null);
     setCommitResult(null);
@@ -80,6 +81,24 @@ export const DataImportPage: React.FC = () => {
     }
     setSelectedFile(file);
     setMapping({});
+    if (importMode === 'PROJECT_TABULAR') {
+      setLoading(true);
+      setError(null);
+      setCommitResult(null);
+      try {
+        const res = await previewDatasetImport(file, {});
+        setPreview(res);
+        setMapping(res.appliedMapping || {});
+      } catch (err: any) {
+        setError(
+          err?.response?.data?.message ||
+            err?.message ||
+            'Failed to auto-recognize uploaded dataset.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
   };
 
   const handlePreview = async (customMapping?: Record<string, string>) => {
@@ -120,6 +139,34 @@ export const DataImportPage: React.FC = () => {
       loadBatches();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Import commit failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAutoVerifyAndPublish = async () => {
+    if (!selectedFile || importMode !== 'PROJECT_TABULAR') return;
+    setLoading(true);
+    setError(null);
+    setCommitResult(null);
+    try {
+      let currentPreview = preview;
+      let currentMapping = mapping;
+      if (!currentPreview) {
+        currentPreview = await previewDatasetImport(selectedFile, {});
+        setPreview(currentPreview);
+        currentMapping = currentPreview.appliedMapping || {};
+        setMapping(currentMapping);
+      }
+      if (currentPreview.errorRows > 0) {
+        setError(`Found ${currentPreview.errorRows} validation error(s). Please review the preview below before publishing.`);
+        return;
+      }
+      const res = await commitDatasetImport(selectedFile, sourceSystem, currentMapping);
+      setCommitResult(res);
+      loadBatches();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Automated AI verification & Citizen Portal upload failed.');
     } finally {
       setLoading(false);
     }
@@ -227,15 +274,26 @@ export const DataImportPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           {importMode === 'PROJECT_TABULAR' ? (
-            <button
-              type="button"
-              disabled={!selectedFile || loading}
-              onClick={() => handlePreview()}
-              className="px-4 py-2 rounded-lg bg-[#315B48] hover:bg-[#264839] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>{loading ? 'Analyzing File...' : 'Parse & Preview Mapping'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={!selectedFile || loading}
+                onClick={handleAutoVerifyAndPublish}
+                className="px-4 py-2 rounded-lg bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-bold disabled:opacity-50 inline-flex items-center gap-2"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{loading ? 'Verifying & Publishing...' : 'AI Auto-Verify & Publish to Citizen Portal'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!selectedFile || loading}
+                onClick={() => handlePreview()}
+                className="px-4 py-2 rounded-lg border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43] font-semibold disabled:opacity-50 inline-flex items-center gap-2"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Re-Scan Mapping</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -307,38 +365,68 @@ export const DataImportPage: React.FC = () => {
           )}
 
           <div className="space-y-2">
-            <div className="font-semibold text-[#343A35]">Map Uploaded Columns to NIRIKSHAN Fields</div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {preview.detectedHeaders.map((header) => (
-                <div key={header} className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-[#343A35] truncate" title={header}>
-                    {header}
-                  </span>
-                  <select
-                    value={mapping[header] || ''}
-                    onChange={(e) => {
-                      const next = { ...mapping, [header]: e.target.value };
-                      if (!e.target.value) delete next[header];
-                      setMapping(next);
-                    }}
-                    className="bg-white border border-[#E5E1D7] rounded px-2 py-1 text-[11px] max-w-[180px]"
-                  >
-                    {TARGET_NIRIKSHAN_FIELDS.map((f) => (
-                      <option key={f.value || 'ignore'} value={f.value}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold text-[#343A35]">
+                AI Auto-Recognized Schema Mapping ({Object.keys(mapping).length} of {preview.detectedHeaders.length} columns mapped)
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowManualMapping((v) => !v)}
+                className="px-2.5 py-1 rounded border border-[#E5E1D7] bg-[#FAF8F5] text-[11px] font-semibold text-[#343A35] hover:bg-[#F1EEE7]"
+              >
+                {showManualMapping ? 'Hide Manual Editor' : 'Edit Mapping'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => handlePreview(mapping)}
-              className="px-3 py-1.5 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] font-semibold text-[#343A35]"
-            >
-              Re-Validate Mapping
-            </button>
+            {!showManualMapping ? (
+              <div className="flex flex-wrap gap-2">
+                {preview.detectedHeaders.map((header) => (
+                  <span
+                    key={header}
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-mono ${
+                      mapping[header]
+                        ? 'bg-[#EEF4F0] border-[#BCD2C4] text-[#264839]'
+                        : 'bg-[#FAF8F5] border-[#E5E1D7] text-[#5B635D]'
+                    }`}
+                  >
+                    {header} → {mapping[header] || 'ignored'}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {preview.detectedHeaders.map((header) => (
+                    <div key={header} className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg p-2.5 flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-[#343A35] truncate" title={header}>
+                        {header}
+                      </span>
+                      <select
+                        value={mapping[header] || ''}
+                        onChange={(e) => {
+                          const next = { ...mapping, [header]: e.target.value };
+                          if (!e.target.value) delete next[header];
+                          setMapping(next);
+                        }}
+                        className="bg-white border border-[#E5E1D7] rounded px-2 py-1 text-[11px] max-w-[180px]"
+                      >
+                        {TARGET_NIRIKSHAN_FIELDS.map((f) => (
+                          <option key={f.value || 'ignore'} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePreview(mapping)}
+                  className="px-3 py-1.5 rounded-lg bg-[#FAF8F5] border border-[#E5E1D7] font-semibold text-[#343A35]"
+                >
+                  Re-Validate Mapping
+                </button>
+              </>
+            )}
           </div>
 
           {preview.errors.length > 0 && (

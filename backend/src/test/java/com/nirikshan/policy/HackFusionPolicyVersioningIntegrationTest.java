@@ -2,9 +2,11 @@ package com.nirikshan.policy;
 
 import com.nirikshan.citizen.entity.CitizenDevelopmentRequest;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
+import com.nirikshan.citizen.service.JanAavashyaktaService;
 import com.nirikshan.policy.dto.PolicyDtos.*;
 import com.nirikshan.policy.service.LivePolicyService;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +47,9 @@ class HackFusionPolicyVersioningIntegrationTest {
 
     @Autowired
     private CitizenDevelopmentRequestRepository requestRepository;
+
+    @Autowired
+    private JanAavashyaktaService janAavashyaktaService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -244,6 +249,65 @@ class HackFusionPolicyVersioningIntegrationTest {
         jdbcTemplate.update("UPDATE grievance_category_registry SET dataset_version = 'HACKFUSION_V1'");
         jdbcTemplate.update("DELETE FROM policy_versions WHERE version_id <> 'V1'");
         jdbcTemplate.update("DELETE FROM citizen_development_requests WHERE reference_id IN (?, ?)", openRef, closedRef);
+    }
+
+    @Test
+    void citizenOwnerCanSubmitOnlyMissingPolicyFieldsOnExistingGrievanceWithoutCreatingDuplicate() throws Exception {
+        policyService.ensureBaselineV1Initialized();
+        String ref = "JA-EXT01-MF-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String rawTrackingToken = "track-secret-" + UUID.randomUUID();
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        byte[] digest = md.digest(rawTrackingToken.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest) hex.append(String.format("%02x", b));
+
+        OffsetDateTime originalCreated = OffsetDateTime.of(2026, 12, 20, 9, 30, 0, 0, ZoneOffset.UTC);
+        CitizenDevelopmentRequest req = new CitizenDevelopmentRequest();
+        req.setReferenceId(ref);
+        req.setTrackingTokenHash(hex.toString());
+        req.setTitle("Missing policy field grievance");
+        req.setCategory("DRINKING_WATER");
+        req.setCategoryId("C003");
+        req.setState("Maharashtra");
+        req.setDistrict("Nanded");
+        req.setBlockTaluka("Nanded");
+        req.setVillageLocality("Taroda");
+        req.setDescription("Pipeline leakage reported earlier.");
+        req.setReasonForNeed("Water supply disrupted.");
+        req.setStatus("SUBMITTED");
+        req.setPolicyVersionId("V1");
+        req.setMissingOrInvalidFields("recurring");
+        req.setIntakeAnswersJson("{\"landmark\":\"Near School\"}");
+        req.setCreatedAt(originalCreated);
+        CitizenDevelopmentRequest saved = requestRepository.save(req);
+
+        long countBefore = requestRepository.count();
+
+        // Unauthorized caller rejected
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                janAavashyaktaService.submitMissingPolicyFields(ref, "wrong-token", null, "{\"recurring\":true}")
+        ).isInstanceOf(AccessDeniedException.class);
+
+        // Authorized owner fetches only missing fields
+        var statusBefore = janAavashyaktaService.getMissingPolicyFields(ref, rawTrackingToken, null);
+        assertThat(statusBefore.missingFieldIds()).containsExactly("recurring");
+        assertThat(statusBefore.missingFields()).hasSize(1);
+
+        // Authorized owner submits missing fields -> updates same grievance, preserves ID & createdAt
+        var updated = janAavashyaktaService.submitMissingPolicyFields(
+                ref, rawTrackingToken, null, "{\"recurring\":true}"
+        );
+        assertThat(updated.updated()).isTrue();
+        assertThat(updated.missingFieldIds()).isEmpty();
+        assertThat(updated.intakeAnswersJson()).contains("landmark").contains("recurring");
+
+        CitizenDevelopmentRequest after = requestRepository.findByReferenceId(ref).orElseThrow();
+        assertThat(after.getId()).isEqualTo(saved.getId());
+        assertThat(after.getMissingOrInvalidFields()).isNull();
+        assertThat(after.getCreatedAt()).isEqualTo(originalCreated);
+        assertThat(requestRepository.count()).isEqualTo(countBefore);
+
+        jdbcTemplate.update("DELETE FROM citizen_development_requests WHERE reference_id = ?", ref);
     }
 
     private Map<String, Object> importFolder(String folder, boolean activate, String notes) throws Exception {

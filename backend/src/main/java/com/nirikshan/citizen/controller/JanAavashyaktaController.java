@@ -66,6 +66,36 @@ public class JanAavashyaktaController {
         return ResponseEntity.ok(service.trackRequest(referenceId, token));
     }
 
+    public record MissingFieldsPayload(
+            String trackingToken,
+            String answersJson
+    ) {}
+
+    @GetMapping("/{referenceId}/missing-fields")
+    public ResponseEntity<JanAavashyaktaService.MissingFieldsStatusDto> getMissingFields(
+            @PathVariable String referenceId,
+            @RequestHeader(value = "X-Tracking-Token", required = false) String trackingToken,
+            @RequestHeader(value = "X-Citizen-Session", required = false) String citizenSessionToken) {
+        return ResponseEntity.ok(service.getMissingPolicyFields(referenceId, trackingToken, citizenSessionToken));
+    }
+
+    @PostMapping("/{referenceId}/missing-fields")
+    public ResponseEntity<JanAavashyaktaService.MissingFieldsStatusDto> submitMissingFields(
+            @PathVariable String referenceId,
+            @RequestHeader(value = "X-Tracking-Token", required = false) String headerTrackingToken,
+            @RequestHeader(value = "X-Citizen-Session", required = false) String citizenSessionToken,
+            @RequestBody MissingFieldsPayload payload) {
+        String token = (payload != null && payload.trackingToken() != null && !payload.trackingToken().isBlank())
+                ? payload.trackingToken()
+                : headerTrackingToken;
+        return ResponseEntity.ok(service.submitMissingPolicyFields(
+                referenceId,
+                token,
+                citizenSessionToken,
+                payload != null ? payload.answersJson() : null
+        ));
+    }
+
     @PostMapping("/{referenceId}/support")
     public ResponseEntity<SupportResponseDto> supportRequest(
             @PathVariable String referenceId,

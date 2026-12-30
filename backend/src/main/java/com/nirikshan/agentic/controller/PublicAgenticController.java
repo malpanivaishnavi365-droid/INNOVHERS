@@ -1,5 +1,6 @@
 package com.nirikshan.agentic.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.nirikshan.agentic.entity.CitizenDisputeRecord;
 import com.nirikshan.agentic.service.AgenticGovernanceService;
 import com.nirikshan.agentic.service.AgenticGovernanceService.ConfirmIntakeDto;
@@ -9,6 +10,7 @@ import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmD
 import com.nirikshan.agentic.service.AgenticGovernanceService.ResolutionConfirmResult;
 import com.nirikshan.agentic.service.AgenticGovernanceService.SanitizedTraceDto;
 import com.nirikshan.agentic.service.PublicDisputeRateLimiter;
+import com.nirikshan.agentic.service.VoiceConversationService;
 import com.nirikshan.agentic.service.VoiceTranscriptionService;
 import com.nirikshan.agentic.service.VoiceTranscriptionService.TranscribeRequest;
 import com.nirikshan.agentic.service.VoiceTranscriptionService.TranscribeResponse;
@@ -33,19 +35,32 @@ public class PublicAgenticController {
     private final AgenticGovernanceService service;
     private final PublicDisputeRateLimiter disputeRateLimiter;
     private final VoiceTranscriptionService voiceTranscriptionService;
+    private final VoiceConversationService voiceConversationService;
 
     public PublicAgenticController(
             AgenticGovernanceService service,
             PublicDisputeRateLimiter disputeRateLimiter,
-            VoiceTranscriptionService voiceTranscriptionService) {
+            VoiceTranscriptionService voiceTranscriptionService,
+            VoiceConversationService voiceConversationService) {
         this.service = service;
         this.disputeRateLimiter = disputeRateLimiter;
         this.voiceTranscriptionService = voiceTranscriptionService;
+        this.voiceConversationService = voiceConversationService;
     }
 
     @PostMapping("/transcribe")
     public ResponseEntity<TranscribeResponse> transcribeCitizenVoice(@RequestBody TranscribeRequest dto) {
         return ResponseEntity.ok(voiceTranscriptionService.transcribe(dto));
+    }
+
+    @PostMapping("/tts")
+    public ResponseEntity<JsonNode> synthesizeAssistantVoice(@RequestBody Map<String, Object> dto) {
+        return ResponseEntity.ok(voiceConversationService.synthesizeSpeech(dto));
+    }
+
+    @PostMapping("/voice-conversation/turn")
+    public ResponseEntity<JsonNode> runVoiceConversationTurn(@RequestBody Map<String, Object> dto) {
+        return ResponseEntity.ok(voiceConversationService.processConversationTurn(dto));
     }
 
     @PostMapping("/disputes")
