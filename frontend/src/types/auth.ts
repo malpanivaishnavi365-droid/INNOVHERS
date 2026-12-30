@@ -34,13 +34,13 @@ export const PRESET_USERS: Record<string, UserProfile> = {
   },
   reviewer_varanasi: {
     id: 'usr-reviewer-varanasi',
-    name: 'District Reviewer (Varanasi)',
+    name: 'District Reviewer',
     role: 'DISTRICT_REVIEWER',
     state: 'Uttar Pradesh',
     district: 'Varanasi',
     nationwideAccess: false,
     token: 'mock-jwt-reviewer-varanasi',
-    badge: 'District: Varanasi, UP',
+    badge: 'District Review & Approval',
   },
   reviewer_gorakhpur: {
     id: 'usr-reviewer-gorakhpur',
@@ -74,13 +74,13 @@ export const PRESET_USERS: Record<string, UserProfile> = {
   },
   inspector_water_sbn: {
     id: 'usr-inspector-water-sbn',
-    name: 'Water Inspector (Sambhajinagar)',
+    name: 'Field Inspector',
     role: 'FIELD_INSPECTOR',
     state: 'Maharashtra',
-    district: 'Sambhajinagar',
+    district: 'Nanded',
     nationwideAccess: false,
     token: 'mock-jwt-inspector-water-sbn',
-    badge: 'WATER: Sambhajinagar, MH',
+    badge: 'Field Verification • Select State & District',
   },
   inspector_water_ahm: {
     id: 'usr-inspector-water-ahm',

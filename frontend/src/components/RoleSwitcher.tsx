@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PRESET_USERS, UserProfile } from '../types/auth';
 import { getActiveUser, setActiveUser } from '../api/client';
-import { Shield, ChevronDown, ChevronRight, ArrowLeft, Check } from 'lucide-react';
+import { Shield, ChevronDown, ArrowLeft, Check } from 'lucide-react';
 
 export const RoleSwitcher: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<UserProfile>(getActiveUser());
@@ -102,11 +102,11 @@ export const RoleSwitcher: React.FC = () => {
                   )}
                 </button>
 
-                {/* 3. District Reviewer (Varanasi) */}
+                {/* 3. District Reviewer (Single direct option) */}
                 <button
                   onClick={() => handleSelect(reviewerVaranasi)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === reviewerVaranasi.id
+                    currentUser.id === reviewerVaranasi.id || currentUser.id === reviewerGorakhpur.id
                       ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
                       : 'hover:bg-[#FAF8F5] text-[#343A35]'
                   }`}
@@ -115,32 +115,14 @@ export const RoleSwitcher: React.FC = () => {
                     <div className="font-semibold text-[#343A35]">{reviewerVaranasi.name}</div>
                     <div className="text-[11px] text-[#5B635D]">{reviewerVaranasi.badge}</div>
                   </div>
-                  {currentUser.id === reviewerVaranasi.id && (
+                  {(currentUser.id === reviewerVaranasi.id || currentUser.id === reviewerGorakhpur.id) && (
                     <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
                   )}
                 </button>
 
-                {/* 4. District Reviewer (Gorakhpur) */}
+                {/* 5. Field Inspector (Single direct option; State & District selected inside console) */}
                 <button
-                  onClick={() => handleSelect(reviewerGorakhpur)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                    currentUser.id === reviewerGorakhpur.id
-                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
-                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[#343A35]">{reviewerGorakhpur.name}</div>
-                    <div className="text-[11px] text-[#5B635D]">{reviewerGorakhpur.badge}</div>
-                  </div>
-                  {currentUser.id === reviewerGorakhpur.id && (
-                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
-                  )}
-                </button>
-
-                {/* 5. Field Inspector (Single first-level option opening submenu) */}
-                <button
-                  onClick={() => setView('field_inspectors')}
+                  onClick={() => handleSelect(PRESET_USERS.inspector_water_sbn)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
                     isCurrentInspector
                       ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
@@ -157,12 +139,11 @@ export const RoleSwitcher: React.FC = () => {
                       )}
                     </div>
                     <div className="text-[11px] text-[#5B635D]">
-                      {isCurrentInspector ? currentUser.name : `Select Field Inspector Jurisdiction (${fieldInspectors.length})`}
+                      Select State &amp; District inside console
                     </div>
                   </div>
                   <div className="flex items-center gap-1 text-[#315B48]">
                     {isCurrentInspector && <Check className="h-3.5 w-3.5" />}
-                    <ChevronRight className="h-4 w-4 text-[#858D86]" />
                   </div>
                 </button>
               </div>

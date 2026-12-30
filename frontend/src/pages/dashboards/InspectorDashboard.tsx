@@ -14,6 +14,7 @@ import { useActiveUser } from '../../hooks/useActiveUser';
 import { apiClient } from '../../api/client';
 import { compareAssignmentEvidence, EvidenceAssessmentItem } from '../../api/evidence';
 import { CameraPhotoCapture, CapturedPhotoPayload } from '../../components/CameraPhotoCapture';
+import { BUILTIN_ADMIN_LOCATIONS, getDistrictsForState, getStates } from '../../data/adminLocations';
 import {
   getOfflineDrafts,
   saveOfflineDraft,
@@ -62,6 +63,21 @@ interface AssignmentComplaintDetails {
   evidenceRefs: string[];
 }
 
+interface DistrictWorkItem {
+  requestId: string;
+  referenceId: string;
+  title: string;
+  category: string;
+  state: string;
+  district: string;
+  villageLocality: string;
+  status: string;
+  assignedDepartmentCode?: string | null;
+  assignmentId?: string | null;
+  inspectorActorRef?: string | null;
+  assignmentStatus: string;
+}
+
 export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNavigateToMap }) => {
   const user = useActiveUser();
   const [assignments, setAssignments] = useState<BackendAssignment[]>([]);
@@ -85,6 +101,43 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   const [submittedNote, setSubmittedNote] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [complaintDetails, setComplaintDetails] = useState<AssignmentComplaintDetails | null>(null);
+  const [filterState, setFilterState] = useState<string>(() => user.state || 'Maharashtra');
+  const [filterDistrict, setFilterDistrict] = useState<string>(() => user.district || 'Nanded');
+  const [districtWork, setDistrictWork] = useState<DistrictWorkItem[]>([]);
+  const [districtLoading, setDistrictLoading] = useState<boolean>(false);
+
+  const availableStates = getStates(BUILTIN_ADMIN_LOCATIONS);
+  const availableDistricts = filterState ? getDistrictsForState(BUILTIN_ADMIN_LOCATIONS, filterState) : [];
+
+  const loadDistrictWork = async (st: string, dist: string) => {
+    setDistrictLoading(true);
+    try {
+      const res = await apiClient.get<DistrictWorkItem[]>('/routing/district-work', {
+        params: {
+          state: st || undefined,
+          district: dist || undefined,
+        },
+      });
+      setDistrictWork(res.data || []);
+    } catch {
+      setDistrictWork([]);
+    } finally {
+      setDistrictLoading(false);
+    }
+  };
+
+  const handleClaimAndInspect = async (item: DistrictWorkItem) => {
+    setLoadError(null);
+    setSubmitError(null);
+    try {
+      const res = await apiClient.post<BackendAssignment>(`/routing/district-work/${item.requestId}/claim`);
+      await loadAssignments();
+      setSelectedAssignment(res.data.id);
+      await loadDistrictWork(filterState, filterDistrict);
+    } catch (err: any) {
+      setSubmitError(err?.response?.data?.message || 'Unable to claim this district complaint for inspection.');
+    }
+  };
 
   const loadAssignments = async () => {
     setLoading(true);
@@ -113,6 +166,10 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
     window.addEventListener('nirikshan_user_changed', loadAssignments);
     return () => window.removeEventListener('nirikshan_user_changed', loadAssignments);
   }, []);
+
+  useEffect(() => {
+    void loadDistrictWork(filterState, filterDistrict);
+  }, [filterState, filterDistrict]);
 
   const activeSite = assignments.find((a) => a.id === selectedAssignment) || assignments[0] || null;
 
@@ -334,6 +391,92 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           </button>
         </div>
       )}
+
+      {/* State & District Worklist Filter */}
+      <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#17365D]">
+              District Complaints &amp; Field Works ({districtWork.length})
+            </h3>
+            <p className="text-xs text-[#64748B]">
+              Select any State &amp; District to view active complaints and inspect/submit field verification directly.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <select
+              value={filterState}
+              onChange={(e) => {
+                setFilterState(e.target.value);
+                setFilterDistrict('');
+              }}
+              className="bg-[#FAF8F5] border border-[#DCE3EC] rounded px-2.5 py-1.5 text-[#17365D]"
+              aria-label="Filter by State"
+            >
+              <option value="">All States</option>
+              {availableStates.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            <select
+              value={filterDistrict}
+              onChange={(e) => setFilterDistrict(e.target.value)}
+              className="bg-[#FAF8F5] border border-[#DCE3EC] rounded px-2.5 py-1.5 text-[#17365D]"
+              aria-label="Filter by District"
+            >
+              <option value="">All Districts</option>
+              {availableDistricts.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+              {filterDistrict && !availableDistricts.includes(filterDistrict) && (
+                <option value={filterDistrict}>{filterDistrict}</option>
+              )}
+            </select>
+            <button
+              type="button"
+              onClick={() => loadDistrictWork(filterState, filterDistrict)}
+              className="px-2.5 py-1.5 border border-[#DCE3EC] rounded bg-white hover:bg-[#F8FAFC] text-[#17365D] font-semibold"
+            >
+              {districtLoading ? 'Loading...' : 'Refresh'}
+            </button>
+          </div>
+        </div>
+        {districtWork.length === 0 ? (
+          <div className="text-xs text-[#64748B]">
+            No complaints found in {filterDistrict || 'selected district'} ({filterState || 'All States'}).
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] border border-[#DCE3EC] rounded-md max-h-64 overflow-y-auto">
+            {districtWork.map((item) => (
+              <div key={item.requestId} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-[#0755B8]">{item.referenceId}</span>
+                    <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-[#334155] font-medium">
+                      {item.category}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] font-medium">
+                      {item.status}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-[#17365D] mt-0.5">{item.title}</div>
+                  <div className="text-[11px] text-[#64748B]">
+                    {item.villageLocality}, {item.district}, {item.state}
+                    {item.inspectorActorRef ? ` • Assigned: ${item.inspectorActorRef}` : ' • Ready for inspection'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleClaimAndInspect(item)}
+                  className="px-3 py-1.5 rounded bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-semibold shrink-0"
+                >
+                  Inspect &amp; Submit Photo
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Assigned Site Visit Cards */}
       <div className="space-y-3">

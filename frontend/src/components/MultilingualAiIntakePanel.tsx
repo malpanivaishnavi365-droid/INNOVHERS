@@ -59,6 +59,53 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
   const lastRecordedBlobRef = React.useRef<Blob | null>(null);
   const timerRef = React.useRef<number | null>(null);
   const audioMonitorRef = React.useRef<{ stop: () => void; hadSignal: () => boolean } | null>(null);
+  const speechRecognitionRef = React.useRef<any>(null);
+  const speechTranscriptRef = React.useRef<string>('');
+
+  const stopBrowserSpeechRecognition = React.useCallback(() => {
+    try {
+      speechRecognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    speechRecognitionRef.current = null;
+  }, []);
+
+  const startBrowserSpeechRecognition = React.useCallback((langCode: 'mr' | 'hi' | 'en') => {
+    speechTranscriptRef.current = '';
+    if (typeof window === 'undefined') return;
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
+    try {
+      const rec = new SpeechRec();
+      rec.lang = langCode === 'mr' ? 'mr-IN' : langCode === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (event: any) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          const piece = event.results[i]?.[0]?.transcript || '';
+          if (event.results[i].isFinal) {
+            finalTranscript += piece + ' ';
+          } else {
+            interimTranscript += piece;
+          }
+        }
+        const combined = `${finalTranscript}${interimTranscript}`.trim();
+        if (combined) {
+          speechTranscriptRef.current = combined;
+        }
+      };
+      rec.onerror = () => {
+        // Keep MediaRecorder running even if browser SpeechRecognition errors
+      };
+      rec.start();
+      speechRecognitionRef.current = rec;
+    } catch {
+      speechRecognitionRef.current = null;
+    }
+  }, []);
 
   const {
     language,
@@ -151,9 +198,46 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
     try {
       const res = await transcribeCitizenAudio(blob, language, durationSecs);
       if (targetSessionId !== sessionIdRef.current) return;
-      setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
+      if (res.status === 'TRANSCRIBED' && res.transcript) {
+        setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
+      } else if (speechTranscriptRef.current.trim()) {
+        const browserText = speechTranscriptRef.current.trim();
+        setIntakeState((prev) =>
+          applyTranscriptionResult(prev, targetSessionId, {
+            ...res,
+            status: 'TRANSCRIBED',
+            transcript: browserText,
+            detectedLanguage: res.detectedLanguage || language,
+            provider: 'browser-speech-fallback',
+            usedFallback: true,
+            message: `Transcribed via browser speech recognition (${language.toUpperCase()}).`,
+          })
+        );
+      } else {
+        setIntakeState((prev) => applyTranscriptionResult(prev, targetSessionId, res));
+      }
     } catch (err: any) {
       if (targetSessionId !== sessionIdRef.current) return;
+      const browserText = speechTranscriptRef.current.trim();
+      if (browserText) {
+        setIntakeState((prev) =>
+          applyTranscriptionResult(prev, targetSessionId, {
+            traceId: `browser-${Date.now()}`,
+            status: 'TRANSCRIBED',
+            transcript: browserText,
+            detectedLanguage: language,
+            audioReferenceId: `AUD-WEB-${Date.now().toString(36).toUpperCase()}`,
+            mimeType: blob.type || 'audio/webm',
+            byteLength: blob.size,
+            provider: 'browser-speech-fallback',
+            model: 'WebSpeechAPI',
+            latencyMs: 0,
+            usedFallback: true,
+            message: `Transcribed via browser speech recognition (${language.toUpperCase()}).`,
+          })
+        );
+        return;
+      }
       const hostHint =
         typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
           ? 'http://127.0.0.1:8000'
@@ -226,6 +310,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         return;
       }
       startAudioMonitor(stream);
+      startBrowserSpeechRecognition(language);
       const preferredTypes = [
         'audio/webm;codecs=opus',
         'audio/webm',
@@ -260,6 +345,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         }
         audioMonitorRef.current?.stop();
         audioMonitorRef.current = null;
+        stopBrowserSpeechRecognition();
         stream.getTracks().forEach((t) => t.stop());
 
         const wasCancelled = cancelledSessionRef.current === newSessionId;

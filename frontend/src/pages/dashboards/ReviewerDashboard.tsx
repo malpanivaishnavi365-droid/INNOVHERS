@@ -18,6 +18,7 @@ import { fetchAnalyticsSummary } from '../../api/analytics';
 import { fetchProjects } from '../../api/projects';
 import { apiClient } from '../../api/client';
 import { useActiveUser } from '../../hooks/useActiveUser';
+import { BUILTIN_ADMIN_LOCATIONS, getDistrictsForState, getStates } from '../../data/adminLocations';
 
 interface PendingInspectionItem {
   updateId: string;
@@ -47,8 +48,11 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
   onNavigateToMap,
 }) => {
   const user = useActiveUser();
-  const activeDistrict = user.district || 'Varanasi';
-  const activeState = user.state || 'Uttar Pradesh';
+  const [activeState, setActiveState] = useState<string>(() => user.state || 'Maharashtra');
+  const [activeDistrict, setActiveDistrict] = useState<string>(() => user.district || 'Nanded');
+  const availableStates = getStates(BUILTIN_ADMIN_LOCATIONS);
+  const availableDistricts = activeState ? getDistrictsForState(BUILTIN_ADMIN_LOCATIONS, activeState) : [];
+  const [districtComplaints, setDistrictComplaints] = useState<any[]>([]);
 
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [districtProjects, setDistrictProjects] = useState<ProjectSummaryDto[]>([]);
@@ -87,6 +91,15 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
       setPendingInspections(res.data || []);
     } catch {
       setPendingInspections([]);
+    }
+
+    try {
+      const cw = await apiClient.get<any[]>('/routing/district-work', {
+        params: { state: activeState || undefined, district: activeDistrict || undefined },
+      });
+      setDistrictComplaints(cw.data || []);
+    } catch {
+      setDistrictComplaints([]);
     } finally {
       setLoading(false);
     }
@@ -113,7 +126,7 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
     loadData();
     window.addEventListener('nirikshan_user_changed', loadData);
     return () => window.removeEventListener('nirikshan_user_changed', loadData);
-  }, [activeDistrict]);
+  }, [activeState, activeDistrict]);
 
   const districtStats = summary?.districts?.find(
     (d) => d.district.toLowerCase() === activeDistrict.toLowerCase()
@@ -143,13 +156,77 @@ export const ReviewerDashboard: React.FC<ReviewerDashboardProps> = ({
             </p>
           </div>
         </div>
-        <button
-          onClick={loadData}
-          className="flex items-center space-x-1.5 text-xs font-semibold text-[#17365D] hover:text-[#0755B8] bg-[#F8FAFC] hover:bg-[#EFF5FD] px-3.5 py-2 rounded-md border border-[#DCE3EC] self-start sm:self-auto transition-colors"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Queue</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={activeState}
+            onChange={(e) => {
+              setActiveState(e.target.value);
+              setActiveDistrict('');
+            }}
+            className="bg-[#FAF8F5] border border-[#DCE3EC] rounded-md px-2.5 py-2 text-xs text-[#17365D]"
+            aria-label="Reviewer State"
+          >
+            <option value="">All States</option>
+            {availableStates.map((st) => (
+              <option key={st} value={st}>{st}</option>
+            ))}
+          </select>
+          <select
+            value={activeDistrict}
+            onChange={(e) => setActiveDistrict(e.target.value)}
+            className="bg-[#FAF8F5] border border-[#DCE3EC] rounded-md px-2.5 py-2 text-xs text-[#17365D]"
+            aria-label="Reviewer District"
+          >
+            <option value="">All Districts</option>
+            {availableDistricts.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+            {activeDistrict && !availableDistricts.includes(activeDistrict) && (
+              <option value={activeDistrict}>{activeDistrict}</option>
+            )}
+          </select>
+          <button
+            onClick={loadData}
+            className="flex items-center space-x-1.5 text-xs font-semibold text-[#17365D] hover:text-[#0755B8] bg-[#F8FAFC] hover:bg-[#EFF5FD] px-3.5 py-2 rounded-md border border-[#DCE3EC] transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Queue</span>
+          </button>
+        </div>
+      </div>
+
+      {/* District Citizen Complaints Overview */}
+      <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 shadow-sm space-y-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#17365D]">
+            Citizen Grievances in {activeDistrict || 'All Districts'} ({districtComplaints.length})
+          </h3>
+          <span className="text-[11px] text-[#64748B]">
+            Open Grievances tab in sidebar for Coordinate / Evidence / Escalations
+          </span>
+        </div>
+        {districtComplaints.length === 0 ? (
+          <div className="text-xs text-[#64748B]">
+            No citizen grievances found for {activeDistrict || 'all districts'} ({activeState || 'all states'}).
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] border border-[#DCE3EC] rounded-md max-h-56 overflow-y-auto text-xs">
+            {districtComplaints.map((c) => (
+              <div key={c.requestId} className="p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono font-bold text-[#0755B8] mr-2">{c.referenceId}</span>
+                  <span className="font-semibold text-[#17365D]">{c.title}</span>
+                  <div className="text-[11px] text-[#64748B]">
+                    {c.villageLocality}, {c.district} • {c.category}
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[#EFF5FD] text-[#0755B8] font-semibold">
+                  {c.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* District KPIs */}

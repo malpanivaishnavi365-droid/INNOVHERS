@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Search, GitFork } from 'lucide-react';
 import {
   fetchReviewerRequests,
@@ -19,6 +19,7 @@ import {
   fetchRequestEvidenceAssessments,
   submitEvidenceReviewDecision,
 } from '../api/evidence';
+import { BUILTIN_ADMIN_LOCATIONS, getDistrictsForState, getStates } from '../data/adminLocations';
 import {
   CitizenFollowupItem,
   createOfficerFollowup,
@@ -38,6 +39,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [observations, setObservations] = useState<ReviewerObservationItem[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [stateFilter, setStateFilter] = useState('ALL');
+  const [districtFilter, setDistrictFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [pendingFollowups, setPendingFollowups] = useState<CitizenFollowupItem[]>([]);
   const [followupBusy, setFollowupBusy] = useState(false);
@@ -52,6 +55,8 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [supportingDept, setSupportingDept] = useState('WATER');
   const [evidenceRef, setEvidenceRef] = useState<string | null>(null);
   const [evidenceAssessments, setEvidenceAssessments] = useState<EvidenceAssessmentItem[]>([]);
+  const coordPanelRef = useRef<HTMLElement | null>(null);
+  const evidencePanelRef = useRef<HTMLElement | null>(null);
 
   const loadQueue = async () => {
     setLoading(true);
@@ -132,6 +137,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     try {
       const summary = await fetchCoordinationSummary(referenceId);
       setCoordSummary(summary);
+      setTimeout(() => coordPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Unable to load department coordination details.');
     }
@@ -183,6 +189,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     try {
       const list = await fetchRequestEvidenceAssessments(referenceId);
       setEvidenceAssessments(list);
+      setTimeout(() => evidencePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Unable to load field evidence assessments.');
     }
@@ -225,9 +232,25 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         r.district?.toLowerCase().includes(q) ||
         r.villageLocality?.toLowerCase().includes(q);
       const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesState = stateFilter === 'ALL' || (r.state || '').toLowerCase() === stateFilter.toLowerCase();
+      const matchesDistrict = districtFilter === 'ALL' || (r.district || '').toLowerCase() === districtFilter.toLowerCase();
+      return matchesSearch && matchesStatus && matchesState && matchesDistrict;
     });
-  }, [requests, search, statusFilter]);
+  }, [requests, search, statusFilter, stateFilter, districtFilter]);
+
+  const stateOptions = useMemo(() => {
+    const fromData = requests.map((r) => r.state).filter(Boolean) as string[];
+    return Array.from(new Set([...getStates(BUILTIN_ADMIN_LOCATIONS), ...fromData])).sort();
+  }, [requests]);
+
+  const districtOptions = useMemo(() => {
+    const fromData = requests
+      .filter((r) => stateFilter === 'ALL' || (r.state || '').toLowerCase() === stateFilter.toLowerCase())
+      .map((r) => r.district)
+      .filter(Boolean) as string[];
+    const fromMaster = stateFilter !== 'ALL' ? getDistrictsForState(BUILTIN_ADMIN_LOCATIONS, stateFilter) : [];
+    return Array.from(new Set([...fromMaster, ...fromData])).sort();
+  }, [requests, stateFilter]);
 
   return (
     <div className="space-y-8 text-[#102A43]">
@@ -563,6 +586,31 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   />
                 </div>
                 <select
+                  value={stateFilter}
+                  onChange={(e) => {
+                    setStateFilter(e.target.value);
+                    setDistrictFilter('ALL');
+                  }}
+                  className="civic-input px-3 py-2 text-sm"
+                  aria-label="Filter by State"
+                >
+                  <option value="ALL">All states</option>
+                  {stateOptions.map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+                <select
+                  value={districtFilter}
+                  onChange={(e) => setDistrictFilter(e.target.value)}
+                  className="civic-input px-3 py-2 text-sm"
+                  aria-label="Filter by District"
+                >
+                  <option value="ALL">All districts</option>
+                  {districtOptions.map((dist) => (
+                    <option key={dist} value={dist}>{dist}</option>
+                  ))}
+                </select>
+                <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="civic-input px-3 py-2 text-sm"
@@ -656,7 +704,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           </section>
 
           {coordSummary && (
-            <section className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+            <section ref={coordPanelRef} className="bg-white border border-[#159D98] rounded-[10px] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9E2E3] pb-3">
                 <div>
                   <h2 className="text-lg font-semibold text-[#102A43]">
@@ -771,7 +819,7 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
           )}
 
           {evidenceRef && (
-            <section className="bg-white border border-[#D9E2E3] rounded-[10px] p-5 space-y-4">
+            <section ref={evidencePanelRef} className="bg-white border border-[#159D98] rounded-[10px] p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-[#D9E2E3] pb-3">
                 <div>
                   <h2 className="text-lg font-semibold text-[#102A43]">Field evidence &amp; anti-spoofing review: {evidenceRef}</h2>

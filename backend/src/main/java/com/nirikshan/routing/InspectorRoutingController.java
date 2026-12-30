@@ -62,6 +62,21 @@ public class InspectorRoutingController {
             String actorProvenance
     ) {}
 
+    public record DistrictWorkItemDto(
+            UUID requestId,
+            String referenceId,
+            String title,
+            String category,
+            String state,
+            String district,
+            String villageLocality,
+            String status,
+            String assignedDepartmentCode,
+            UUID assignmentId,
+            String inspectorActorRef,
+            String assignmentStatus
+    ) {}
+
     public record InspectorProfileDto(
             UUID id,
             String actorRef,
@@ -139,6 +154,90 @@ public class InspectorRoutingController {
                 List.of(DepartmentRoutingService.STATUS_ASSIGNED, "IN_PROGRESS", DepartmentRoutingService.STATUS_SUBMITTED)
         );
         return ResponseEntity.ok(items.stream().map(this::toDto).toList());
+    }
+
+    @GetMapping("/district-work")
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('FIELD_INSPECTOR', 'DISTRICT_REVIEWER', 'NIRIKSHAN_ADMIN')")
+    public ResponseEntity<List<DistrictWorkItemDto>> listDistrictWork(
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String district) {
+        if (requestRepository == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        String st = (state != null && !state.isBlank()) ? state.trim() : null;
+        String dist = (district != null && !district.isBlank()) ? district.trim() : null;
+        var page = requestRepository.findForJurisdiction(
+                st, dist, null, org.springframework.data.domain.PageRequest.of(0, 50));
+        List<DistrictWorkItemDto> out = new ArrayList<>();
+        for (CitizenDevelopmentRequest r : page.getContent()) {
+            List<CaseAssignment> existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", r.getId());
+            if (existing.isEmpty()) {
+                existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", r.getId());
+            }
+            CaseAssignment ca = existing.isEmpty() ? null : existing.get(0);
+            out.add(new DistrictWorkItemDto(
+                    r.getId(),
+                    r.getReferenceId(),
+                    r.getTitle(),
+                    r.getCategory(),
+                    r.getState(),
+                    r.getDistrict(),
+                    r.getVillageLocality(),
+                    r.getStatus(),
+                    r.getAssignedDepartmentCode(),
+                    ca != null ? ca.getId() : null,
+                    ca != null ? ca.getInspectorActorRef() : null,
+                    ca != null ? ca.getStatus() : "UNASSIGNED"
+            ));
+        }
+        return ResponseEntity.ok(out);
+    }
+
+    @PostMapping("/district-work/{requestId}/claim")
+    @Transactional
+    @PreAuthorize("hasRole('FIELD_INSPECTOR')")
+    public ResponseEntity<AssignmentDto> claimDistrictWork(
+            Authentication authentication,
+            @PathVariable UUID requestId) {
+        if (requestRepository == null) {
+            return ResponseEntity.notFound().build();
+        }
+        CitizenDevelopmentRequest req = requestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + requestId));
+        String actor = authentication.getName();
+
+        List<CaseAssignment> existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", req.getId());
+        if (existing.isEmpty()) {
+            existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", req.getId());
+        }
+        CaseAssignment assignment = existing.isEmpty() ? new CaseAssignment() : existing.get(0);
+        if (assignment.getId() == null) {
+            assignment.setTargetType("REQUEST");
+            assignment.setTargetId(req.getId());
+            assignment.setWorkCodeOrRef(req.getReferenceId());
+            assignment.setCategory(req.getCategory());
+            assignment.setDistrict(req.getDistrict());
+            assignment.setState(req.getState());
+            assignment.setBlockTehsil(req.getBlockTaluka());
+            assignment.setVillageTown(req.getVillageLocality());
+            assignment.setPriority(req.getPriorityLevel() != null ? req.getPriorityLevel() : "MEDIUM");
+            assignment.setAssignedByActor(actor);
+            assignment.setRoutingReason("Claimed by Field Inspector from District Worklist (" + req.getDistrict() + ")");
+        }
+        assignment.setInspectorActorRef(actor);
+        assignment.setStatus(DepartmentRoutingService.STATUS_ASSIGNED);
+        assignment.setAssignedAt(OffsetDateTime.now());
+        assignment = assignmentRepository.save(assignment);
+
+        if ("SUBMITTED".equalsIgnoreCase(req.getStatus())
+                || "ADDED_TO_BATCH".equalsIgnoreCase(req.getStatus())
+                || "UNDER_VERIFICATION".equalsIgnoreCase(req.getStatus())) {
+            req.setStatus("FIELD_VERIFICATION_IN_PROGRESS");
+            requestRepository.save(req);
+        }
+
+        return ResponseEntity.ok(toDto(assignment));
     }
 
     @GetMapping("/my-assignments/{assignmentId}/details")
