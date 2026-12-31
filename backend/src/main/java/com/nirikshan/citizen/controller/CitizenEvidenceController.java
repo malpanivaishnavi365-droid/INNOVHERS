@@ -6,7 +6,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,8 +24,35 @@ public class CitizenEvidenceController {
 
     private final CitizenPhotoEvidenceService photoService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository requestRepository;
+
     public CitizenEvidenceController(CitizenPhotoEvidenceService photoService) {
         this.photoService = photoService;
+    }
+
+    private void enforceDistrictScope(String referenceId, Authentication auth) {
+        if (auth == null || requestRepository == null) return;
+        String role = "ROLE_GUEST";
+        for (GrantedAuthority ga : auth.getAuthorities()) {
+            if (ga.getAuthority() != null && ga.getAuthority().startsWith("ROLE_")) {
+                role = ga.getAuthority();
+                break;
+            }
+        }
+        if ("ROLE_DISTRICT_REVIEWER".equals(role) || "ROLE_FIELD_INSPECTOR".equals(role)) {
+            String district = auth.getPrincipal() instanceof Jwt jwt ? jwt.getClaimAsString("district") : null;
+            if (district != null && !district.isBlank()) {
+                var reqOpt = requestRepository.findByReferenceId(referenceId.trim());
+                if (reqOpt.isPresent()) {
+                    String reqDist = reqOpt.get().getDistrict() != null ? reqOpt.get().getDistrict().trim().toLowerCase() : "";
+                    String userDist = district.trim().toLowerCase();
+                    if (!reqDist.equals(userDist) && !reqDist.contains(userDist)) {
+                        throw new AccessDeniedException("Cross-district photo access denied for " + reqOpt.get().getDistrict());
+                    }
+                }
+            }
+        }
     }
 
     public record PhotoMetaDto(
@@ -75,7 +106,10 @@ public class CitizenEvidenceController {
 
     @GetMapping("/citizen/requests/{referenceId}/photos")
     @PreAuthorize("hasAnyRole('NIRIKSHAN_ADMIN', 'RISK_ANALYST', 'DISTRICT_REVIEWER', 'FIELD_INSPECTOR')")
-    public ResponseEntity<List<PhotoMetaDto>> listGovernmentPhotos(@PathVariable String referenceId) {
+    public ResponseEntity<List<PhotoMetaDto>> listGovernmentPhotos(
+            @PathVariable String referenceId,
+            Authentication auth) {
+        enforceDistrictScope(referenceId, auth);
         List<PhotoMetaDto> list = photoService.listPhotos(referenceId).stream()
                 .map(p -> new PhotoMetaDto(
                         p.getId(), p.getFileName(), p.getContentType(), p.getFileSizeBytes(),
@@ -91,7 +125,9 @@ public class CitizenEvidenceController {
     @PreAuthorize("hasAnyRole('NIRIKSHAN_ADMIN', 'RISK_ANALYST', 'DISTRICT_REVIEWER', 'FIELD_INSPECTOR')")
     public ResponseEntity<byte[]> getGovernmentPhotoContent(
             @PathVariable String referenceId,
-            @PathVariable UUID photoId) {
+            @PathVariable UUID photoId,
+            Authentication auth) {
+        enforceDistrictScope(referenceId, auth);
         try {
             CitizenComplaintPhoto photo = photoService.getPhotoForGovernment(referenceId, photoId);
             byte[] bytes = photoService.loadPhotoBytes(photo);

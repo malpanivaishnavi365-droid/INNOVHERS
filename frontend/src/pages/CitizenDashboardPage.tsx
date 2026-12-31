@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, LogOut, Bell, CheckCircle2, RotateCcw, Clock, AlertCircle, MessageSquare } from 'lucide-react';
+import { Shield, LogOut, Bell, CheckCircle2, RotateCcw, AlertCircle, MessageSquare } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { SlaTimeline } from '../components/SlaTimeline';
 import {
   CitizenFollowupItem,
   fetchCitizenFollowups,
@@ -62,6 +63,7 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
   const [authMsg, setAuthMsg] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [verifyRemarks, setVerifyRemarks] = useState<Record<string, string>>({});
+  const [complaintFilter, setComplaintFilter] = useState<'ALL' | 'PENDING' | 'RESOLVED' | 'REOPENED'>('ALL');
   const [followupsByRef, setFollowupsByRef] = useState<Record<string, CitizenFollowupItem[]>>({});
   const [replyTextByRef, setReplyTextByRef] = useState<Record<string, string>>({});
   const [replyBusyRef, setReplyBusyRef] = useState<string | null>(null);
@@ -265,9 +267,20 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
     );
   }
 
-  const pendingVerification = complaints.filter((c) => c.status === 'AWAITING_CITIZEN_CONFIRMATION');
-  const resolved = complaints.filter((c) => c.status === 'CLOSED');
-  const reopened = complaints.filter((c) => c.status === 'REOPENED');
+  const pendingVerification = complaints.filter((c) =>
+    ['AWAITING_CITIZEN_CONFIRMATION', 'UNDER_REVIEW', 'FIELD_VERIFICATION_IN_PROGRESS', 'UNDER_VERIFICATION'].includes(c.status)
+  );
+  const awaitingConfirm = complaints.filter((c) => c.status === 'AWAITING_CITIZEN_CONFIRMATION');
+  const resolved = complaints.filter((c) => c.status === 'CLOSED' || c.status === 'RESOLVED');
+  const reopened = complaints.filter((c) => c.status === 'REOPENED' || c.status === 'DISPUTED' || c.status === 'HUMAN_INTERVENTION_REQUIRED');
+  const visibleComplaints =
+    complaintFilter === 'PENDING'
+      ? pendingVerification
+      : complaintFilter === 'RESOLVED'
+      ? resolved
+      : complaintFilter === 'REOPENED'
+      ? reopened
+      : complaints;
 
   return (
     <div className="space-y-5">
@@ -301,24 +314,95 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
         </div>
       </div>
 
-      {/* Summary Counts */}
+      {/* Visible action/error feedback while logged in */}
+      {authError && (
+        <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded-lg px-4 py-2.5 text-xs flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{authError}</span>
+          </span>
+          <button type="button" onClick={() => setAuthError(null)} className="underline text-[11px] font-semibold">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Prominent Banner: Awaiting Citizen Response from Ministry / District Authority */}
+      {awaitingConfirm.length > 0 && (
+        <div className="bg-[#FFFBEB] border-2 border-[#F59E0B] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#92400E] shadow-sm">
+          <div>
+            <div className="font-bold text-sm text-[#78350F]">
+              Awaiting Your Response — {awaitingConfirm.length} Grievance{awaitingConfirm.length === 1 ? '' : 's'} Approved by Ministry / District Authority
+            </div>
+            <div className="mt-0.5">
+              Please confirm whether the issue is resolved to close it, or click <strong>Not Resolved (Reopen)</strong>.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setComplaintFilter('PENDING')}
+            className="px-3.5 py-2 rounded-md bg-[#B45309] hover:bg-[#92400E] text-white font-bold shrink-0"
+          >
+            Review &amp; Respond ({awaitingConfirm.length})
+          </button>
+        </div>
+      )}
+
+      {/* Clickable Summary Filter Tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="bg-white border border-[#DCE3EC] rounded-lg p-3.5">
+        <button
+          type="button"
+          onClick={() => setComplaintFilter('ALL')}
+          className={`text-left rounded-lg p-3.5 border transition ${
+            complaintFilter === 'ALL'
+              ? 'bg-[#EFF5FD] border-[#0755B8] ring-2 ring-[#0755B8]/20'
+              : 'bg-white border-[#DCE3EC] hover:border-[#0755B8]'
+          }`}
+        >
           <div className="text-[#64748B] font-semibold">My Complaints</div>
           <div className="text-2xl font-extrabold text-[#17365D]">{complaints.length}</div>
-        </div>
-        <div className="bg-white border border-[#FDE68A] rounded-lg p-3.5">
+        </button>
+        <button
+          type="button"
+          onClick={() => setComplaintFilter('PENDING')}
+          className={`text-left rounded-lg p-3.5 border transition ${
+            complaintFilter === 'PENDING'
+              ? 'bg-[#FFFBEB] border-[#B45309] ring-2 ring-[#B45309]/20'
+              : 'bg-white border-[#FDE68A] hover:border-[#B45309]'
+          }`}
+        >
           <div className="text-[#B45309] font-semibold">Pending Verification</div>
           <div className="text-2xl font-extrabold text-[#B45309]">{pendingVerification.length}</div>
-        </div>
-        <div className="bg-white border border-[#BBF7D0] rounded-lg p-3.5">
+          {awaitingConfirm.length > 0 && (
+            <div className="text-[10px] font-bold text-[#92400E] mt-0.5">
+              {awaitingConfirm.length} ready for your confirmation
+            </div>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setComplaintFilter('RESOLVED')}
+          className={`text-left rounded-lg p-3.5 border transition ${
+            complaintFilter === 'RESOLVED'
+              ? 'bg-[#F0FDF4] border-[#15803D] ring-2 ring-[#15803D]/20'
+              : 'bg-white border-[#BBF7D0] hover:border-[#15803D]'
+          }`}
+        >
           <div className="text-[#15803D] font-semibold">Resolved &amp; Closed</div>
           <div className="text-2xl font-extrabold text-[#15803D]">{resolved.length}</div>
-        </div>
-        <div className="bg-white border border-[#FECACA] rounded-lg p-3.5">
+        </button>
+        <button
+          type="button"
+          onClick={() => setComplaintFilter('REOPENED')}
+          className={`text-left rounded-lg p-3.5 border transition ${
+            complaintFilter === 'REOPENED'
+              ? 'bg-[#FEF2F2] border-[#991B1B] ring-2 ring-[#991B1B]/20'
+              : 'bg-white border-[#FECACA] hover:border-[#991B1B]'
+          }`}
+        >
           <div className="text-[#991B1B] font-semibold">Reopened</div>
           <div className="text-2xl font-extrabold text-[#991B1B]">{reopened.length}</div>
-        </div>
+        </button>
       </div>
 
       {/* Notifications */}
@@ -348,13 +432,41 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
 
       {/* My Complaints List with Citizen Verification */}
       <div className="bg-white border border-[#DCE3EC] rounded-lg p-4 space-y-3 text-xs">
-        <div className="font-bold text-[#17365D]">My Submitted Complaints &amp; 7-Day SLA Timeline</div>
-        {complaints.length === 0 ? (
-          <div className="text-[#64748B]">You have not submitted any complaints under this account yet.</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold text-[#17365D]">
+            {complaintFilter === 'PENDING'
+              ? `Pending Verification (${visibleComplaints.length})`
+              : complaintFilter === 'RESOLVED'
+              ? `Resolved & Closed (${visibleComplaints.length})`
+              : complaintFilter === 'REOPENED'
+              ? `Reopened (${visibleComplaints.length})`
+              : `My Submitted Complaints (${visibleComplaints.length})`}
+          </div>
+          {token && (
+            <button
+              type="button"
+              onClick={() => void loadCitizenData(token)}
+              className="px-2.5 py-1 rounded border border-[#DCE3EC] bg-[#F8FAFC] text-[11px] font-semibold text-[#17365D] hover:bg-[#EFF5FD]"
+            >
+              Refresh
+            </button>
+          )}
+        </div>
+        {visibleComplaints.length === 0 ? (
+          <div className="text-[#64748B]">
+            {complaints.length === 0
+              ? 'You have not submitted any complaints under this account yet.'
+              : 'No complaints match this tab.'}
+          </div>
         ) : (
           <div className="space-y-3">
-            {complaints.map((c) => (
+            {visibleComplaints.map((c) => (
               <div key={c.referenceId} className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-3.5 space-y-2">
+                {c.status === 'AWAITING_CITIZEN_CONFIRMATION' && (
+                  <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded px-2.5 py-1.5 text-[11px] font-bold text-[#92400E]">
+                    Government Approved Resolution — Please confirm if resolved or reopen below.
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono font-bold text-[#0755B8]">{c.referenceId}</span>
                   <div className="flex items-center gap-1.5">
@@ -363,21 +475,27 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                         {c.priorityLevel}
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded bg-[#EFF5FD] text-[#0755B8] border border-[#C8DCF7] font-semibold text-[10px]">
-                      {c.status}
+                    <span className={`px-2 py-0.5 rounded border font-semibold text-[10px] ${
+                      c.status === 'HUMAN_INTERVENTION_REQUIRED'
+                        ? 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                        : 'bg-[#EFF5FD] text-[#0755B8] border-[#C8DCF7]'
+                    }`}>
+                      {c.status === 'AWAITING_CITIZEN_CONFIRMATION'
+                        ? 'Awaiting Citizen Response'
+                        : c.status.replace(/_/g, ' ')}
                     </span>
                   </div>
                 </div>
                 <div className="font-semibold text-[#17365D]">{c.title}</div>
-                <div className="text-[11px] text-[#64748B] flex flex-wrap gap-3">
-                  <span>{c.villageLocality}, {c.district}</span>
-                  {c.responseDeadlineAt && (
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      7-Day SLA Deadline: {new Date(c.responseDeadlineAt).toLocaleDateString()}
-                    </span>
-                  )}
+                <div className="text-[11px] text-[#64748B]">
+                  {c.villageLocality}, {c.district}
                 </div>
+                <SlaTimeline
+                  status={c.status}
+                  createdAt={c.createdAt}
+                  deadlineAt={c.responseDeadlineAt}
+                  escalationLevel={escalationByRef[c.referenceId]?.escalationLevel || 0}
+                />
                 {c.governmentResponseText && (
                   <div className="bg-white border border-[#BBF7D0] rounded p-2 text-[11px] text-[#166534]">
                     <strong>Government Response:</strong> {c.governmentResponseText}
@@ -461,11 +579,15 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                         onClick={async () => {
                           if (!token) return;
                           setDisputeBusyRef(c.referenceId);
+                          setAuthError(null);
                           try {
                             const reason = (verifyRemarks[c.referenceId] || '').trim() || 'Citizen disputed resolution; issue persists.';
-                            const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null);
+                            const stableKey = `ui-disp-${c.referenceId}-${Array.from(reason).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) | 0), 7).toString(16)}`;
+                            const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null, stableKey);
                             setEscalationByRef((p) => ({ ...p, [c.referenceId]: tl }));
                             await loadCitizenData(token);
+                          } catch (err: any) {
+                            setAuthError(err?.response?.data?.message || 'Unable to submit dispute. Please retry.');
                           } finally {
                             setDisputeBusyRef(null);
                           }
@@ -491,11 +613,15 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                       onClick={async () => {
                         if (!token) return;
                         setDisputeBusyRef(c.referenceId);
+                        setAuthError(null);
                         try {
                           const reason = (verifyRemarks[c.referenceId] || '').trim() || 'Citizen disputed closed resolution.';
-                          const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null);
+                          const stableKey = `ui-disp-${c.referenceId}-${Array.from(reason).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) | 0), 7).toString(16)}`;
+                          const tl = await disputeAndReopenComplaint(c.referenceId, reason, token, null, stableKey);
                           setEscalationByRef((p) => ({ ...p, [c.referenceId]: tl }));
                           await loadCitizenData(token);
+                        } catch (err: any) {
+                          setAuthError(err?.response?.data?.message || 'Unable to dispute closed complaint.');
                         } finally {
                           setDisputeBusyRef(null);
                         }
@@ -533,16 +659,28 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
                   {escalationByRef[c.referenceId] && (
                     <div className="mt-2 bg-white border border-[#D9E2E3] rounded p-2.5 space-y-1.5 text-[11px]">
                       <div className="font-semibold text-[#102A43]">
+                        ID: {escalationByRef[c.referenceId].referenceId} • Created: {new Date(escalationByRef[c.referenceId].createdAt).toLocaleString()}
+                      </div>
+                      <div className="font-semibold text-[#102A43]">
                         Tier: {escalationByRef[c.referenceId].currentEscalationTier} • Status: {escalationByRef[c.referenceId].status}
+                        {escalationByRef[c.referenceId].currentOwnerRef ? ` • Owner: ${escalationByRef[c.referenceId].currentOwnerRef}` : ''}
                         {escalationByRef[c.referenceId].humanInterventionRequired ? ' • HUMAN INTERVENTION REQUIRED' : ''}
                       </div>
                       {escalationByRef[c.referenceId].events.length === 0 ? (
                         <div className="text-[#64748B]">No escalations recorded yet (Duty Officer tier).</div>
                       ) : (
                         escalationByRef[c.referenceId].events.map((ev) => (
-                          <div key={ev.id} className="border-t border-[#E8EEEF] pt-1 text-[#334E68]">
-                            <strong>{ev.previousLevel} → {ev.newLevel}</strong> ({ev.triggerType}) • {ev.triggerReason}
-                            {ev.newDeadline && ` • Next Deadline: ${new Date(ev.newDeadline).toLocaleString()}`}
+                          <div key={ev.id} className="border-t border-[#E8EEEF] pt-1 text-[#334E68] space-y-0.5">
+                            <div>
+                              <strong>{ev.previousLevel} → {ev.newLevel}</strong> ({ev.triggerType}) • {ev.triggerReason}
+                            </div>
+                            <div className="text-[10px] text-[#64748B]">
+                              Owner: {ev.previousOwner || 'Initial'} → {ev.newOwner}
+                              {ev.previousDeadline && ` • Prev Deadline: ${new Date(ev.previousDeadline).toLocaleString()}`}
+                              {ev.newDeadline && ` • Next Deadline: ${new Date(ev.newDeadline).toLocaleString()}`}
+                              {` • Notification: ${ev.notificationStatus}`}
+                              {ev.humanReviewStatus && ev.humanReviewStatus !== 'NOT_REQUIRED' ? ` • Review: ${ev.humanReviewStatus}` : ''}
+                            </div>
                           </div>
                         ))
                       )}

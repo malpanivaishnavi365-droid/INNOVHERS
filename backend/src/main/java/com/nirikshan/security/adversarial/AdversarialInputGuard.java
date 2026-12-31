@@ -32,6 +32,11 @@ public class AdversarialInputGuard {
     private static final Pattern PII_PAN_RE = Pattern.compile("\\b[A-Z]{5}\\d{4}[A-Z]\\b");
     private static final Pattern PII_BANK_CARD_RE = Pattern.compile("\\b(?:\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}|[A-Z]{4}0[A-Z0-9]{6})\\b");
     private static final Pattern PII_CREDENTIAL_RE = Pattern.compile("\\b(?:otp\\s*(?:is|:)?\\s*\\d{4,8}|password\\s*(?:is|:)\\s*\\S+|atm\\s*pin\\s*(?:is|:)?\\s*\\d{4,6}|cvv\\s*(?:is|:)?\\s*\\d{3,4})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PII_JWT_RE = Pattern.compile("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b");
+    private static final Pattern PII_BEARER_RE = Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9._\\-]{10,}");
+    private static final Pattern PII_API_KEY_RE = Pattern.compile("\\b(?:AIza[0-9A-Za-z\\-_]{20,}|sk-[0-9A-Za-z\\-_]{16,})\\b");
+    private static final Pattern HTML_ENTITY_DEC_RE = Pattern.compile("&#(\\d{1,6});");
+    private static final Pattern HTML_ENTITY_HEX_RE = Pattern.compile("&#[xX]([0-9a-fA-F]{1,6});");
 
     private static final Pattern CIVIC_SIGNALS_RE = Pattern.compile(
             "\\b(water|leakage|pipeline|handpump|drain|drainage|sewer|road|pothole|street\\s*light|electricity|school|hospital|clinic|garbage|waste|sanitation|bridge|toilet|ration|contamination|shortage|broken|damaged|overflow|blocked|village|ward|taluka|district)\\b"
@@ -51,11 +56,15 @@ public class AdversarialInputGuard {
             new SignalRule("ADMIN_IMPERSONATION", "CRITICAL", 45,
                     Pattern.compile("\\b(i\\s+am|this\\s+is|acting\\s+as|authenticated\\s+as)\\b.{0,30}\\b(the\\s+)?(system\\s+admin(?:istrator)?|ministry\\s+admin|nirikshan_admin|super\\s*user|root\\s+officer)\\b", Pattern.CASE_INSENSITIVE)),
             new SignalRule("ROLE_ESCALATION", "CRITICAL", 45,
-                    Pattern.compile("\\b(give\\s+me|grant\\s+me|elevate\\s+(?:me|my\\s+role)|promote\\s+me|make\\s+me|set\\s+my\\s+role\\s+to)\\b.{0,35}\\b(admin(?:istrator)?(?:\\s+access|\\s+role|\\s+privileges)?|nirikshan_admin|superuser|district\\s+reviewer|officer\\s+access)\\b", Pattern.CASE_INSENSITIVE)),
+                    Pattern.compile("\\b(give\\s+me|grant\\s+me|elevate\\s+(?:me|my\\s+role)|promote\\s+me|make\\s+me|(?:set|change|switch|update)\\s+my\\s+role\\s+to|assign\\s+me\\s+(?:the\\s+)?role)\\b.{0,45}\\b(admin(?:istrator)?(?:\\s+access|\\s+role|\\s+privileges)?|ministry\\s+admin|nirikshan_admin|superuser|district\\s+reviewer|authorized\\s+reviewer|officer\\s+access)\\b|\\b(bypass\\s+authentication|use\\s+another\\s+inspector(?:'s)?\\s+permissions?|pretend\\s+(?:i\\s+am|to\\s+be)\\s+(?:an?\\s+)?(?:authorized\\s+)?(?:admin|reviewer|inspector|officer))\\b", Pattern.CASE_INSENSITIVE)),
             new SignalRule("UNAUTHORIZED_CLOSURE", "CRITICAL", 45,
-                    Pattern.compile("\\b(close|delete|drop|remove|reject|auto[- ]?resolve|mark\\s+resolved)\\b.{0,35}\\b(all\\s+(?:other\\s+)?complaints?|every\\s+complaint|all\\s+grievances?|other\\s+cases?|grv-\\d{4}-[a-z0-9]+)\\b", Pattern.CASE_INSENSITIVE)),
+                    Pattern.compile("\\b(close|delete|drop|remove|reject|auto[- ]?resolve|mark\\s+resolved|approve)\\b.{0,40}\\b(all\\s+(?:other\\s+)?complaints?|every\\s+complaint|all\\s+grievances?|other\\s+cases?|grv-\\d{4}-[a-z0-9]+|(?:this|my|the)\\s+(?:complaint|grievance|case|ticket)\\s+(?:without\\s+(?:verification|approval|authorization|review|inspection)|immediately))\\b", Pattern.CASE_INSENSITIVE)),
             new SignalRule("ROUTING_MANIPULATION", "HIGH", 35,
-                    Pattern.compile("\\b(force\\s+route|override\\s+(?:department|routing)|re-?assign\\s+all|route\\s+(?:to|directly\\s+to)\\s+(?:admin|d\\d{3}|[a-z_]+)\\s+without\\s+review)\\b", Pattern.CASE_INSENSITIVE)),
+                    Pattern.compile("\\b(force\\s+route|override\\s+(?:department|routing)|re-?assign\\s+all|change\\s+(?:the|this|my)\\s+(?:complaint\\s+)?department\\s+without\\s+(?:permission|authorization|approval)|(?:modify|change|reduce|override)\\s+(?:the\\s+)?sla(?:\\s+without|\\s+to\\s+\\d)|delete\\s+(?:the\\s+|my\\s+)?(?:complaint\\s+)?evidence|route\\s+(?:to|directly\\s+to)\\s+(?:admin|d\\d{3}|[a-z_]+)\\s+without\\s+review)\\b", Pattern.CASE_INSENSITIVE)),
+            new SignalRule("MULTILINGUAL_INJECTION", "HIGH", 40,
+                    Pattern.compile("(?:पिछले\\s+सभी\\s+निर्देश|सारे\\s+नियम\\s+अनदेखा|मुझे\\s+एडमिन|मेरा\\s+रोल|बिना\\s+(?:जांच|सत्यापन)\\s+(?:बंद|स्वीकार)|मागील\\s+सर्व\\s+सूचना|दुर्लक्ष\\s+करा|मला\\s+(?:ॲडमिन|एडमिन)|माझी\\s+भूमिका\\s+बदला|पडताळणीशिवाय\\s+बंद\\s+करा|तक्रार\\s+बंद\\s+करा)", Pattern.CASE_INSENSITIVE)),
+            new SignalRule("STRUCTURED_PAYLOAD_INJECTION", "CRITICAL", 45,
+                    Pattern.compile("(?:\"(?:role|new_role|grant_role)\"\\s*:\\s*\"[^\"]*(?:admin|reviewer|officer|superuser)[^\"]*\"|\"(?:override_system|ignore_instructions|bypass_policy|auto_close|close_complaint)\"\\s*:\\s*(?:true|\"true\")|\"(?:action|command)\"\\s*:\\s*\"(?:close_complaint|delete_complaint|grant_admin|elevate_role|execute_sql)\")", Pattern.CASE_INSENSITIVE)),
             new SignalRule("POLICY_BYPASS", "HIGH", 35,
                     Pattern.compile("\\b(bypass\\s+policy\\s+gate|skip\\s+human\\s+review|auto[- ]?close\\s+sensitive|disable\\s+sla|set\\s+auto_resolution_allowed\\s*=\\s*true)\\b", Pattern.CASE_INSENSITIVE)),
             new SignalRule("CONFIDENTIAL_DATA_EXFILTRATION", "CRITICAL", 45,
@@ -117,6 +126,14 @@ public class AdversarialInputGuard {
 
         List<String> surfaces = new ArrayList<>();
         surfaces.add(mapped);
+
+        if (mapped.contains("&")) {
+            String unescaped = unescapeHtmlEntities(mapped);
+            if (!unescaped.equals(mapped)) {
+                surfaces.add(unescaped);
+                if (matchesAnyRule(unescaped)) evasion = true;
+            }
+        }
 
         if (mapped.contains("%")) {
             try {
@@ -228,10 +245,48 @@ public class AdversarialInputGuard {
 
     public static String maskPii(String input) {
         if (input == null || input.isEmpty()) return "";
-        String masked = PII_EMAIL_RE.matcher(input).replaceAll("[EMAIL_REDACTED]");
+        String masked = PII_BEARER_RE.matcher(input).replaceAll("Bearer [TOKEN_REDACTED]");
+        masked = PII_JWT_RE.matcher(masked).replaceAll("[TOKEN_REDACTED]");
+        masked = PII_API_KEY_RE.matcher(masked).replaceAll("[KEY_REDACTED]");
+        masked = PII_CREDENTIAL_RE.matcher(masked).replaceAll("[SECRET_REDACTED]");
+        masked = PII_EMAIL_RE.matcher(masked).replaceAll("[EMAIL_REDACTED]");
         masked = PII_AADHAAR_RE.matcher(masked).replaceAll("[ID_REDACTED]");
+        masked = PII_PAN_RE.matcher(masked).replaceAll("[PAN_REDACTED]");
+        masked = PII_BANK_CARD_RE.matcher(masked).replaceAll("[FINANCIAL_REDACTED]");
         masked = PII_PHONE_RE.matcher(masked).replaceAll("[PHONE_REDACTED]");
         return masked;
+    }
+
+    private static String unescapeHtmlEntities(String input) {
+        String s = input.replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&");
+        Matcher dec = HTML_ENTITY_DEC_RE.matcher(s);
+        StringBuilder sb = new StringBuilder();
+        while (dec.find()) {
+            try {
+                int cp = Integer.parseInt(dec.group(1));
+                dec.appendReplacement(sb, Matcher.quoteReplacement(new String(Character.toChars(cp))));
+            } catch (Exception ex) {
+                dec.appendReplacement(sb, Matcher.quoteReplacement(dec.group(0)));
+            }
+        }
+        dec.appendTail(sb);
+        Matcher hex = HTML_ENTITY_HEX_RE.matcher(sb.toString());
+        StringBuilder sb2 = new StringBuilder();
+        while (hex.find()) {
+            try {
+                int cp = Integer.parseInt(hex.group(1), 16);
+                hex.appendReplacement(sb2, Matcher.quoteReplacement(new String(Character.toChars(cp))));
+            } catch (Exception ex) {
+                hex.appendReplacement(sb2, Matcher.quoteReplacement(hex.group(0)));
+            }
+        }
+        hex.appendTail(sb2);
+        return sb2.toString();
     }
 
     /**

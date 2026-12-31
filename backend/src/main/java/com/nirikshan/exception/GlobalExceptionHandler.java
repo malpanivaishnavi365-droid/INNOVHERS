@@ -75,6 +75,13 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, msg, request, null);
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiErrorResponse> handleConflictState(
+            IllegalStateException ex, HttpServletRequest request) {
+        log.warn("Workflow state conflict on '{}': {}", request.getRequestURI(), ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request, null);
+    }
+
     @ExceptionHandler(CircuitBreakerOpenException.class)
     public ResponseEntity<ApiErrorResponse> handleCircuitBreakerOpen(
             CircuitBreakerOpenException ex, HttpServletRequest request) {

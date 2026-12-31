@@ -12,6 +12,7 @@ import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
 import com.nirikshan.security.ProjectSecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,7 @@ public class EscalationLifecycleService {
 
     private static final Set<String> ELIGIBLE_DISPUTE_STATUSES = Set.of(
             "CLOSED", "AWAITING_CITIZEN_CONFIRMATION", "RESOLVED", "COMPLETED",
-            "FIELD_VERIFICATION_COMPLETED", "REOPENED"
+            "FIELD_VERIFICATION_COMPLETED"
     );
 
     private static final Set<String> EXCLUDED_SLA_STATUSES = Set.of(
@@ -140,10 +141,14 @@ public class EscalationLifecycleService {
 
         String resolvedIdemKey = (idempotencyKey != null && !idempotencyKey.isBlank())
                 ? "dispute-" + req.getReferenceId() + "-" + idempotencyKey.trim()
-                : "dispute-" + req.getReferenceId() + "-" + normalizeTier(req.getCurrentEscalationTier())
-                        + "-" + sha256Hex(safeReason).substring(0, 12);
+                : "dispute-" + req.getReferenceId() + "-" + sha256Hex(safeReason).substring(0, 16);
 
         if (eventRepository.existsByIdempotencyKey(resolvedIdemKey)) {
+            return toTimelineDto(req);
+        }
+
+        if (TIER_HUMAN_INTERVENTION.equalsIgnoreCase(req.getCurrentEscalationTier())
+                || req.isHumanInterventionFlagged()) {
             return toTimelineDto(req);
         }
 
@@ -154,23 +159,26 @@ public class EscalationLifecycleService {
 
         OffsetDateTime now = effectiveNow != null ? effectiveNow : OffsetDateTime.now();
         String prevStatus = req.getStatus();
+        String maskedReason = com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(safeReason);
         req.setStatus("REOPENED");
         req.setReopenedAt(now);
         req.setCitizenVerificationStatus("DISPUTED_REOPENED");
         req.setCitizenVerificationRemarks(safeReason);
         // Preserve original createdAt, referenceId, id, and all existing evidence!
 
-        applySingleLevelEscalation(
+        boolean escalated = applySingleLevelEscalation(
                 req,
                 "CITIZEN_DISPUTE",
-                "Citizen disputed resolution: " + safeReason,
+                "Citizen disputed resolution: " + maskedReason,
                 "CITIZEN_OWNER",
                 now,
                 resolvedIdemKey
         );
 
-        appendHistory(req.getId(), prevStatus, req.getStatus(), "CITIZEN_OWNER", "ROLE_CITIZEN",
-                "Citizen disputed resolution on same grievance " + req.getReferenceId() + ": " + safeReason);
+        if (escalated) {
+            appendHistory(req.getId(), prevStatus, req.getStatus(), "CITIZEN_OWNER", "ROLE_CITIZEN",
+                    "Citizen disputed resolution on same grievance " + req.getReferenceId() + ": " + maskedReason);
+        }
 
         return toTimelineDto(req);
     }
@@ -197,7 +205,7 @@ public class EscalationLifecycleService {
                 continue;
             }
             String prevStatus = req.getStatus();
-            applySingleLevelEscalation(
+            boolean escalated = applySingleLevelEscalation(
                     req,
                     "SLA_BREACH",
                     "Missed " + fromTier + " SLA deadline (" + dl + ") checked at " + now,
@@ -205,9 +213,11 @@ public class EscalationLifecycleService {
                     now,
                     idemKey
             );
-            appendHistory(req.getId(), prevStatus, req.getStatus(), "sla-escalation-scheduler", "SYSTEM_SCHEDULER",
-                    "Missed " + fromTier + " deadline; escalated to " + req.getCurrentEscalationTier() + ".");
-            count++;
+            if (escalated) {
+                appendHistory(req.getId(), prevStatus, req.getStatus(), "sla-escalation-scheduler", "SYSTEM_SCHEDULER",
+                        "Missed " + fromTier + " deadline; escalated to " + req.getCurrentEscalationTier() + ".");
+                count++;
+            }
         }
         return count;
     }
@@ -327,7 +337,7 @@ public class EscalationLifecycleService {
 
     // --- Internal single-step escalation helper ---
 
-    private void applySingleLevelEscalation(
+    private boolean applySingleLevelEscalation(
             CitizenDevelopmentRequest req,
             String triggerType,
             String triggerReason,
@@ -335,6 +345,9 @@ public class EscalationLifecycleService {
             OffsetDateTime now,
             String idempotencyKey) {
         String prevTier = normalizeTier(req.getCurrentEscalationTier());
+        if (TIER_HUMAN_INTERVENTION.equals(prevTier)) {
+            return false;
+        }
         String prevOwner = req.getEscalationOwnerRef() != null
                 ? req.getEscalationOwnerRef()
                 : (req.getAssignedAuthorityRef() != null ? req.getAssignedAuthorityRef() : "duty-officer-" + safeSlug(req.getDistrict()));
@@ -364,7 +377,7 @@ public class EscalationLifecycleService {
             req.setEscalationTimerStartedAt(now);
             req.setEscalationDeadlineAt(nextDeadline);
             req.setResponseDeadlineAt(nextDeadline);
-        } else {
+        } else if (TIER_SENIOR_OFFICER.equals(prevTier)) {
             // SENIOR_OFFICER missed deadline -> HUMAN_INTERVENTION_REQUIRED (never a 4th tier, never auto-closed)
             nextTier = TIER_HUMAN_INTERVENTION;
             nextRole = "ROLE_NIRIKSHAN_ADMIN";
@@ -375,6 +388,30 @@ public class EscalationLifecycleService {
             req.setStatus(TIER_HUMAN_INTERVENTION);
             req.setHumanInterventionFlagged(true);
             req.setHumanInterventionReason("Senior Officer deadline missed or disputed at highest tier: " + triggerReason);
+        } else {
+            return false;
+        }
+
+        GrievanceEscalationEvent ev = new GrievanceEscalationEvent();
+        ev.setRequestId(req.getId());
+        ev.setReferenceId(req.getReferenceId());
+        ev.setPreviousOwner(prevOwner);
+        ev.setNewOwner(nextOwner);
+        ev.setPreviousLevel(prevTier);
+        ev.setNewLevel(nextTier);
+        ev.setTriggerType(triggerType);
+        ev.setTriggerReason(triggerReason);
+        ev.setPreviousDeadline(prevDeadline);
+        ev.setNewDeadline(nextDeadline);
+        ev.setTriggeredAt(now);
+        ev.setActor(actor);
+        ev.setNotificationStatus("DISPATCHED");
+        ev.setHumanReviewStatus(humanReviewStatus);
+        ev.setIdempotencyKey(idempotencyKey);
+        try {
+            eventRepository.saveAndFlush(ev);
+        } catch (DataIntegrityViolationException dup) {
+            return false;
         }
 
         req.setCurrentEscalationTier(nextTier);
@@ -393,24 +430,18 @@ public class EscalationLifecycleService {
                 TIER_HUMAN_INTERVENTION.equals(nextTier) ? "CRITICAL" : "HIGH",
                 "notif-" + idempotencyKey
         );
-
-        GrievanceEscalationEvent ev = new GrievanceEscalationEvent();
-        ev.setRequestId(req.getId());
-        ev.setReferenceId(req.getReferenceId());
-        ev.setPreviousOwner(prevOwner);
-        ev.setNewOwner(nextOwner);
-        ev.setPreviousLevel(prevTier);
-        ev.setNewLevel(nextTier);
-        ev.setTriggerType(triggerType);
-        ev.setTriggerReason(triggerReason);
-        ev.setPreviousDeadline(prevDeadline);
-        ev.setNewDeadline(nextDeadline);
-        ev.setTriggeredAt(now);
-        ev.setActor(actor);
-        ev.setNotificationStatus("DISPATCHED");
-        ev.setHumanReviewStatus(humanReviewStatus);
-        ev.setIdempotencyKey(idempotencyKey);
-        eventRepository.saveAndFlush(ev);
+        if (TIER_HUMAN_INTERVENTION.equals(nextTier)) {
+            notificationService.sendNotification(
+                    "ROLE_DISTRICT_REVIEWER",
+                    req.getDistrict(),
+                    req.getState(),
+                    "Human Intervention Required: " + req.getReferenceId(),
+                    triggerReason,
+                    "ESCALATION_" + nextTier,
+                    "CRITICAL",
+                    "notif-rev-" + idempotencyKey
+            );
+        }
 
         auditService.recordEvent(
                 actor,
@@ -424,6 +455,7 @@ public class EscalationLifecycleService {
                 nextTier,
                 triggerReason
         );
+        return true;
     }
 
     private static String normalizeTier(String tier) {

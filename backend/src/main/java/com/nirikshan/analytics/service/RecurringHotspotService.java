@@ -159,7 +159,7 @@ public class RecurringHotspotService {
         Map<String, List<IncidentCluster>> byLocalityCat = new LinkedHashMap<>();
         for (IncidentCluster c : clusters) {
             String key = normalizeKey(c.state) + "|" + normalizeKey(c.district) + "|"
-                    + normalizeKey(c.villageLocality) + "|" + normalizeKey(c.category);
+                    + normalizeKey(c.villageLocality) + "|" + canonicalCategory(c.category);
             byLocalityCat.computeIfAbsent(key, k -> new ArrayList<>()).add(c);
         }
 
@@ -408,7 +408,7 @@ public class RecurringHotspotService {
     private boolean canMergeIntoIncident(
             IncidentCluster c, String cat, String st, String dist, String loc,
             Double lat, Double lon, OffsetDateTime created) {
-        if (!c.category.equalsIgnoreCase(cat)) return false;
+        if (!canonicalCategory(c.category).equalsIgnoreCase(canonicalCategory(cat))) return false;
         if (!c.state.equalsIgnoreCase(st) || !c.district.equalsIgnoreCase(dist)) return false;
         // If the earlier cluster already had a recorded repair before this new complaint, do NOT merge!
         if (c.repairRecorded && c.latestRepairAt != null && created.isAfter(c.latestRepairAt)) {
@@ -422,6 +422,19 @@ public class RecurringHotspotService {
             return distMeters != null && distMeters <= PROXIMITY_THRESHOLD_METERS;
         }
         return c.villageLocality.equalsIgnoreCase(loc);
+    }
+
+    private static String canonicalCategory(String raw) {
+        if (raw == null) return "GENERAL";
+        String norm = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_').replaceAll("\\s+", "_");
+        return switch (norm) {
+            case "DRINKING_WATER", "WATER_SUPPLY", "WATER", "WATER_LEAKAGE" -> "WATER";
+            case "ROADS", "ROADS_CIVIL", "ROAD_MAINTENANCE", "ROADS_AND_INFRASTRUCTURE" -> "ROADS_CIVIL";
+            case "ENERGY", "ELECTRICAL", "ELECTRICITY", "STREET_LIGHTING_AND_ELECTRICITY" -> "ELECTRICITY";
+            case "DRAINAGE", "DRAINAGE_AND_FLOODING" -> "DRAINAGE";
+            case "SANITATION", "SANITATION_AND_WASTE" -> "SANITATION";
+            default -> norm;
+        };
     }
 
     private boolean isRecurringPattern(List<IncidentCluster> clusters) {
@@ -442,7 +455,9 @@ public class RecurringHotspotService {
 
     private IncidentGroup persistIncidentGroup(IncidentCluster c) {
         List<String> sortedRefs = c.refs.stream().sorted().toList();
-        String key = sha256Short(c.state + "|" + c.district + "|" + c.villageLocality + "|" + c.category + "|" + String.join(",", sortedRefs));
+        String anchorRef = sortedRefs.isEmpty() ? "" : sortedRefs.get(0);
+        String key = sha256Short(c.state + "|" + c.district + "|" + c.villageLocality + "|"
+                + canonicalCategory(c.category) + "|" + c.firstReportedAt.toLocalDate() + "|" + anchorRef);
         IncidentGroup ig = incidentGroupRepository.findByIncidentKey(key).orElseGet(IncidentGroup::new);
         ig.setIncidentKey(key);
         ig.setCategory(c.category);

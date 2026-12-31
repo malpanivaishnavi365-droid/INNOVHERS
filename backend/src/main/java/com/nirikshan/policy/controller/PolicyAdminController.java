@@ -84,7 +84,8 @@ public class PolicyAdminController {
                 activate,
                 actor
         );
-        if ("VALIDATION_FAILED".equals(result.get("status"))) {
+        Object status = result.get("status");
+        if ("VALIDATION_FAILED".equals(status) || "VERSION_ORDER_INVALID".equals(status)) {
             return ResponseEntity.badRequest().body(result);
         }
         return ResponseEntity.ok(result);

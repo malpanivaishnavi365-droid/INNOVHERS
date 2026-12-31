@@ -8,6 +8,12 @@ import com.nirikshan.citizen.entity.RequestStatusHistory;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.policy.dto.PolicyDtos.*;
+import com.nirikshan.routing.CaseAssignment;
+import com.nirikshan.routing.CaseAssignmentHistory;
+import com.nirikshan.routing.CaseAssignmentHistoryRepository;
+import com.nirikshan.routing.CaseAssignmentRepository;
+import com.nirikshan.routing.Department;
+import com.nirikshan.routing.DepartmentRepository;
 import com.nirikshan.routing.DepartmentRoutingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +64,13 @@ public class LivePolicyService {
     private final RequestStatusHistoryRepository historyRepository;
     private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
+
+    @Autowired(required = false)
+    private CaseAssignmentRepository caseAssignmentRepository;
+    @Autowired(required = false)
+    private CaseAssignmentHistoryRepository caseAssignmentHistoryRepository;
+    @Autowired(required = false)
+    private DepartmentRepository departmentRepository;
 
     private final Object publishLock = new Object();
     private volatile ActivePolicyCache activeCache;
@@ -410,6 +423,36 @@ public class LivePolicyService {
         }
 
         if (activateImmediately) {
+            String currentActiveId = getActiveVersionIdOrNull();
+            String orderError = checkForwardVersionOrderError(versionId, currentActiveId);
+            if (orderError != null) {
+                PolicyValidationResultDto orderReport = new PolicyValidationResultDto(
+                        versionId,
+                        false,
+                        "VERSION_ORDER_INVALID",
+                        payload.departments().size(),
+                        payload.categories().size(),
+                        payload.localRules().size(),
+                        payload.fields().size(),
+                        List.of(new PolicyValidationErrorDto("policy_version", 0, versionId, orderError))
+                );
+                jdbcTemplate.update(
+                        "UPDATE policy_versions SET status = 'DRAFT', validation_report = ?::jsonb WHERE version_id = ?",
+                        toJson(orderReport), versionId
+                );
+                recordPolicyAudit(versionId, "ACTIVATION_REJECTED_ORDER", actorId, "ROLE_NIRIKSHAN_ADMIN",
+                        currentActiveId, null, Map.of("reason", orderError));
+                return Map.of(
+                        "versionId", versionId,
+                        "status", "VERSION_ORDER_INVALID",
+                        "duplicateSkipped", false,
+                        "activated", false,
+                        "activeVersionPreserved", safeStr(currentActiveId),
+                        "message", orderError,
+                        "validationReport", orderReport,
+                        "detail", getVersionDetail(versionId)
+                );
+            }
             PolicyVersionDetailDto published = publishVersion(versionId, actorId);
             return Map.of(
                     "versionId", versionId,
@@ -506,6 +549,14 @@ public class LivePolicyService {
         }
 
         String previousActive = getActiveVersionIdOrNull();
+        if (!"ROLLBACK".equals(action)) {
+            String orderError = checkForwardVersionOrderError(versionId, previousActive);
+            if (orderError != null) {
+                recordPolicyAudit(versionId, "ACTIVATION_REJECTED_ORDER", actorId, "ROLE_NIRIKSHAN_ADMIN",
+                        previousActive, null, Map.of("reason", orderError));
+                throw new IllegalStateException(orderError);
+            }
+        }
 
         // Supersede currently published version (never delete or overwrite)
         jdbcTemplate.update(
@@ -666,8 +717,8 @@ public class LivePolicyService {
         int updated = 0;
         for (CitizenDevelopmentRequest req : all) {
             String status = req.getStatus() != null ? req.getStatus().toUpperCase(Locale.ROOT) : "SUBMITTED";
-            if ("CLOSED".equals(status) || "NOT_ELIGIBLE".equals(status)) {
-                continue; // Preserve completed history intact
+            if ("CLOSED".equals(status) || "RESOLVED".equals(status) || "REJECTED".equals(status) || "NOT_ELIGIBLE".equals(status)) {
+                continue; // Preserve completed/resolved/rejected history intact
             }
             if (req.getCategoryId() == null || req.getCategoryId().isBlank()) {
                 continue;
@@ -678,6 +729,7 @@ public class LivePolicyService {
             }
 
             OffsetDateTime originalCreated = req.getCreatedAt() != null ? req.getCreatedAt() : OffsetDateTime.now();
+            String previousDeptCode = req.getAssignedDepartmentCode();
             EffectivePolicyDecision decision = evaluateAgainstCache(
                     cache,
                     req.getCategoryId(),
@@ -702,6 +754,43 @@ public class LivePolicyService {
                 req.setMissingOrInvalidFields(String.join("|", decision.missingOrInvalidFields()));
             }
             requestRepository.save(req);
+
+            // Sync existing active CaseAssignment work orders IN PLACE when department changes (never duplicate)
+            if (caseAssignmentRepository != null && departmentRepository != null
+                    && decision.departmentId() != null
+                    && (previousDeptCode == null || !previousDeptCode.equalsIgnoreCase(decision.departmentId()))) {
+                Department newDept = departmentRepository.findByCodeIgnoreCase(decision.departmentId()).orElse(null);
+                if (newDept != null) {
+                    List<CaseAssignment> existingAssignments = caseAssignmentRepository
+                            .findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", req.getId());
+                    for (CaseAssignment ca : existingAssignments) {
+                        String caStatus = ca.getStatus() != null ? ca.getStatus().toUpperCase(Locale.ROOT) : "";
+                        if ("COMPLETED".equals(caStatus) || "TRANSFERRED".equals(caStatus) || "CLOSED".equals(caStatus)) {
+                            continue;
+                        }
+                        String prevDept = ca.getDepartment() != null ? ca.getDepartment().getCode() : "NONE";
+                        if (newDept.getCode().equalsIgnoreCase(prevDept)) {
+                            continue;
+                        }
+                        ca.setDepartment(newDept);
+                        ca.setRoutingReason("Updated in place under policy " + versionId
+                                + ": department rerouted from " + prevDept + " to " + newDept.getCode()
+                                + " (no duplicate work order created).");
+                        caseAssignmentRepository.save(ca);
+                        if (caseAssignmentHistoryRepository != null) {
+                            CaseAssignmentHistory ch = new CaseAssignmentHistory();
+                            ch.setAssignment(ca);
+                            ch.setPreviousStatus(ca.getStatus());
+                            ch.setNewStatus(ca.getStatus());
+                            ch.setPreviousInspectorRef(ca.getInspectorActorRef());
+                            ch.setNewInspectorRef(ca.getInspectorActorRef());
+                            ch.setReason("Policy " + versionId + " updated department owner from " + prevDept + " to " + newDept.getCode());
+                            ch.setChangedByActor(actorId != null ? actorId : "POLICY_ENGINE");
+                            caseAssignmentHistoryRepository.save(ch);
+                        }
+                    }
+                }
+            }
 
             RequestStatusHistory hist = new RequestStatusHistory();
             hist.setRequestId(req.getId());
@@ -1161,6 +1250,28 @@ public class LivePolicyService {
                 toOffsetDateTime(r.get("superseded_at")),
                 r.get("rolled_back_from_version") != null ? str(r.get("rolled_back_from_version")) : null
         );
+    }
+
+    private static String checkForwardVersionOrderError(String targetVersionId, String activeVersionId) {
+        if (targetVersionId == null || activeVersionId == null) return null;
+        Integer targetNum = parseCanonicalVersionNumber(targetVersionId);
+        Integer activeNum = parseCanonicalVersionNumber(activeVersionId);
+        if (targetNum != null && activeNum != null && targetNum > activeNum + 1) {
+            return "Out-of-order policy activation rejected: active version is " + activeVersionId
+                    + "; activate V" + (activeNum + 1) + " before " + targetVersionId + ".";
+        }
+        return null;
+    }
+
+    private static Integer parseCanonicalVersionNumber(String versionId) {
+        if (versionId == null) return null;
+        String trimmed = versionId.trim().toUpperCase(Locale.ROOT);
+        if (!trimmed.matches("V\\d+")) return null;
+        try {
+            return Integer.parseInt(trimmed.substring(1));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private static String localRuleKey(String categoryId, String taluka) {

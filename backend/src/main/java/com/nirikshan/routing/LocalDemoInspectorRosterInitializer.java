@@ -27,6 +27,8 @@ public class LocalDemoInspectorRosterInitializer implements ApplicationRunner {
 
     private static final List<SeedInspector> DEMO_INSPECTORS = List.of(
             new SeedInspector("usr-inspector-water-sbn", "Demo Water Inspector (Sambhajinagar)", "WATER", "Maharashtra", "Sambhajinagar", "Gangapur"),
+            new SeedInspector("usr-inspector-water-nanded", "Demo Water Inspector (Nanded)", "WATER", "Maharashtra", "Nanded", "Nanded"),
+            new SeedInspector("usr-inspector-roads-nanded", "Demo Roads Inspector (Nanded)", "ROADS_CIVIL", "Maharashtra", "Nanded", "Nanded"),
             new SeedInspector("usr-inspector-health-sbn", "Demo Health Inspector (Sambhajinagar)", "HEALTH", "Maharashtra", "Sambhajinagar", "Paithan"),
             new SeedInspector("usr-inspector-roads-sbn", "Demo Roads Inspector (Sambhajinagar)", "ROADS_CIVIL", "Maharashtra", "Sambhajinagar", "Gangapur"),
             new SeedInspector("usr-inspector-water-ahm", "Demo Water Inspector (Ahilyanagar)", "WATER", "Maharashtra", "Ahilyanagar", "Rahata"),

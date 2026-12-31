@@ -155,9 +155,17 @@ export const GovernmentSidebar: React.FC<GovernmentSidebarProps> = ({
       </nav>
 
       {!collapsed && (
-        <div className="p-3 border-t border-white/10 text-xs text-[#BCCACE]">
-          <div>Signed-in role</div>
-          <div className="font-mono text-white mt-0.5">{role}</div>
+        <div className="p-3 border-t border-white/10 text-xs text-[#BCCACE] space-y-2">
+          <div>
+            <div>Signed-in role</div>
+            <div className="font-mono text-white mt-0.5">{role}</div>
+          </div>
+          <a
+            href="/government/login"
+            className="block text-center px-2.5 py-1.5 rounded-[6px] bg-white/10 hover:bg-[#0F6E6A] text-white font-semibold transition-colors"
+          >
+            Prototype Login / Switch Role
+          </a>
         </div>
       )}
     </aside>

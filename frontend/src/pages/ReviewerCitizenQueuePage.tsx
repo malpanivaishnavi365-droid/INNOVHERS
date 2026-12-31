@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Search, GitFork } from 'lucide-react';
+import { apiClient } from '../api/client';
+import { SlaTimeline } from '../components/SlaTimeline';
 import {
   fetchReviewerRequests,
   submitReviewerRequestDecision,
@@ -16,9 +18,11 @@ import {
   executeDepartmentHandoff,
   fetchCoordinationSummary,
   registerDepartmentDependencies,
+  updateDepartmentDependencyStatus,
 } from '../api/coordination';
 import {
   EvidenceAssessmentItem,
+  fetchGovernmentPhotoBlobUrl,
   fetchRequestEvidenceAssessments,
   submitEvidenceReviewDecision,
 } from '../api/evidence';
@@ -57,11 +61,13 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [coordSummary, setCoordSummary] = useState<CoordinationSummary | null>(null);
+  const [supportingPrereq, setSupportingPrereq] = useState('');
   const [handoffDept, setHandoffDept] = useState('ROADS_CIVIL');
   const [handoffReason, setHandoffReason] = useState('');
   const [supportingDept, setSupportingDept] = useState('WATER');
   const [evidenceRef, setEvidenceRef] = useState<string | null>(null);
   const [evidenceAssessments, setEvidenceAssessments] = useState<EvidenceAssessmentItem[]>([]);
+  const [evidencePhotoUrls, setEvidencePhotoUrls] = useState<Record<string, string>>({});
   const coordPanelRef = useRef<HTMLElement | null>(null);
   const evidencePanelRef = useRef<HTMLElement | null>(null);
 
@@ -148,6 +154,22 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     }
   };
 
+  const handleApproveResolutionForCitizen = async (referenceId: string) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await apiClient.post(`/citizen/requests/${referenceId}/reviewer-decision`, {
+        decision: 'APPROVE_RESPONSE',
+        governmentResponseText: 'Verified and approved by District Reviewer. Please confirm resolution in your Citizen Dashboard.',
+        remarks: 'Approved via Officer Grievance Queue for citizen verification.',
+      });
+      setFeedback(`Approved resolution for ${referenceId}. It now appears in Citizen Portal → My Account → Pending Verification.`);
+      loadQueue();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Unable to approve resolution for citizen confirmation.');
+    }
+  };
+
   const handleObservationAction = async (
     obs: ReviewerObservationItem,
     status: string,
@@ -221,11 +243,27 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
         primaryDepartmentCode: coordSummary.primaryDepartmentCode || undefined,
         supportingDepartmentCodes: [supportingDept],
         reason: `Supporting coordination requested for ${supportingDept}`,
+        prerequisiteDepartments: supportingPrereq ? { [supportingDept]: supportingPrereq } : undefined,
       });
       setCoordSummary(updated);
+      setSupportingPrereq('');
       setFeedback(`Added supporting department ${supportingDept} to ${coordSummary.referenceId}.`);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add supporting department.');
+    }
+  };
+
+  const handleUpdateDependencyStatus = async (departmentCode: string, status: string) => {
+    if (!coordSummary) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const updated = await updateDepartmentDependencyStatus(coordSummary.referenceId, departmentCode, status);
+      setCoordSummary(updated);
+      setFeedback(`Updated ${departmentCode} task status to ${status}.`);
+      loadQueue();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || `Unable to update ${departmentCode} task to ${status}.`);
     }
   };
 
@@ -235,6 +273,19 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
     try {
       const list = await fetchRequestEvidenceAssessments(referenceId);
       setEvidenceAssessments(list);
+      const urls: Record<string, string> = {};
+      await Promise.all(
+        list.flatMap((ev) => [ev.beforePhoto, ev.afterPhoto]).map(async (photo) => {
+          if (photo?.id && !urls[photo.id]) {
+            try {
+              urls[photo.id] = await fetchGovernmentPhotoBlobUrl(referenceId, photo.id);
+            } catch {
+              // ignore preview failure
+            }
+          }
+        })
+      );
+      setEvidencePhotoUrls(urls);
       setTimeout(() => evidencePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (err: any) {
       if (err?.response?.status === 403) {
@@ -437,6 +488,13 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                         className="px-3.5 py-2 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-sm font-medium"
                       >
                         Approve &amp; verify
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleApproveResolutionForCitizen(r.referenceId)}
+                        className="px-3.5 py-2 rounded-[6px] bg-[#15803D] hover:bg-[#166534] text-white text-sm font-medium"
+                      >
+                        Approve resolution → Citizen
                       </button>
                       <button
                         type="button"
@@ -651,10 +709,26 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                       <div className="text-xs text-[#B91C1C]">{c.humanInterventionReason}</div>
                     )}
                     {c.events.length > 0 && (
-                      <div className="text-xs text-[#334E68] space-y-0.5 pt-1">
+                      <div className="text-xs text-[#334E68] space-y-1 pt-1">
                         {c.events.map((ev) => (
-                          <div key={ev.id}>
-                            • {ev.previousLevel} → {ev.newLevel} ({ev.triggerType}) • Notification: {ev.notificationStatus}
+                          <div key={ev.id} className="bg-[#F8FAFC] border border-[#E2E8F0] rounded px-2.5 py-1.5 space-y-0.5">
+                            <div>
+                              • <strong>{ev.previousLevel} → {ev.newLevel}</strong> ({ev.triggerType}) • Notification: {ev.notificationStatus}
+                              {ev.humanReviewStatus && ev.humanReviewStatus !== 'NOT_REQUIRED' && (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#B91C1C] font-semibold text-[10px]">
+                                  {ev.humanReviewStatus}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#486581]">
+                              Owner: {ev.previousOwner || 'Initial'} → {ev.newOwner}
+                              {ev.previousDeadline && ` • Prev Deadline: ${new Date(ev.previousDeadline).toLocaleString()}`}
+                              {ev.newDeadline && ` • New Deadline: ${new Date(ev.newDeadline).toLocaleString()}`}
+                              {ev.triggeredAt && ` • At: ${new Date(ev.triggeredAt).toLocaleString()}`}
+                            </div>
+                            {ev.triggerReason && (
+                              <div className="text-[11px] text-[#334E68]">{ev.triggerReason}</div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -721,6 +795,9 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   <option value="HUMAN_REVIEW_REQUIRED">Human review required</option>
                   <option value="UNDER_VERIFICATION">Under verification</option>
                   <option value="UNDER_REVIEW">Under review</option>
+                  <option value="AWAITING_CITIZEN_CONFIRMATION">Awaiting citizen confirmation</option>
+                  <option value="REOPENED">Reopened</option>
+                  <option value="RESOLVED">Resolved</option>
                   <option value="CLOSED">Closed</option>
                 </select>
               </div>
@@ -758,7 +835,15 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                           <td className="py-3.5 px-4 text-sm text-[#486581]">
                             {[r.villageLocality, r.district].filter(Boolean).join(', ')}
                           </td>
-                          <td className="py-3.5 px-4 text-sm font-medium text-[#102A43]">{r.status}</td>
+                          <td className="py-3.5 px-4 text-sm font-medium text-[#102A43] space-y-1">
+                            <div>{r.status}</div>
+                            <SlaTimeline
+                              status={r.status}
+                              createdAt={r.createdAt}
+                              deadlineAt={r.responseDeadlineAt}
+                              compact
+                            />
+                          </td>
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap gap-2">
                               <button
@@ -768,6 +853,15 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                               >
                                 Approve
                               </button>
+                              {r.status !== 'CLOSED' && r.status !== 'REJECTED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApproveResolutionForCitizen(r.referenceId)}
+                                  className="px-3 py-1.5 rounded-[6px] bg-[#15803D] hover:bg-[#166534] text-white text-sm font-medium"
+                                >
+                                  Send Resolution → Citizen
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleOpenCoordination(r.referenceId)}
@@ -820,7 +914,9 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   <p className="text-sm text-[#486581]">
                     Primary: {coordSummary.primaryDepartmentCode || 'UNASSIGNED'} • Hops: {coordSummary.handoffCount}
                     {coordSummary.handoffLoopDetected && (
-                      <span className="ml-2 font-semibold text-[#B91C1C]">• Loop detected (human review required)</span>
+                      <span className="ml-2 font-semibold text-[#B91C1C]">
+                        • Loop detected — ordinary transfers halted; escalated to Senior Escalation Authority (Ministry Admin / District Reviewer)
+                      </span>
                     )}
                   </p>
                 </div>
@@ -841,18 +937,61 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   ) : (
                     <ul className="divide-y divide-[#D9E2E3] border border-[#D9E2E3] rounded-[6px] text-sm">
                       {coordSummary.dependencies.map((d) => (
-                        <li key={d.id} className="p-2.5 flex items-center justify-between gap-2">
-                          <span>
-                            <strong>{d.departmentCode}</strong> ({d.dependencyRole}) — {d.dependencyReason}
-                          </span>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-[4px] bg-[#F0F4F8] text-[#334E68]">
-                            {d.status}
-                          </span>
+                        <li key={d.id} className="p-2.5 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <strong>{d.departmentCode}</strong> ({d.dependencyRole}) — {d.dependencyReason}
+                            </span>
+                            <span
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-[4px] ${
+                                d.status === 'COMPLETED'
+                                  ? 'bg-[#DCFCE7] text-[#166534]'
+                                  : d.status === 'BLOCKED'
+                                  ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                                  : d.status === 'IN_PROGRESS'
+                                  ? 'bg-[#E6F4F3] text-[#0F6E6A]'
+                                  : 'bg-[#F0F4F8] text-[#334E68]'
+                              }`}
+                            >
+                              {d.status}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#486581]">
+                            <span>
+                              Owner: <strong>{d.assignedAuthorityRef || `${d.departmentCode} - Duty Officer`}</strong>
+                              {d.deadlineAt && ` • Due: ${new Date(d.deadlineAt).toLocaleDateString()}`}
+                              {d.prerequisiteDepartmentCode && (
+                                <span className={d.status === 'BLOCKED' ? ' ml-1.5 font-semibold text-[#B91C1C]' : ' ml-1.5'}>
+                                  • Prerequisite: {d.prerequisiteDepartmentCode}
+                                </span>
+                              )}
+                            </span>
+                            {d.status !== 'COMPLETED' && (
+                              <div className="flex gap-1.5">
+                                {d.status !== 'IN_PROGRESS' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateDependencyStatus(d.departmentCode, 'IN_PROGRESS')}
+                                    className="px-2 py-0.5 rounded border border-[#D9E2E3] bg-white hover:bg-[#F7F9F8] text-[#102A43]"
+                                  >
+                                    Start
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateDependencyStatus(d.departmentCode, 'COMPLETED')}
+                                  className="px-2 py-0.5 rounded bg-[#0F6E6A] hover:bg-[#0B5754] text-white"
+                                >
+                                  Complete
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </li>
                       ))}
                     </ul>
                   )}
-                  <div className="flex gap-2 pt-2">
+                  <div className="flex flex-wrap gap-2 pt-2">
                     <select
                       value={supportingDept}
                       onChange={(e) => setSupportingDept(e.target.value)}
@@ -865,6 +1004,16 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                       <option value="ELECTRICAL">ELECTRICAL</option>
                       <option value="D001">D001 (Public Works)</option>
                       <option value="D002">D002 (Water Supply)</option>
+                    </select>
+                    <select
+                      value={supportingPrereq}
+                      onChange={(e) => setSupportingPrereq(e.target.value)}
+                      className="civic-input px-3 py-1.5 text-sm"
+                    >
+                      <option value="">No prerequisite (parallel)</option>
+                      <option value="WATER">Wait for WATER</option>
+                      <option value="ROADS_CIVIL">Wait for ROADS_CIVIL</option>
+                      <option value="ELECTRICAL">Wait for ELECTRICAL</option>
                     </select>
                     <button
                       type="button"
@@ -909,13 +1058,18 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                   {coordSummary.handoffs.length > 0 && (
                     <ul className="divide-y divide-[#D9E2E3] border border-[#D9E2E3] rounded-[6px] text-xs mt-2">
                       {coordSummary.handoffs.map((h) => (
-                        <li key={h.id} className="p-2 flex items-center justify-between gap-2">
-                          <span>
-                            #{h.hopNumber}: {h.fromDepartmentCode} → {h.toDepartmentCode} ({h.reason})
-                          </span>
-                          <span className={h.loopDetected ? 'font-semibold text-[#B91C1C]' : 'text-[#486581]'}>
-                            {h.status}
-                          </span>
+                        <li key={h.id} className="p-2 space-y-0.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              #{h.hopNumber}: <strong>{h.fromDepartmentCode}</strong> → <strong>{h.toDepartmentCode}</strong> ({h.reason})
+                            </span>
+                            <span className={h.loopDetected ? 'font-semibold text-[#B91C1C]' : 'text-[#486581]'}>
+                              {h.status}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#627D98]">
+                            Initiated by {h.initiatedBy} ({h.initiatedRole}) • {new Date(h.createdAt).toLocaleString()}
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -951,15 +1105,61 @@ export const ReviewerCitizenQueuePage: React.FC = () => {
                         <span className="text-xs text-[#486581]">{new Date(ev.createdAt).toLocaleString()}</span>
                       </div>
                       <div className="text-[#334E68]">{ev.visualChangeSummary}</div>
+                      {(ev.beforePhoto || ev.afterPhoto) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-1">
+                          {ev.beforePhoto && (
+                            <div className="border border-[#D9E2E3] rounded-[6px] p-2 bg-[#FAF8F5] space-y-1">
+                              <div className="text-xs font-semibold text-[#102A43]">BEFORE: {ev.beforePhoto.fileName}</div>
+                              {evidencePhotoUrls[ev.beforePhoto.id] && (
+                                <img
+                                  src={evidencePhotoUrls[ev.beforePhoto.id]}
+                                  alt={`Before evidence ${ev.beforePhoto.fileName}`}
+                                  className="h-32 w-full object-cover rounded border border-[#D9E2E3]"
+                                />
+                              )}
+                              <div className="text-[11px] text-[#486581]">
+                                GPS: {ev.beforePhoto.gpsAvailable ? `${ev.beforePhoto.latitude?.toFixed(4)}, ${ev.beforePhoto.longitude?.toFixed(4)} (supplied)` : 'Unavailable'}
+                                {ev.beforePhoto.capturedAt ? ` • ${new Date(ev.beforePhoto.capturedAt).toLocaleString()}` : ' • Time unavailable'}
+                              </div>
+                            </div>
+                          )}
+                          {ev.afterPhoto && (
+                            <div className="border border-[#D9E2E3] rounded-[6px] p-2 bg-[#FAF8F5] space-y-1">
+                              <div className="text-xs font-semibold text-[#102A43]">AFTER: {ev.afterPhoto.fileName}</div>
+                              {evidencePhotoUrls[ev.afterPhoto.id] && (
+                                <img
+                                  src={evidencePhotoUrls[ev.afterPhoto.id]}
+                                  alt={`After evidence ${ev.afterPhoto.fileName}`}
+                                  className="h-32 w-full object-cover rounded border border-[#D9E2E3]"
+                                />
+                              )}
+                              <div className="text-[11px] text-[#486581]">
+                                GPS: {ev.afterPhoto.gpsAvailable ? `${ev.afterPhoto.latitude?.toFixed(4)}, ${ev.afterPhoto.longitude?.toFixed(4)} (supplied)` : 'Unavailable'}
+                                {ev.afterPhoto.capturedAt ? ` • ${new Date(ev.afterPhoto.capturedAt).toLocaleString()}` : ' • Time unavailable'}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <div className="text-xs text-[#486581]">
                         Duplicate: {ev.duplicateReuseStatus} • Cropped: {ev.croppedCopyStatus} • Location: {ev.locationConsistencyStatus} • Timestamp: {ev.timestampConsistencyStatus} • Quality: {ev.imageQualityStatus}
                       </div>
                       <div className="text-[#102A43]">{ev.explanation}</div>
+                      {ev.matchedChecks.length > 0 && (
+                        <div className="text-xs text-[#0F6E6A]">Matched: {ev.matchedChecks.join(' | ')}</div>
+                      )}
                       {ev.concernChecks.length > 0 && (
                         <div className="text-xs text-[#B91C1C]">Concerns: {ev.concernChecks.join(' | ')}</div>
                       )}
                       {ev.missingMetadata.length > 0 && (
-                        <div className="text-xs text-[#B45309]">Missing metadata: {ev.missingMetadata.join(' | ')}</div>
+                        <div className="text-xs text-[#B45309]">Missing/uncertain metadata (not fraud): {ev.missingMetadata.join(' | ')}</div>
+                      )}
+                      {ev.reviewerActor && (
+                        <div className="text-[11px] text-[#334E68] bg-[#F7F9F8] border border-[#D9E2E3] rounded px-2.5 py-1">
+                          Reviewed by <strong>{ev.reviewerActor}</strong>
+                          {ev.reviewedAt ? ` on ${new Date(ev.reviewedAt).toLocaleString()}` : ''}
+                          {ev.reviewerNotes ? ` — ${ev.reviewerNotes}` : ''}
+                        </div>
                       )}
                       <div className="flex flex-wrap gap-2 pt-2">
                         <button

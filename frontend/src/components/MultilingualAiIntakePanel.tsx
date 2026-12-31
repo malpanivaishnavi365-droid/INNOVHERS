@@ -730,7 +730,7 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
                   ...prev,
                   recordedAudioUrl: null,
                   voiceError:
-                    'No audio bytes were recorded. Please check your microphone permission in Chrome or Edge at http://127.0.0.1:5173/citizen/jan-aavashyakta and try again.',
+                    'No audio bytes were recorded. Please check your microphone permission for this site in your browser address bar and try again.',
                 }
               : prev
           );

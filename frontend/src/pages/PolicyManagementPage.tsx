@@ -245,9 +245,15 @@ export const PolicyManagementPage: React.FC = () => {
     } catch (err: any) {
       const data = err?.response?.data;
       if (data?.validationReport?.errors?.length) {
-        const first = data.validationReport.errors[0];
+        const formatted = data.validationReport.errors
+          .slice(0, 5)
+          .map((item: any) => `${item.file} row ${item.rowNumber} (${item.recordKey}): ${item.cause}`)
+          .join(' | ');
+        const extra = data.validationReport.errors.length > 5
+          ? ` (+${data.validationReport.errors.length - 5} more)`
+          : '';
         setError(
-          `Import rejected (${first.file} row ${first.rowNumber}, key ${first.recordKey}): ${first.cause}. Active policy ${data.activeVersionPreserved || ''} remains unchanged.`
+          `Import rejected — ${formatted}${extra}. Active policy ${data.activeVersionPreserved || ''} remains unchanged.`
         );
         if (data.detail) setSelectedDetail(data.detail);
         await loadAll();

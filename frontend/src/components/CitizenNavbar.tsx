@@ -76,6 +76,16 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
         <div className="hidden xl:flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => {
+              window.location.href = '/government/login';
+            }}
+            className="px-3.5 py-2 rounded-[6px] border border-[#D9E2E3] bg-[#F7F9F8] hover:bg-[#102A43] hover:text-white text-[#102A43] text-sm font-medium whitespace-nowrap transition-colors"
+            title="Prototype Officer Login & Demo Credentials"
+          >
+            Officer login
+          </button>
+          <button
+            type="button"
             onClick={() => handleNavClick('citizen_account')}
             className={`px-3.5 py-2 rounded-[6px] border text-sm font-medium whitespace-nowrap transition-colors ${
               currentTab === 'citizen_account'
@@ -145,6 +155,15 @@ export const CitizenNavbar: React.FC<CitizenNavbarProps> = ({
             ))}
           </div>
           <div className="pt-2 border-t border-[#D9E2E3] flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                window.location.href = '/government/login';
+              }}
+              className="px-3.5 py-2.5 rounded-[6px] border border-[#D9E2E3] bg-white text-[#102A43] text-sm font-medium text-center"
+            >
+              Officer login
+            </button>
             <button
               type="button"
               onClick={() => handleNavClick('citizen_account')}

@@ -24,6 +24,7 @@ export const RoleSwitcher: React.FC = () => {
   // Group identities
   const adminNationwide = PRESET_USERS.admin_nationwide;
   const analystUp = PRESET_USERS.analyst_up;
+  const reviewerNanded = PRESET_USERS.reviewer_nanded;
   const reviewerVaranasi = PRESET_USERS.reviewer_varanasi;
   const reviewerGorakhpur = PRESET_USERS.reviewer_gorakhpur;
 
@@ -102,7 +103,25 @@ export const RoleSwitcher: React.FC = () => {
                   )}
                 </button>
 
-                {/* 3. District Reviewer (Single direct option) */}
+                {/* 3. District Reviewer (Nanded — HackFusion) */}
+                <button
+                  onClick={() => handleSelect(reviewerNanded)}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
+                    currentUser.id === reviewerNanded.id
+                      ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
+                      : 'hover:bg-[#FAF8F5] text-[#343A35]'
+                  }`}
+                >
+                  <div>
+                    <div className="font-semibold text-[#343A35]">{reviewerNanded.name}</div>
+                    <div className="text-[11px] text-[#5B635D]">{reviewerNanded.badge}</div>
+                  </div>
+                  {currentUser.id === reviewerNanded.id && (
+                    <Check className="h-4 w-4 text-[#315B48] flex-shrink-0" />
+                  )}
+                </button>
+
+                {/* 4. District Reviewer (Varanasi / Gorakhpur) */}
                 <button
                   onClick={() => handleSelect(reviewerVaranasi)}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
@@ -120,9 +139,9 @@ export const RoleSwitcher: React.FC = () => {
                   )}
                 </button>
 
-                {/* 5. Field Inspector (Single direct option; State & District selected inside console) */}
+                {/* 5. Field Inspectors (opens submenu with exact jurisdiction-bound identities) */}
                 <button
-                  onClick={() => handleSelect(PRESET_USERS.inspector_water_sbn)}
+                  onClick={() => setView('field_inspectors')}
                   className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
                     isCurrentInspector
                       ? 'bg-[#E8EFEA] text-[#343A35] border border-[#BCD2C4]'
@@ -139,7 +158,7 @@ export const RoleSwitcher: React.FC = () => {
                       )}
                     </div>
                     <div className="text-[11px] text-[#5B635D]">
-                      Select State &amp; District inside console
+                      Choose exact district-bound inspector
                     </div>
                   </div>
                   <div className="flex items-center gap-1 text-[#315B48]">

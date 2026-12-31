@@ -549,7 +549,7 @@ public class FieldEvidenceComparisonService {
                 locStatus = "LOCATION_UNCERTAIN";
             } else if (meters <= 250.0) {
                 locStatus = "LOCATION_CONSISTENT";
-                matched.add(String.format(Locale.ROOT, "AFTER photo GPS is within %.0fm of complaint/BEFORE location.", meters));
+                matched.add(String.format(Locale.ROOT, "Reported GPS metadata (not independently verified) is within %.0fm of complaint/BEFORE location.", meters));
             } else if (meters <= 1000.0) {
                 locStatus = "LOCATION_UNCERTAIN";
                 concerns.add(String.format(Locale.ROOT, "AFTER photo GPS is %.0fm from reference location (moderate offset).", meters));
@@ -703,14 +703,23 @@ public class FieldEvidenceComparisonService {
             g.setColor(new Color(70, 60, 50));
             g.drawLine(10, 15, 110, 75);
         } else {
-            // Repaired smooth asphalt with white lane markings
-            g.setColor(new Color(155, 165, 175));
+            // Repaired asphalt road with crisp curb, aggregate texture, and white lane markings
+            g.setPaint(new GradientPaint(120, 0, new Color(185, 195, 205), 0, 90, new Color(125, 138, 150)));
             g.fillRect(0, 0, 120, 90);
+            g.setColor(new Color(40, 110, 80));
+            for (int x = 4; x < 116; x += 16) {
+                g.fillRect(x, 0, 9, 18);
+                g.fillRect(x, 72, 9, 18);
+            }
             g.setColor(Color.WHITE);
-            g.fillRect(10, 40, 35, 8);
-            g.fillRect(70, 40, 35, 8);
-            g.setColor(new Color(40, 130, 90));
-            g.fillRect(0, 0, 120, 12);
+            g.fillRect(10, 38, 35, 10);
+            g.fillRect(70, 38, 35, 10);
+            g.setColor(new Color(65, 72, 80));
+            for (int y = 24; y < 68; y += 10) {
+                for (int x = 6; x < 114; x += 14) {
+                    g.fillRect(x, y, 3, 2);
+                }
+            }
         }
         g.dispose();
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {

@@ -37,10 +37,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class HackFusionPolicyVersioningIntegrationTest {
 
-    private static final Path POLICY_ZIP_ROOT = Path.of(
-            "C:", "Users", "malpa", ".gemini", "antigravity", "brain",
-            "83db7698-84d6-4278-9890-f4a67aeba7a4", "scratch", "hackfusion_policy_updates"
-    );
+    private static final Path POLICY_ZIP_ROOT = resolvePolicyUpdatesRoot();
+
+    private static Path resolvePolicyUpdatesRoot() {
+        String envDir = System.getenv("HACKFUSION_POLICY_UPDATES_DIR");
+        if (envDir != null && !envDir.isBlank()) {
+            return Path.of(envDir.trim());
+        }
+        String propDir = System.getProperty("hackfusion.policy.updates.dir");
+        if (propDir != null && !propDir.isBlank()) {
+            return Path.of(propDir.trim());
+        }
+        return Path.of("C:", "Users", "Admin", "Desktop", "HackFusion_Policy_Updates");
+    }
 
     @Autowired
     private LivePolicyService policyService;
@@ -110,6 +119,14 @@ class HackFusionPolicyVersioningIntegrationTest {
         closedCase.setCreatedAt(demoSubmittedAt.minusDays(5));
         closedCase.setClosedAt(demoSubmittedAt.minusDays(1));
         closedCase = requestRepository.save(closedCase);
+
+        // Out-of-order forward jump V1 -> V3 must be rejected while V1 stays active
+        Map<String, Object> outOfOrderRes = importFolder("V3", true, "Out-of-order V3 jump test");
+        assertThat(outOfOrderRes.get("status")).isEqualTo("VERSION_ORDER_INVALID");
+        assertThat(outOfOrderRes.get("activated")).isEqualTo(false);
+        assertThat(policyService.getActivePolicyDetail().summary().versionId()).isEqualTo("V1");
+        String stagedV3Id = String.valueOf(outOfOrderRes.get("versionId"));
+        jdbcTemplate.update("DELETE FROM policy_versions WHERE version_id = ?", stagedV3Id);
 
         // 2. Import & Activate V2
         Map<String, Object> v2Res = importFolder("V2", true, "V2 HackFusion update");
@@ -221,10 +238,10 @@ class HackFusionPolicyVersioningIntegrationTest {
         CitizenDevelopmentRequest openAfterRollback = requestRepository.findByReferenceId(openRef).orElseThrow();
         assertThat(openAfterRollback.getPolicyVersionId()).isEqualTo(v3Id);
 
-        // 8. Concurrent publish test (V4 vs V2) -> exactly 1 PUBLISHED version
+        // 8. Concurrent publish vs rollback test (V4 vs V2) -> exactly 1 PUBLISHED version
         ExecutorService pool = Executors.newFixedThreadPool(2);
         Callable<String> t1 = () -> policyService.publishVersion(v4Id, "admin-1").summary().versionId();
-        Callable<String> t2 = () -> policyService.publishVersion(v2Id, "admin-2").summary().versionId();
+        Callable<String> t2 = () -> policyService.rollbackToVersion(v2Id, "admin-2").summary().versionId();
         List<Future<String>> futures = pool.invokeAll(List.of(t1, t2));
         pool.shutdown();
         for (Future<String> f : futures) {

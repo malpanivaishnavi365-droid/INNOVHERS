@@ -42,7 +42,7 @@ spring:
 nirikshan:
   ai-service:
     base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
-    timeout-ms: 5000
+    timeout-ms: ${AI_SERVICE_TIMEOUT_MS:15000}
   evidence-vault:
     base-path: ${EVIDENCE_VAULT_PATH:/var/nirikshan/evidence}
     token-ttl-minutes: 5

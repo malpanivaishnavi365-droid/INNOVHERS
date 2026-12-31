@@ -154,10 +154,10 @@ public class InspectorRoutingController {
         String actor = authentication.getName();
         String actorDept = inferInspectorDepartment(actor);
 
-        // Auto-route category-matched active citizen requests directly to this Field Inspector
+        // Auto-route category-matched active citizen requests STRICTLY within the inspector's JWT jurisdiction
         if (requestRepository != null && actorDept != null) {
             var activePage = requestRepository.findForJurisdiction(
-                    null, null, null, org.springframework.data.domain.PageRequest.of(0, 50));
+                    scope.state(), scope.district(), null, org.springframework.data.domain.PageRequest.of(0, 50));
             for (CitizenDevelopmentRequest r : activePage.getContent()) {
                 if ("CLOSED".equalsIgnoreCase(r.getStatus()) || "RESOLVED".equalsIgnoreCase(r.getStatus()) || "REJECTED".equalsIgnoreCase(r.getStatus())) {
                     continue;
@@ -165,31 +165,41 @@ public class InspectorRoutingController {
                 if (!matchesInspectorDepartment(actorDept, r.getAssignedDepartmentCode(), r.getCategory())) {
                     continue;
                 }
-                List<CaseAssignment> existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", r.getId());
-                if (existing.isEmpty()) {
-                    existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", r.getId());
+                if (scope.state() != null && r.getState() != null && !scope.state().equalsIgnoreCase(r.getState())) {
+                    continue;
                 }
-                if (existing.isEmpty()) {
+                if (scope.district() != null && r.getDistrict() != null && !scope.district().equalsIgnoreCase(r.getDistrict())) {
+                    continue;
+                }
+                List<CaseAssignment> existing = new ArrayList<>();
+                existing.addAll(assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", r.getId()));
+                existing.addAll(assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", r.getId()));
+                List<CaseAssignment> activeExisting = existing.stream()
+                        .filter(a -> a.getStatus() != null && !"TRANSFERRED".equalsIgnoreCase(a.getStatus()) && !"COMPLETED".equalsIgnoreCase(a.getStatus()))
+                        .toList();
+                if (activeExisting.isEmpty()) {
                     CaseAssignment autoCa = new CaseAssignment();
                     autoCa.setTargetType("REQUEST");
                     autoCa.setTargetId(r.getId());
                     autoCa.setWorkCodeOrRef(r.getReferenceId());
                     autoCa.setCategory(r.getCategory());
                     autoCa.setInspectorActorRef(actor);
-                    autoCa.setDistrict(r.getDistrict() != null ? r.getDistrict() : "Nanded");
-                    autoCa.setState(r.getState() != null ? r.getState() : "Maharashtra");
+                    autoCa.setDistrict(r.getDistrict() != null ? r.getDistrict() : scope.district());
+                    autoCa.setState(r.getState() != null ? r.getState() : scope.state());
                     autoCa.setBlockTehsil(r.getBlockTaluka());
                     autoCa.setVillageTown(r.getVillageLocality());
                     autoCa.setPriority(r.getPriorityLevel() != null ? r.getPriorityLevel() : "MEDIUM");
                     autoCa.setStatus(DepartmentRoutingService.STATUS_ASSIGNED);
-                    autoCa.setRoutingReason("Auto-routed by AI category intake (" + actorDept + ")");
+                    autoCa.setRoutingReason("Auto-routed by AI category intake (" + actorDept + ", " + scope.district() + ")");
                     autoCa.setActorProvenance("AI_AUTO_ROUTING");
                     autoCa.setAssignedAt(OffsetDateTime.now());
                     assignmentRepository.save(autoCa);
                 } else {
-                    CaseAssignment current = existing.get(0);
-                    if (current.getInspectorActorRef() == null || current.getInspectorActorRef().isBlank()) {
+                    CaseAssignment current = activeExisting.get(0);
+                    if ((current.getInspectorActorRef() == null || current.getInspectorActorRef().isBlank())
+                            && scope.district().equalsIgnoreCase(current.getDistrict())) {
                         current.setInspectorActorRef(actor);
+                        current.setStatus(DepartmentRoutingService.STATUS_ASSIGNED);
                         assignmentRepository.save(current);
                     }
                 }
@@ -199,7 +209,10 @@ public class InspectorRoutingController {
         List<CaseAssignment> items = assignmentRepository.findByInspectorActorRefAndStatusInOrderByAssignedAtDesc(
                 actor,
                 List.of(DepartmentRoutingService.STATUS_ASSIGNED, "IN_PROGRESS", DepartmentRoutingService.STATUS_SUBMITTED)
-        );
+        ).stream()
+                .filter(a -> scope.state() == null || a.getState() == null || scope.state().equalsIgnoreCase(a.getState()))
+                .filter(a -> scope.district() == null || a.getDistrict() == null || scope.district().equalsIgnoreCase(a.getDistrict()))
+                .toList();
         return ResponseEntity.ok(items.stream().map(this::toDto).toList());
     }
 
@@ -208,6 +221,8 @@ public class InspectorRoutingController {
         if (lower.contains("water")) return "WATER";
         if (lower.contains("road")) return "ROADS";
         if (lower.contains("edu")) return "EDUCATION";
+        if (lower.contains("health")) return "HEALTH";
+        if (lower.contains("elec")) return "ELECTRICAL";
         return null;
     }
 
@@ -215,13 +230,19 @@ public class InspectorRoutingController {
         String dept = assignedDept != null ? assignedDept.trim().toUpperCase(java.util.Locale.ROOT) : "";
         String cat = category != null ? category.trim().toUpperCase(java.util.Locale.ROOT) : "";
         if ("WATER".equals(actorDept)) {
-            return dept.contains("WATER") || dept.equals("D002") || dept.equals("D022") || cat.contains("WATER");
+            return dept.contains("WATER") || dept.equals("D002") || dept.equals("D022") || (dept.isEmpty() && cat.contains("WATER"));
         }
         if ("ROADS".equals(actorDept)) {
-            return dept.contains("ROAD") || dept.equals("D001") || cat.contains("ROAD");
+            return dept.contains("ROAD") || dept.equals("D001") || dept.equals("D021") || (dept.isEmpty() && cat.contains("ROAD"));
         }
         if ("EDUCATION".equals(actorDept)) {
-            return dept.contains("EDU") || cat.contains("EDU");
+            return dept.contains("EDU") || dept.equals("D011") || (dept.isEmpty() && cat.contains("EDU"));
+        }
+        if ("HEALTH".equals(actorDept)) {
+            return dept.contains("HEALTH") || dept.equals("D004") || (dept.isEmpty() && cat.contains("HEALTH"));
+        }
+        if ("ELECTRICAL".equals(actorDept)) {
+            return dept.contains("ELEC") || dept.equals("D005") || (dept.isEmpty() && (cat.contains("ELEC") || cat.contains("ENERGY")));
         }
         return false;
     }
@@ -230,13 +251,33 @@ public class InspectorRoutingController {
     @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('FIELD_INSPECTOR', 'DISTRICT_REVIEWER', 'NIRIKSHAN_ADMIN')")
     public ResponseEntity<List<DistrictWorkItemDto>> listDistrictWork(
+            Authentication authentication,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String district) {
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveInspectorScope(authentication);
+        if (!scope.isAuthorized()) {
+            throw new AccessDeniedException("Caller lacks authorized district/state jurisdiction.");
+        }
         if (requestRepository == null) {
             return ResponseEntity.ok(List.of());
         }
-        String st = (state != null && !state.isBlank()) ? state.trim() : null;
-        String dist = (district != null && !district.isBlank()) ? district.trim() : null;
+        String st;
+        String dist;
+        if (!scope.isNationwide()) {
+            if (scope.district() != null && district != null && !district.isBlank()
+                    && !scope.district().equalsIgnoreCase(district.trim())) {
+                throw new AccessDeniedException("Cross-district worklist access denied.");
+            }
+            if (scope.state() != null && state != null && !state.isBlank()
+                    && !scope.state().equalsIgnoreCase(state.trim())) {
+                throw new AccessDeniedException("Cross-state worklist access denied.");
+            }
+            st = scope.state();
+            dist = scope.district();
+        } else {
+            st = (state != null && !state.isBlank()) ? state.trim() : null;
+            dist = (district != null && !district.isBlank()) ? district.trim() : null;
+        }
         var page = requestRepository.findForJurisdiction(
                 st, dist, null, org.springframework.data.domain.PageRequest.of(0, 50));
         List<DistrictWorkItemDto> out = new ArrayList<>();
@@ -270,16 +311,39 @@ public class InspectorRoutingController {
     public ResponseEntity<AssignmentDto> claimDistrictWork(
             Authentication authentication,
             @PathVariable UUID requestId) {
+        ProjectSecurityService.UserGeographicScope scope = projectSecurityService.resolveInspectorScope(authentication);
+        if (!scope.isAuthorized()) {
+            throw new AccessDeniedException("Field Inspector lacks valid district/state jurisdiction.");
+        }
         if (requestRepository == null) {
             return ResponseEntity.notFound().build();
         }
         CitizenDevelopmentRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + requestId));
+        if (scope.state() != null && (req.getState() == null || !scope.state().equalsIgnoreCase(req.getState()))) {
+            throw new AccessDeniedException("Cross-state complaint claim denied.");
+        }
+        if (scope.district() != null && (req.getDistrict() == null || !scope.district().equalsIgnoreCase(req.getDistrict()))) {
+            throw new AccessDeniedException("Cross-district complaint claim denied.");
+        }
+        if ("CLOSED".equalsIgnoreCase(req.getStatus()) || "REJECTED".equalsIgnoreCase(req.getStatus())) {
+            throw new IllegalStateException("Cannot claim a complaint that is already " + req.getStatus() + ".");
+        }
         String actor = authentication.getName();
+        String actorDept = inferInspectorDepartment(actor);
+        if (actorDept != null && !matchesInspectorDepartment(actorDept, req.getAssignedDepartmentCode(), req.getCategory())) {
+            throw new AccessDeniedException("Inspector department (" + actorDept + ") does not match complaint category/department.");
+        }
 
         List<CaseAssignment> existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", req.getId());
         if (existing.isEmpty()) {
             existing = assignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", req.getId());
+        }
+        if (!existing.isEmpty()) {
+            String assignedRef = existing.get(0).getInspectorActorRef();
+            if (assignedRef != null && !assignedRef.isBlank() && !actor.equals(assignedRef)) {
+                throw new AccessDeniedException("Complaint is already assigned to another inspector.");
+            }
         }
         CaseAssignment assignment = existing.isEmpty() ? new CaseAssignment() : existing.get(0);
         if (assignment.getId() == null) {
@@ -396,35 +460,75 @@ public class InspectorRoutingController {
             @PathVariable UUID assignmentId,
             @RequestBody ComplaintVerificationBody body) {
         CaseAssignment assignment = requireAssignedInspector(authentication, assignmentId);
-        boolean solvedClose = "RESOLVED_CLOSE".equalsIgnoreCase(body.resolutionOutcome());
-        String targetReqStatus = solvedClose ? "CLOSED" : "UNDER_REVIEW";
+        String outcome = body != null && body.resolutionOutcome() != null
+                ? body.resolutionOutcome().trim().toUpperCase(java.util.Locale.ROOT)
+                : "ESCALATE_TO_REVIEWER";
 
-        if (solvedClose && departmentCoordinationService != null) {
-            departmentCoordinationService.assertAllDependenciesCompleted(assignment.getTargetId());
+        // Field Inspectors may NEVER perform final administrative grievance closure.
+        if ("ADMIN_CLOSE".equals(outcome) || "FINAL_CLOSE".equals(outcome) || "CLOSED".equals(outcome)) {
+            throw new AccessDeniedException(
+                    "Field Inspectors cannot perform final administrative closure. Submit field-work completion for District Reviewer approval and citizen confirmation.");
         }
 
-        assignment.setStatus(solvedClose ? "COMPLETED" : DepartmentRoutingService.STATUS_SUBMITTED);
+        boolean fieldWorkCompleted = "RESOLVED_CLOSE".equals(outcome) || "FIELD_COMPLETED".equals(outcome);
+
+        CitizenDevelopmentRequest targetReq = requestRepository != null
+                ? requestRepository.findById(assignment.getTargetId()).orElse(null)
+                : null;
+        if (targetReq != null && ("CLOSED".equalsIgnoreCase(targetReq.getStatus())
+                || "REJECTED".equalsIgnoreCase(targetReq.getStatus()))) {
+            throw new IllegalStateException(
+                    "Complaint " + targetReq.getReferenceId() + " is already " + targetReq.getStatus()
+                            + " and cannot be modified by a field verification update.");
+        }
+
+        if (fieldWorkCompleted) {
+            // Extension 03: incomplete department dependencies block completion
+            if (departmentCoordinationService != null) {
+                departmentCoordinationService.assertAllDependenciesCompleted(assignment.getTargetId());
+            }
+            // Extension 04: require at least one site photo or supporting evidence before marking field work completed
+            boolean hasStoredPhoto = photoRepository != null
+                    && !photoRepository.findByRequestIdOrderByCreatedAtDesc(assignment.getTargetId()).isEmpty();
+            boolean hasStoredAttachment = attachmentRepository != null
+                    && !attachmentRepository.findByRequestId(assignment.getTargetId()).isEmpty();
+            boolean hasPhotoPayload = body != null && body.photoName() != null && !body.photoName().isBlank();
+            if (!hasStoredPhoto && !hasStoredAttachment && !hasPhotoPayload) {
+                throw new IllegalStateException(
+                        "Cannot mark field work completed without supporting site evidence. Upload at least one geotagged photo or attachment first.");
+            }
+        }
+
+        // Preserve final administrative closure for District Reviewer approval + citizen confirmation.
+        // Field work completion moves assignment -> COMPLETED and grievance -> UNDER_REVIEW.
+        String targetReqStatus = "UNDER_REVIEW";
+        assignment.setStatus(fieldWorkCompleted ? "COMPLETED" : DepartmentRoutingService.STATUS_SUBMITTED);
         assignmentRepository.save(assignment);
 
-        if (requestRepository != null) {
-            requestRepository.findById(assignment.getTargetId()).ifPresent(req -> {
-                String prev = req.getStatus();
-                req.setStatus(targetReqStatus);
-                req.setInspectorVerifiedAt(OffsetDateTime.now());
-                requestRepository.save(req);
-                if (historyRepository != null) {
-                    RequestStatusHistory h = new RequestStatusHistory();
-                    h.setRequestId(req.getId());
-                    h.setPreviousStatus(prev);
-                    h.setNewStatus(targetReqStatus);
-                    h.setChangedByActor(authentication.getName());
-                    h.setChangedByRole("ROLE_FIELD_INSPECTOR");
-                    h.setReason((solvedClose ? "Field Inspector solved & closed case" : "Not solved in field — submitted to District Reviewer")
-                            + (body.observations() != null && !body.observations().isBlank() ? ": " + body.observations() : "")
-                            + (body.latitude() != null && body.longitude() != null ? " [GPS: " + body.latitude() + ", " + body.longitude() + "]" : ""));
-                    historyRepository.save(h);
-                }
-            });
+        if (targetReq != null) {
+            String prev = targetReq.getStatus();
+            targetReq.setStatus(targetReqStatus);
+            targetReq.setInspectorVerifiedAt(OffsetDateTime.now());
+            requestRepository.save(targetReq);
+            if (historyRepository != null) {
+                RequestStatusHistory h = new RequestStatusHistory();
+                h.setRequestId(targetReq.getId());
+                h.setPreviousStatus(prev);
+                h.setNewStatus(targetReqStatus);
+                h.setChangedByActor(authentication.getName());
+                h.setChangedByRole("ROLE_FIELD_INSPECTOR");
+                String obs = (body != null && body.observations() != null && !body.observations().isBlank())
+                        ? ": " + body.observations() : "";
+                String gps = (body != null && body.latitude() != null && body.longitude() != null)
+                        ? " [GPS: " + body.latitude() + ", " + body.longitude() + "]" : "";
+                String prefix = fieldWorkCompleted
+                        ? (targetReq.isConfidential()
+                                ? "Field work completed (sensitive case — awaiting mandatory District Reviewer approval; final closure restricted)"
+                                : "Field work completed — sent for District Reviewer approval and citizen confirmation")
+                        : "Not resolved in field — escalated to District Reviewer";
+                h.setReason(prefix + obs + gps);
+                historyRepository.save(h);
+            }
         }
         return ResponseEntity.ok(toDto(assignment));
     }
@@ -475,6 +579,10 @@ public class InspectorRoutingController {
                 .orElseThrow(() -> new IllegalArgumentException("Assignment not found: " + assignmentId));
         if (!authentication.getName().equals(assignment.getInspectorActorRef())) {
             throw new AccessDeniedException("Cannot access complaint assigned to another inspector.");
+        }
+        if (scope.state() != null && assignment.getState() != null
+                && !scope.state().equalsIgnoreCase(assignment.getState())) {
+            throw new AccessDeniedException("Cross-state inspection access denied.");
         }
         if (scope.district() != null && !scope.district().equalsIgnoreCase(assignment.getDistrict())) {
             throw new AccessDeniedException("Cross-district inspection access denied.");

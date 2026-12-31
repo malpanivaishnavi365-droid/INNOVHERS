@@ -786,7 +786,7 @@ def compare_before_after_evidence(payload: Dict[str, Any]) -> Dict[str, Any]:
             location_status = "LOCATION_UNCERTAIN"
         elif meters <= 250.0:
             location_status = "LOCATION_CONSISTENT"
-            matched_checks.append(f"AFTER photo GPS is within {meters:.0f}m of complaint/BEFORE location.")
+            matched_checks.append(f"Reported GPS metadata (not independently verified) is within {meters:.0f}m of complaint/BEFORE location.")
         elif meters <= 1000.0:
             location_status = "LOCATION_UNCERTAIN"
             concern_checks.append(f"AFTER photo GPS is {meters:.0f}m from reference location (moderate offset).")

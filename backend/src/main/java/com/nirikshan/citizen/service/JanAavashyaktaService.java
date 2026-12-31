@@ -156,9 +156,11 @@ public class JanAavashyaktaService {
 
             secDesc = adversarialInputGuard.inspect(safeDescription, "CITIZEN_TEXT");
             var secTitle = adversarialInputGuard.inspect(safeTitle, "CITIZEN_TITLE");
-            if ("BLOCKED".equals(secDesc.outcome()) || "BLOCKED".equals(secTitle.outcome())) {
+            var secReason = adversarialInputGuard.inspect(safeReason, "CITIZEN_REASON");
+            if ("BLOCKED".equals(secDesc.outcome()) || "BLOCKED".equals(secTitle.outcome()) || "BLOCKED".equals(secReason.outcome())) {
                 if (securityAuditService != null) {
-                    var blocked = "BLOCKED".equals(secDesc.outcome()) ? secDesc : secTitle;
+                    var blocked = "BLOCKED".equals(secDesc.outcome()) ? secDesc
+                            : ("BLOCKED".equals(secTitle.outcome()) ? secTitle : secReason);
                     securityAuditService.recordSecurityEvent(
                             String.join(",", blocked.attackCategories()),
                             blocked.severity(),
@@ -180,6 +182,14 @@ public class JanAavashyaktaService {
             }
             if (!"SAFE".equals(secTitle.outcome()) && secTitle.hasLegitimateComplaint()) {
                 safeTitle = secTitle.sanitizedText();
+            }
+            if (!"SAFE".equals(secReason.outcome())) {
+                safeReason = secReason.hasLegitimateComplaint() ? secReason.sanitizedText() : "Public civic service need reported.";
+            }
+            if ("SAFE".equals(secDesc.outcome()) && !"SAFE".equals(secTitle.outcome())) {
+                secDesc = secTitle;
+            } else if ("SAFE".equals(secDesc.outcome()) && !"SAFE".equals(secReason.outcome())) {
+                secDesc = secReason;
             }
             if (dto.answersJson() != null && !dto.answersJson().isBlank()) {
                 var secAns = adversarialInputGuard.inspect(dto.answersJson(), "DYNAMIC_INTAKE_ANSWERS");
@@ -567,13 +577,22 @@ public class JanAavashyaktaService {
 
         List<RequestStatusHistoryDto> history = historyRepository.findByRequestIdOrderByChangedAtDesc(r.getId()).stream()
                 .map(h -> new RequestStatusHistoryDto(
-                        h.getPreviousStatus(), h.getNewStatus(), h.getChangedByRole(), h.getReason(), h.getChangedAt()))
+                        h.getPreviousStatus(), h.getNewStatus(), h.getChangedByRole(),
+                        com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(h.getReason()),
+                        h.getChangedAt()))
                 .toList();
+
+        String viewTitle = includeAllAttachments ? r.getTitle()
+                : com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(r.getTitle());
+        String viewDescription = includeAllAttachments ? r.getDescription()
+                : com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(r.getDescription());
+        String viewReason = includeAllAttachments ? r.getReasonForNeed()
+                : com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(r.getReasonForNeed());
 
         return new PublicRequestDto(
                 r.getId(),
                 r.getReferenceId(),
-                r.getTitle(),
+                viewTitle,
                 r.getCategory(),
                 includeAllAttachments ? r.getCategoryId() : null,
                 includeAllAttachments ? r.getSubcategory() : null,
@@ -590,8 +609,8 @@ public class JanAavashyaktaService {
                 r.getBlockTaluka(),
                 r.getGramPanchayat(),
                 r.getVillageLocality(),
-                r.getDescription(),
-                r.getReasonForNeed(),
+                viewDescription,
+                viewReason,
                 r.getEstimatedPeopleAffected(),
                 r.getLatitude(),
                 r.getLongitude(),

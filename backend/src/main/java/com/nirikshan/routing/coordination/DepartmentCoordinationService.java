@@ -6,6 +6,8 @@ import com.nirikshan.citizen.entity.RequestStatusHistory;
 import com.nirikshan.citizen.repository.CitizenDevelopmentRequestRepository;
 import com.nirikshan.citizen.repository.RequestStatusHistoryRepository;
 import com.nirikshan.notification.NotificationService;
+import com.nirikshan.routing.CaseAssignment;
+import com.nirikshan.routing.CaseAssignmentRepository;
 import com.nirikshan.routing.Department;
 import com.nirikshan.routing.DepartmentRepository;
 import com.nirikshan.routing.DepartmentRoutingService;
@@ -94,6 +96,9 @@ public class DepartmentCoordinationService {
     @Autowired(required = false)
     private SecurityAuditService securityAuditService;
 
+    @Autowired(required = false)
+    private CaseAssignmentRepository caseAssignmentRepository;
+
     public DepartmentCoordinationService(
             CitizenDevelopmentRequestRepository requestRepository,
             DepartmentRepository departmentRepository,
@@ -151,11 +156,20 @@ public class DepartmentCoordinationService {
 
         String primaryCode = normalizeCode(primaryDepartmentCode != null && !primaryDepartmentCode.isBlank()
                 ? primaryDepartmentCode : req.getAssignedDepartmentCode());
+
+        // Reject circular prerequisite graphs (e.g., A -> B and B -> A)
+        if (prerequisiteDepartments != null && !prerequisiteDepartments.isEmpty()) {
+            validateNoPrerequisiteCycles(req.getId(), prerequisiteDepartments);
+        }
+
         if (primaryCode != null && !primaryCode.isBlank()) {
             validateActiveDepartment(primaryCode);
             OffsetDateTime primaryDeadline = resolveTaskDeadline(req, primaryCode, departmentDeadlines);
             String primaryPrereq = resolvePrerequisiteCode(primaryCode, prerequisiteDepartments);
-            upsertDependency(req, primaryCode, "PRIMARY", "IN_PROGRESS", safeReason, actorId, primaryDeadline, primaryPrereq);
+            String primaryStatus = (primaryPrereq != null && !isDependencyCompleted(req.getId(), primaryPrereq))
+                    ? "BLOCKED"
+                    : "IN_PROGRESS";
+            upsertDependency(req, primaryCode, "PRIMARY", primaryStatus, safeReason, actorId, primaryDeadline, primaryPrereq);
         }
 
         if (supportingDepartmentCodes != null) {
@@ -227,8 +241,41 @@ public class DepartmentCoordinationService {
         dep.setStatus(normStatus);
         if ("COMPLETED".equals(normStatus)) {
             dep.setResolvedAt(OffsetDateTime.now());
+        } else {
+            dep.setResolvedAt(null);
         }
         dependencyRepository.save(dep);
+
+        // Automatically re-evaluate dependent tasks when a prerequisite changes state
+        List<DepartmentDependency> allDeps = dependencyRepository.findByRequestIdOrderByCreatedAtAsc(req.getId());
+        if ("COMPLETED".equals(normStatus)) {
+            for (DepartmentDependency child : allDeps) {
+                if (child.getDepartmentCode().equalsIgnoreCase(dep.getDepartmentCode())) continue;
+                if (child.getPrerequisiteDepartmentCode() != null
+                        && child.getPrerequisiteDepartmentCode().equalsIgnoreCase(dep.getDepartmentCode())
+                        && "BLOCKED".equalsIgnoreCase(child.getStatus())) {
+                    child.setStatus("PENDING");
+                    dependencyRepository.save(child);
+                    auditService.recordEvent(
+                            actorId, actorRole, req.getDistrict(), req.getState(),
+                            "DEPENDENCY_UNBLOCKED", "CitizenDevelopmentRequest", req.getReferenceId(),
+                            UUID.randomUUID().toString(), "SUCCESS",
+                            "Department " + child.getDepartmentCode() + " unblocked (BLOCKED -> PENDING) after prerequisite "
+                                    + dep.getDepartmentCode() + " completed."
+                    );
+                }
+            }
+        } else {
+            for (DepartmentDependency child : allDeps) {
+                if (child.getDepartmentCode().equalsIgnoreCase(dep.getDepartmentCode())) continue;
+                if (child.getPrerequisiteDepartmentCode() != null
+                        && child.getPrerequisiteDepartmentCode().equalsIgnoreCase(dep.getDepartmentCode())
+                        && "PENDING".equalsIgnoreCase(child.getStatus())) {
+                    child.setStatus("BLOCKED");
+                    dependencyRepository.save(child);
+                }
+            }
+        }
 
         auditService.recordEvent(
                 actorId, actorRole, req.getDistrict(), req.getState(),
@@ -254,8 +301,8 @@ public class DepartmentCoordinationService {
         CitizenDevelopmentRequest req = loadRequestAndCheckJurisdiction(referenceId, actorRole, actorDistrict, true);
         String safeReason = sanitizeTextOrReject(reason, "HANDOFF_REASON", referenceId, actorId, actorRole);
         Department targetDept = validateActiveDepartment(normalizeCode(toDepartmentCode));
-        String fromCode = normalizeCode(req.getAssignedDepartmentCode());
-        if (fromCode == null || fromCode.isBlank()) fromCode = "UNASSIGNED";
+        String rawFromCode = normalizeCode(req.getAssignedDepartmentCode());
+        final String fromCode = (rawFromCode == null || rawFromCode.isBlank()) ? "UNASSIGNED" : rawFromCode;
 
         if (fromCode.equalsIgnoreCase(targetDept.getCode())) {
             throw new IllegalArgumentException("Cannot transfer grievance to the same department (" + targetDept.getCode() + ").");
@@ -267,9 +314,10 @@ public class DepartmentCoordinationService {
         boolean revisitsPreviousDept = prior.stream()
                 .filter(h -> "COMPLETED".equals(h.getStatus()))
                 .anyMatch(h -> h.getFromDepartmentCode().equalsIgnoreCase(targetDept.getCode()));
-        boolean isLoop = revisitsPreviousDept || completedHops >= MAX_HOPS_BEFORE_LOOP_FLAG;
+        boolean isLoop = req.isHandoffLoopDetected() || revisitsPreviousDept || completedHops >= MAX_HOPS_BEFORE_LOOP_FLAG;
 
         if (isLoop && !overrideLoop) {
+            String seniorAuthority = "Senior Escalation Authority (Ministry Admin / District Reviewer)";
             DepartmentHandoff blocked = new DepartmentHandoff();
             blocked.setRequestId(req.getId());
             blocked.setReferenceId(req.getReferenceId());
@@ -287,11 +335,12 @@ public class DepartmentCoordinationService {
             req.setStatus("HUMAN_REVIEW_REQUIRED");
             req.setModerationStatus("MANDATORY_HUMAN_REVIEW");
             req.setHumanInterventionFlagged(true);
+            req.setAssignedAuthorityRef(seniorAuthority);
             requestRepository.save(req);
 
             recordStatusHistory(req, req.getStatus(), actorId, actorRole,
                     "Circular or repeated hand-off loop detected (" + fromCode + " -> " + targetDept.getCode()
-                            + "); transfer blocked and escalated for human review.");
+                            + "); transfer blocked and escalated to " + seniorAuthority + ".");
 
             notificationService.sendNotification(
                     "ROLE_NIRIKSHAN_ADMIN",
@@ -299,7 +348,7 @@ public class DepartmentCoordinationService {
                     req.getState(),
                     "Department Hand-off Loop Detected: " + req.getReferenceId(),
                     "Circular/repeated transfer from " + fromCode + " to " + targetDept.getCode()
-                            + " was blocked on hop #" + nextHop + ". Human review required.",
+                            + " was blocked on hop #" + nextHop + ". Escalated to " + seniorAuthority + ".",
                     "HANDOFF_LOOP_ESCALATION",
                     "CRITICAL",
                     "notif-loop-" + blocked.getId()
@@ -309,13 +358,13 @@ public class DepartmentCoordinationService {
                     actorId, actorRole, req.getDistrict(), req.getState(),
                     "DEPARTMENT_HANDOFF_LOOP_BLOCKED", "CitizenDevelopmentRequest", req.getReferenceId(),
                     blocked.getId().toString(), "ESCALATED",
-                    fromCode + " -> " + targetDept.getCode() + " blocked (loop detected)"
+                    fromCode + " -> " + targetDept.getCode() + " blocked (loop detected; assigned to " + seniorAuthority + ")"
             );
 
             return new HandoffResultDto(
                     blocked.getId(), req.getReferenceId(), nextHop, fromCode, targetDept.getCode(),
                     "LOOP_BLOCKED", true,
-                    "Circular or repeated department hand-off detected; escalated for human review."
+                    "Circular or repeated department hand-off detected; ordinary transfers halted and escalated to " + seniorAuthority + "."
             );
         }
 
@@ -336,10 +385,28 @@ public class DepartmentCoordinationService {
         CitizenDevelopmentRequest req = loadRequestAndCheckJurisdiction(referenceId, actorRole, actorDistrict, false);
         String safeReason = sanitizeTextOrReject(reason, "HANDOFF_REQUEST_REASON", referenceId, actorId, actorRole);
         Department targetDept = validateActiveDepartment(normalizeCode(toDepartmentCode));
-        String fromCode = normalizeCode(req.getAssignedDepartmentCode());
-        if (fromCode == null || fromCode.isBlank()) fromCode = "UNASSIGNED";
+        String rawFromCode = normalizeCode(req.getAssignedDepartmentCode());
+        final String fromCode = (rawFromCode == null || rawFromCode.isBlank()) ? "UNASSIGNED" : rawFromCode;
+
+        if (fromCode.equalsIgnoreCase(targetDept.getCode())) {
+            throw new IllegalArgumentException("Cannot request transfer to the same department (" + targetDept.getCode() + ").");
+        }
 
         List<DepartmentHandoff> prior = handoffRepository.findByRequestIdOrderByHopNumberAscCreatedAtAsc(req.getId());
+        // Idempotent guard: return existing pending identical transfer request instead of creating a duplicate
+        Optional<DepartmentHandoff> existingPending = prior.stream()
+                .filter(h -> "REQUESTED".equals(h.getStatus())
+                        && h.getFromDepartmentCode().equalsIgnoreCase(fromCode)
+                        && h.getToDepartmentCode().equalsIgnoreCase(targetDept.getCode()))
+                .findFirst();
+        if (existingPending.isPresent()) {
+            DepartmentHandoff p = existingPending.get();
+            return new HandoffResultDto(
+                    p.getId(), req.getReferenceId(), p.getHopNumber(), p.getFromDepartmentCode(), p.getToDepartmentCode(),
+                    "REQUESTED", false,
+                    "Duplicate hand-off request suppressed; existing pending request returned."
+            );
+        }
         int nextHop = prior.size() + 1;
 
         DepartmentHandoff handoff = new DepartmentHandoff();
@@ -472,6 +539,23 @@ public class DepartmentCoordinationService {
         recordStatusHistory(req, req.getStatus(), initiatedBy, initiatedRole,
                 "Department hand-off #" + hopNumber + ": " + fromCode + " -> " + targetDept.getCode() + " (" + safeReason + ")");
 
+        // Supersede previous active Field Inspector assignments so the old inspector
+        // no longer owns the transferred case (preserving full assignment history).
+        if (caseAssignmentRepository != null) {
+            List<CaseAssignment> priorAssignments = new ArrayList<>();
+            priorAssignments.addAll(caseAssignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", req.getId()));
+            priorAssignments.addAll(caseAssignmentRepository.findByTargetTypeAndTargetIdOrderByAssignedAtDesc("CITIZEN_REQUEST", req.getId()));
+            for (CaseAssignment oldCa : priorAssignments) {
+                if (oldCa.getStatus() != null && Set.of("ASSIGNED", "IN_PROGRESS", "SUBMITTED", "PENDING_DISTRICT_REVIEW", "UNASSIGNED_ESCALATION")
+                        .contains(oldCa.getStatus().toUpperCase(Locale.ROOT))) {
+                    oldCa.setStatus("TRANSFERRED");
+                    oldCa.setRoutingReason("Superseded by department hand-off #" + hopNumber + ": "
+                            + fromCode + " -> " + targetDept.getCode() + " (" + safeReason + ")");
+                    caseAssignmentRepository.save(oldCa);
+                }
+            }
+        }
+
         routingService.routeAndAssign(new DepartmentRoutingService.RoutingRequest(
                 "REQUEST",
                 req.getId(),
@@ -545,6 +629,9 @@ public class DepartmentCoordinationService {
         dep.setDependencyRole(role);
         dep.setStatus(status);
         dep.setDependencyReason(reason);
+        if (dep.getAssignedAuthorityRef() == null || dep.getAssignedAuthorityRef().isBlank()) {
+            dep.setAssignedAuthorityRef(resolveTaskOwner(req, deptCode));
+        }
         if (dep.getCreatedBy() == null) dep.setCreatedBy(actorId);
         if (deadlineAt != null) {
             dep.setDeadlineAt(deadlineAt);
@@ -556,6 +643,53 @@ public class DepartmentCoordinationService {
         }
         if ("COMPLETED".equals(status)) dep.setResolvedAt(OffsetDateTime.now());
         dependencyRepository.save(dep);
+    }
+
+    private String resolveTaskOwner(CitizenDevelopmentRequest req, String deptCode) {
+        if (caseAssignmentRepository != null && req.getId() != null) {
+            List<CaseAssignment> assignments = caseAssignmentRepository
+                    .findByTargetTypeAndTargetIdOrderByAssignedAtDesc("REQUEST", req.getId());
+            for (CaseAssignment ca : assignments) {
+                if (ca.getDepartment() != null
+                        && deptCode.equalsIgnoreCase(ca.getDepartment().getCode())
+                        && ca.getInspectorActorRef() != null
+                        && !ca.getInspectorActorRef().isBlank()
+                        && !"TRANSFERRED".equalsIgnoreCase(ca.getStatus())) {
+                    return ca.getInspectorActorRef();
+                }
+            }
+        }
+        return departmentRepository.findByCodeIgnoreCase(deptCode)
+                .map(d -> d.getName() + " - Duty Officer")
+                .orElse(deptCode + " - Duty Officer");
+    }
+
+    private void validateNoPrerequisiteCycles(UUID requestId, Map<String, String> incomingPrereqs) {
+        Map<String, String> graph = new HashMap<>();
+        for (DepartmentDependency existing : dependencyRepository.findByRequestIdOrderByCreatedAtAsc(requestId)) {
+            if (existing.getPrerequisiteDepartmentCode() != null && !existing.getPrerequisiteDepartmentCode().isBlank()) {
+                graph.put(normalizeCode(existing.getDepartmentCode()), normalizeCode(existing.getPrerequisiteDepartmentCode()));
+            }
+        }
+        for (Map.Entry<String, String> entry : incomingPrereqs.entrySet()) {
+            String child = normalizeCode(entry.getKey());
+            String parent = normalizeCode(entry.getValue());
+            if (child == null || child.isBlank() || parent == null || parent.isBlank()) continue;
+            if (child.equalsIgnoreCase(parent)) {
+                throw new IllegalArgumentException("Department cannot depend on itself: " + child);
+            }
+            graph.put(child, parent);
+        }
+        for (String node : graph.keySet()) {
+            Set<String> visited = new HashSet<>();
+            String curr = node;
+            while (curr != null && graph.containsKey(curr)) {
+                if (!visited.add(curr)) {
+                    throw new IllegalArgumentException("Circular prerequisite dependency detected involving department: " + curr);
+                }
+                curr = graph.get(curr);
+            }
+        }
     }
 
     private OffsetDateTime resolveTaskDeadline(

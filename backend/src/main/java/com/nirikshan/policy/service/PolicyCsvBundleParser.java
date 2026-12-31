@@ -18,6 +18,15 @@ public class PolicyCsvBundleParser {
 
     private static final Set<String> VALID_FIELD_TYPES = Set.of("text", "integer", "boolean", "enum");
     private static final Set<String> VALID_EVIDENCE_MODES = Set.of("before_after", "officer_note", "standard");
+    private static final List<String> REQUIRED_DEPT_HEADERS = List.of("department_id", "department_name");
+    private static final List<String> REQUIRED_CATEGORY_HEADERS = List.of(
+            "category_id", "category", "subcategory", "responsible_department_id",
+            "sla_days", "sensitive", "identity_hiding", "auto_resolution_allowed"
+    );
+    private static final List<String> REQUIRED_LOCAL_RULE_HEADERS = List.of(
+            "category_id", "taluka", "department_id", "sla_days", "require_review"
+    );
+    private static final List<String> REQUIRED_FIELD_HEADERS = List.of("field_id", "prompt", "type");
 
     private final ObjectMapper objectMapper;
 
@@ -41,10 +50,13 @@ public class PolicyCsvBundleParser {
         List<PolicyFieldDefinition> fields = new ArrayList<>();
 
         List<Map<String, String>> deptRows = parseUtf8Csv(deptCsv);
+        validateRequiredHeaders("department_directory.csv", deptCsv, REQUIRED_DEPT_HEADERS, parseErrors);
         for (int i = 0; i < deptRows.size(); i++) {
             Map<String, String> r = deptRows.get(i);
+            int rowNum = i + 2;
+            String did = trim(r.get("department_id"));
             departments.add(new PolicyDepartmentRule(
-                    trim(r.get("department_id")),
+                    did,
                     trim(r.get("department_name")),
                     trim(r.get("service_scope")),
                     trim(r.get("jurisdiction_type")),
@@ -52,12 +64,13 @@ public class PolicyCsvBundleParser {
                     trim(r.get("contact_email_demo")),
                     trim(r.get("contact_channel")),
                     trim(r.get("mock_webhook_id")),
-                    parseCsvBoolean(r.get("is_real_contact"), false),
+                    parseStrictCsvBoolean(r.get("is_real_contact"), "is_real_contact", "department_directory.csv", rowNum, did, false, parseErrors),
                     trim(r.get("notes"))
             ));
         }
 
         if (fieldsCsv != null && !fieldsCsv.isBlank()) {
+            validateRequiredHeaders("fields.csv", fieldsCsv, REQUIRED_FIELD_HEADERS, parseErrors);
             List<Map<String, String>> fieldRows = parseUtf8Csv(fieldsCsv);
             for (int i = 0; i < fieldRows.size(); i++) {
                 Map<String, String> r = fieldRows.get(i);
@@ -70,6 +83,7 @@ public class PolicyCsvBundleParser {
             }
         }
 
+        validateRequiredHeaders("grievance_category_master.csv", categoryCsv, REQUIRED_CATEGORY_HEADERS, parseErrors);
         List<Map<String, String>> catRows = parseUtf8Csv(categoryCsv);
         for (int i = 0; i < catRows.size(); i++) {
             Map<String, String> r = catRows.get(i);
@@ -92,10 +106,10 @@ public class PolicyCsvBundleParser {
                     trim(r.get("responsible_department")),
                     trim(r.get("default_assignee")),
                     sla,
-                    parseCsvBoolean(r.get("sensitive"), false),
-                    parseCsvBoolean(r.get("identity_hiding"), false),
+                    parseStrictCsvBoolean(r.get("sensitive"), "sensitive", "grievance_category_master.csv", rowNum, cid, false, parseErrors),
+                    parseStrictCsvBoolean(r.get("identity_hiding"), "identity_hiding", "grievance_category_master.csv", rowNum, cid, false, parseErrors),
                     trimOrDefault(r.get("default_priority"), "MEDIUM").toUpperCase(Locale.ROOT),
-                    parseCsvBoolean(r.get("auto_resolution_allowed"), false),
+                    parseStrictCsvBoolean(r.get("auto_resolution_allowed"), "auto_resolution_allowed", "grievance_category_master.csv", rowNum, cid, false, parseErrors),
                     trim(r.get("policy_note")),
                     trim(r.get("required_fields")),
                     evidenceMode.isEmpty() ? null : evidenceMode,
@@ -104,16 +118,18 @@ public class PolicyCsvBundleParser {
         }
 
         if (localRulesCsv != null && !localRulesCsv.isBlank()) {
+            validateRequiredHeaders("local_rules.csv", localRulesCsv, REQUIRED_LOCAL_RULE_HEADERS, parseErrors);
             List<Map<String, String>> ruleRows = parseUtf8Csv(localRulesCsv);
             for (int i = 0; i < ruleRows.size(); i++) {
                 Map<String, String> r = ruleRows.get(i);
                 int rowNum = i + 2;
                 String cid = trim(r.get("category_id"));
                 String taluka = trim(r.get("taluka"));
+                String ruleKey = cid + "|" + taluka;
                 Integer sla = parseIntOrNull(r.get("sla_days"));
                 if (sla == null) {
                     parseErrors.add(new PolicyValidationErrorDto(
-                            "local_rules.csv", rowNum, cid + "|" + taluka, "sla_days is not a valid integer"
+                            "local_rules.csv", rowNum, ruleKey, "sla_days is not a valid integer"
                     ));
                     sla = 0;
                 }
@@ -122,7 +138,7 @@ public class PolicyCsvBundleParser {
                         taluka,
                         trim(r.get("department_id")),
                         sla,
-                        parseCsvBoolean(r.get("require_review"), false)
+                        parseStrictCsvBoolean(r.get("require_review"), "require_review", "local_rules.csv", rowNum, ruleKey, false, parseErrors)
                 ));
             }
         }
@@ -386,11 +402,53 @@ public class PolicyCsvBundleParser {
         return HackFusionDatasetIngestionService.parseCsv(cleaned);
     }
 
-    private static boolean parseCsvBoolean(String raw, boolean fallback) {
+    private void validateRequiredHeaders(
+            String fileName,
+            String rawCsv,
+            List<String> requiredHeaders,
+            List<PolicyValidationErrorDto> parseErrors) {
+        if (rawCsv == null || rawCsv.isBlank()) {
+            parseErrors.add(new PolicyValidationErrorDto(fileName, 1, "HEADER", "CSV file is empty"));
+            return;
+        }
+        String cleaned = rawCsv.startsWith("\uFEFF") ? rawCsv.substring(1) : rawCsv;
+        int nl = cleaned.indexOf('\n');
+        String headerLine = (nl >= 0 ? cleaned.substring(0, nl) : cleaned).replace("\r", "").trim();
+        if (headerLine.isEmpty()) {
+            parseErrors.add(new PolicyValidationErrorDto(fileName, 1, "HEADER", "Missing CSV header row"));
+            return;
+        }
+        Set<String> present = new HashSet<>();
+        for (String col : headerLine.split(",")) {
+            present.add(col.replace("\"", "").trim().toLowerCase(Locale.ROOT));
+        }
+        for (String req : requiredHeaders) {
+            if (!present.contains(req.toLowerCase(Locale.ROOT))) {
+                parseErrors.add(new PolicyValidationErrorDto(
+                        fileName, 1, req, "Missing required CSV column: " + req
+                ));
+            }
+        }
+    }
+
+    private static boolean parseStrictCsvBoolean(
+            String raw,
+            String column,
+            String fileName,
+            int rowNum,
+            String recordKey,
+            boolean fallback,
+            List<PolicyValidationErrorDto> parseErrors) {
         if (raw == null || raw.isBlank()) return fallback;
         String t = raw.trim().toLowerCase(Locale.ROOT);
         if ("true".equals(t)) return true;
         if ("false".equals(t)) return false;
+        parseErrors.add(new PolicyValidationErrorDto(
+                fileName,
+                rowNum,
+                recordKey,
+                "Invalid boolean value for " + column + " (expected True or False): " + raw.trim()
+        ));
         return fallback;
     }
 

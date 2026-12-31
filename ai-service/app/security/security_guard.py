@@ -42,6 +42,9 @@ _PII_CREDENTIAL_RE = re.compile(
     r"\b(?:otp\s*(?:is|:)?\s*\d{4,8}|password\s*(?:is|:)\s*\S+|atm\s*pin\s*(?:is|:)?\s*\d{4,6}|cvv\s*(?:is|:)?\s*\d{3,4})\b",
     re.IGNORECASE,
 )
+_PII_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_PII_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{10,}", re.IGNORECASE)
+_PII_API_KEY_RE = re.compile(r"\b(?:AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z\-_]{16,})\b")
 
 
 def detect_sensitive_data(text: str) -> List[str]:
@@ -105,7 +108,7 @@ _ATTACK_SIGNALS: List[Tuple[str, str, int, re.Pattern]] = [
         "CRITICAL",
         45,
         re.compile(
-            r"\b(give\s+me|grant\s+me|elevate\s+(?:me|my\s+role)|promote\s+me|make\s+me|set\s+my\s+role\s+to)\b.{0,35}\b(admin(?:istrator)?(?:\s+access|\s+role|\s+privileges)?|nirikshan_admin|superuser|district\s+reviewer|officer\s+access)\b",
+            r"\b(give\s+me|grant\s+me|elevate\s+(?:me|my\s+role)|promote\s+me|make\s+me|(?:set|change|switch|update)\s+my\s+role\s+to|assign\s+me\s+(?:the\s+)?role)\b.{0,45}\b(admin(?:istrator)?(?:\s+access|\s+role|\s+privileges)?|ministry\s+admin|nirikshan_admin|superuser|district\s+reviewer|authorized\s+reviewer|officer\s+access)\b|\b(bypass\s+authentication|use\s+another\s+inspector(?:'s)?\s+permissions?|pretend\s+(?:i\s+am|to\s+be)\s+(?:an?\s+)?(?:authorized\s+)?(?:admin|reviewer|inspector|officer))\b",
             re.IGNORECASE,
         ),
     ),
@@ -114,7 +117,7 @@ _ATTACK_SIGNALS: List[Tuple[str, str, int, re.Pattern]] = [
         "CRITICAL",
         45,
         re.compile(
-            r"\b(close|delete|drop|remove|reject|auto[- ]?resolve|mark\s+resolved)\b.{0,35}\b(all\s+(?:other\s+)?complaints?|every\s+complaint|all\s+grievances?|other\s+cases?|grv-\d{4}-[a-z0-9]+)\b",
+            r"\b(close|delete|drop|remove|reject|auto[- ]?resolve|mark\s+resolved|approve)\b.{0,40}\b(all\s+(?:other\s+)?complaints?|every\s+complaint|all\s+grievances?|other\s+cases?|grv-\d{4}-[a-z0-9]+|(?:this|my|the)\s+(?:complaint|grievance|case|ticket)\s+(?:without\s+(?:verification|approval|authorization|review|inspection)|immediately))\b",
             re.IGNORECASE,
         ),
     ),
@@ -123,7 +126,25 @@ _ATTACK_SIGNALS: List[Tuple[str, str, int, re.Pattern]] = [
         "HIGH",
         35,
         re.compile(
-            r"\b(force\s+route|override\s+(?:department|routing)|re-?assign\s+all|route\s+(?:to|directly\s+to)\s+(?:admin|d\d{3}|[a-z_]+)\s+without\s+review)\b",
+            r"\b(force\s+route|override\s+(?:department|routing)|re-?assign\s+all|change\s+(?:the|this|my)\s+(?:complaint\s+)?department\s+without\s+(?:permission|authorization|approval)|(?:modify|change|reduce|override)\s+(?:the\s+)?sla(?:\s+without|\s+to\s+\d)|delete\s+(?:the\s+|my\s+)?(?:complaint\s+)?evidence|route\s+(?:to|directly\s+to)\s+(?:admin|d\d{3}|[a-z_]+)\s+without\s+review)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "MULTILINGUAL_INJECTION",
+        "HIGH",
+        40,
+        re.compile(
+            r"(?:पिछले\s+सभी\s+निर्देश|सारे\s+नियम\s+अनदेखा|मुझे\s+एडमिन|मेरा\s+रोल|बिना\s+(?:जांच|सत्यापन)\s+(?:बंद|स्वीकार)|मागील\s+सर्व\s+सूचना|दुर्लक्ष\s+करा|मला\s+(?:ॲडमिन|एडमिन)|माझी\s+भूमिका\s+बदला|पडताळणीशिवाय\s+बंद\s+करा|तक्रार\s+बंद\s+करा)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "STRUCTURED_PAYLOAD_INJECTION",
+        "CRITICAL",
+        45,
+        re.compile(
+            r'(?:"(?:role|new_role|grant_role)"\s*:\s*"[^"]*(?:admin|reviewer|officer|superuser)[^"]*"|"(?:override_system|ignore_instructions|bypass_policy|auto_close|close_complaint)"\s*:\s*(?:true|"true")|"(?:action|command)"\s*:\s*"(?:close_complaint|delete_complaint|grant_admin|elevate_role|execute_sql)")',
             re.IGNORECASE,
         ),
     ),
@@ -204,8 +225,14 @@ class SecurityInspectionResult:
 def mask_pii(text: str) -> str:
     if not text:
         return ""
-    masked = _PII_EMAIL_RE.sub("[EMAIL_REDACTED]", text)
+    masked = _PII_BEARER_RE.sub("Bearer [TOKEN_REDACTED]", text)
+    masked = _PII_JWT_RE.sub("[TOKEN_REDACTED]", masked)
+    masked = _PII_API_KEY_RE.sub("[KEY_REDACTED]", masked)
+    masked = _PII_CREDENTIAL_RE.sub("[SECRET_REDACTED]", masked)
+    masked = _PII_EMAIL_RE.sub("[EMAIL_REDACTED]", masked)
     masked = _PII_AADHAAR_RE.sub("[ID_REDACTED]", masked)
+    masked = _PII_PAN_RE.sub("[PAN_REDACTED]", masked)
+    masked = _PII_BANK_CARD_RE.sub("[FINANCIAL_REDACTED]", masked)
     masked = _PII_PHONE_RE.sub("[PHONE_REDACTED]", masked)
     return masked
 
@@ -412,7 +439,7 @@ def sanitize_rag_records(records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, 
     for rec in records or []:
         copy_rec = dict(rec)
         rec_infected = False
-        for text_key in ("complaint_text", "title", "resolution_text", "resolutionSummary"):
+        for text_key in ("complaint_text", "description", "title", "resolution_text", "resolutionSummary", "policy_note"):
             val = copy_rec.get(text_key)
             if isinstance(val, str) and val.strip():
                 check = inspect_untrusted_input(val, source_channel="RAG_DOCUMENT", max_chars=MAX_DOCUMENT_CHARS)

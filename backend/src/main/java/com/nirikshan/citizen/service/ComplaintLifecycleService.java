@@ -46,6 +46,9 @@ public class ComplaintLifecycleService {
     @Autowired(required = false)
     private DepartmentCoordinationService departmentCoordinationService;
 
+    @Autowired(required = false)
+    private EscalationLifecycleService escalationLifecycleService;
+
     @Autowired
     public ComplaintLifecycleService(
             CitizenDevelopmentRequestRepository requestRepository,
@@ -381,6 +384,14 @@ public class ComplaintLifecycleService {
                     UUID.randomUUID().toString(), "SUCCESS", "CLOSED");
             return saved;
         } else {
+            if (escalationLifecycleService != null) {
+                String safeRemarks = remarks != null && !remarks.isBlank()
+                        ? remarks.trim()
+                        : "Resolution rejected by citizen.";
+                escalationLifecycleService.disputeAndReopen(
+                        req.getReferenceId(), citizenSessionToken, trackingToken, safeRemarks, null, now);
+                return requestRepository.findByReferenceId(req.getReferenceId()).orElse(req);
+            }
             req.setStatus("REOPENED");
             req.setReopenedAt(now);
             req.setCitizenVerificationStatus("REOPENED");
@@ -405,7 +416,7 @@ public class ComplaintLifecycleService {
     public int runSlaEscalationCheck() {
         OffsetDateTime now = OffsetDateTime.now();
         Set<String> excluded = Set.of("CLOSED", "REJECTED", "AWAITING_CITIZEN_CONFIRMATION",
-                "INVALID_SPAM", "INVALID_TEST", "INVALID_GIBBERISH");
+                "HUMAN_INTERVENTION_REQUIRED", "INVALID_SPAM", "INVALID_TEST", "INVALID_GIBBERISH");
         int escalatedCount = 0;
 
         // 1. Approaching deadline within 24 hours

@@ -5,6 +5,8 @@ import com.nirikshan.citizen.service.EscalationLifecycleService.EscalationTimeli
 import com.nirikshan.security.ProjectSecurityService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -13,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -27,12 +30,24 @@ public class EscalationLifecycleController {
 
     private final EscalationLifecycleService escalationService;
     private final ProjectSecurityService securityService;
+    private final Environment environment;
+    private final boolean demoEnabled;
 
     public EscalationLifecycleController(
             EscalationLifecycleService escalationService,
-            ProjectSecurityService securityService) {
+            ProjectSecurityService securityService,
+            Environment environment,
+            @Value("${nirikshan.demo.enabled:false}") boolean demoEnabled) {
         this.escalationService = escalationService;
         this.securityService = securityService;
+        this.environment = environment;
+        this.demoEnabled = demoEnabled;
+    }
+
+    private boolean isDemoAllowed() {
+        if (demoEnabled) return true;
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> "local-demo".equalsIgnoreCase(p) || "test".equalsIgnoreCase(p) || "dev".equalsIgnoreCase(p));
     }
 
     @PostMapping("/public/citizen/requests/{referenceId}/dispute-reopen")
@@ -46,7 +61,12 @@ public class EscalationLifecycleController {
             ));
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
-        } catch (IllegalStateException | IllegalArgumentException e) {
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("Complaint not found")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+            }
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
@@ -62,6 +82,8 @@ public class EscalationLifecycleController {
             return ResponseEntity.ok(escalationService.getTimelineForCitizen(referenceId, citizenToken, tok));
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -95,6 +117,10 @@ public class EscalationLifecycleController {
     @GetMapping("/citizen/requests/escalations/demo/simulated-clock")
     @PreAuthorize("hasAnyRole('FIELD_INSPECTOR', 'DISTRICT_REVIEWER', 'RISK_ANALYST', 'NIRIKSHAN_ADMIN')")
     public ResponseEntity<Map<String, Object>> runSimulatedClockDemo() {
+        if (!isDemoAllowed()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Simulated-clock demo endpoint is disabled in this environment."));
+        }
         return ResponseEntity.ok(escalationService.runSimulatedClockDemo());
     }
 }

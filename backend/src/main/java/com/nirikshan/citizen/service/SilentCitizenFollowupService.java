@@ -138,6 +138,17 @@ public class SilentCitizenFollowupService {
                     req.getPriorityLevel(),
                     "followup-req-" + f.getId()
             );
+        } else {
+            notificationService.sendNotification(
+                    "CITIZEN_PUBLIC:" + req.getReferenceId(),
+                    req.getDistrict(),
+                    req.getState(),
+                    "Additional Information Needed: " + req.getReferenceId(),
+                    cleanReason,
+                    "CITIZEN_FOLLOWUP_REQUESTED",
+                    req.getPriorityLevel(),
+                    "followup-req-" + f.getId()
+            );
         }
 
         auditService.recordEvent(

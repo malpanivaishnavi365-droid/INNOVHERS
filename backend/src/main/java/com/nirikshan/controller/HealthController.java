@@ -2,13 +2,17 @@ package com.nirikshan.controller;
 
 import com.nirikshan.client.circuitbreaker.AiServiceCircuitBreaker;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -24,10 +28,29 @@ import java.util.Map;
 public class HealthController {
 
     private final AiServiceCircuitBreaker circuitBreaker;
+    private final DataSource dataSource;
+
+    public HealthController(AiServiceCircuitBreaker circuitBreaker) {
+        this(circuitBreaker, null);
+    }
 
     @Autowired
-    public HealthController(AiServiceCircuitBreaker circuitBreaker) {
+    public HealthController(
+            AiServiceCircuitBreaker circuitBreaker,
+            @Autowired(required = false) DataSource dataSource) {
         this.circuitBreaker = circuitBreaker;
+        this.dataSource = dataSource;
+    }
+
+    private boolean isDatabaseReachable() {
+        if (dataSource == null) {
+            return true;
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            return conn != null && conn.isValid(2);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -44,18 +67,26 @@ public class HealthController {
     }
 
     /**
-     * Public readiness probe. Safe response indicating whether the application is accepting traffic.
+     * Public readiness probe. Verifies database connectivity and reports AI circuit state
+     * separately without exposing credentials, URLs, or internal stack traces.
      */
     @GetMapping("/ready")
     public ResponseEntity<Map<String, Object>> checkReadiness() {
+        boolean dbUp = isDatabaseReachable();
         boolean circuitOpen = (circuitBreaker != null && circuitBreaker.getState().name().equals("OPEN"));
-        String status = circuitOpen ? "DEGRADED" : "READY";
 
-        return ResponseEntity.ok(Map.of(
-            "status", status,
-            "service", "nirikshan-backend",
-            "timestamp", Instant.now().toString()
-        ));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("service", "nirikshan-backend");
+        body.put("timestamp", Instant.now().toString());
+        body.put("database", dbUp ? "UP" : "DOWN");
+        body.put("aiService", circuitOpen ? "DEGRADED" : "AVAILABLE");
+
+        if (!dbUp) {
+            body.put("status", "DOWN");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+        }
+        body.put("status", circuitOpen ? "DEGRADED" : "READY");
+        return ResponseEntity.ok(body);
     }
 
     /**
@@ -66,6 +97,7 @@ public class HealthController {
     public ResponseEntity<Map<String, Object>> checkDependencies() {
         String cbState = (circuitBreaker != null) ? circuitBreaker.getState().name() : "UNAVAILABLE";
         int cbFailures = (circuitBreaker != null) ? circuitBreaker.getConsecutiveFailures() : 0;
+        String dbStatus = dataSource == null ? "UNCONFIGURED" : (isDatabaseReachable() ? "UP" : "DOWN");
 
         return ResponseEntity.ok(Map.of(
             "timestamp", Instant.now().toString(),
@@ -77,7 +109,7 @@ public class HealthController {
                 ),
                 "database", Map.of(
                     "type", "PostgreSQL/PostGIS",
-                    "status", "CONFIGURED_VALIDATE"
+                    "status", dbStatus
                 ),
                 "vault", Map.of(
                     "type", "LocalEvidenceVault",

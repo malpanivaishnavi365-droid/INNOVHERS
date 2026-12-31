@@ -64,6 +64,8 @@ import {
 } from '../data/adminLocations';
 import { JAN_AAVASHYAKTA_FORM_I18N, SupportedFormLang } from '../data/janAavashyaktaI18n';
 import { localizeLocationName } from '../data/locationDevanagari';
+import { SlaTimeline } from '../components/SlaTimeline';
+import { getRecentSubmissions, saveRecentSubmission, RecentCitizenSubmission } from '../utils/recentSubmissions';
 
 interface JanAavashyaktaPageProps {
   initialSection?: 'board' | 'submit' | 'track';
@@ -426,6 +428,14 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
         updatedAt: new Date().toISOString(),
       };
       await savePendingSubmission(completed);
+      if (res.trackingToken && res.trackingToken !== 'IDEMPOTENT_REPLAY') {
+        saveRecentSubmission({
+          referenceId: res.referenceId,
+          trackingToken: res.trackingToken,
+          title: record.payload.title,
+          submittedAt: new Date().toISOString(),
+        });
+      }
       setCreatedResult(res);
       setPendingSubmissions(await listPendingSubmissions());
     } catch (err: any) {
@@ -688,6 +698,12 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     setSubmitting(true);
     try {
       const result = await submitCitizenRequest(requestPayload);
+      saveRecentSubmission({
+        referenceId: result.referenceId,
+        trackingToken: result.trackingToken,
+        title: requestPayload.title,
+        submittedAt: new Date().toISOString(),
+      });
       setCreatedResult(result);
       setPhotoUploadNotice(null);
       if (photoEvidence) {
@@ -798,11 +814,27 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
     try {
       const headers: Record<string, string> = {};
       if (token) headers['X-Tracking-Token'] = token;
-      const mfRes = await apiClient.get<{ missingFields?: PublicIntakeField[] }>(
+      const mfRes = await apiClient.get<{
+        missingFields?: Array<{
+          fieldId: string;
+          prompt: string;
+          fieldType?: string;
+          type?: string;
+          constraintExpr?: string | null;
+          constraint?: string | null;
+        }>;
+      }>(
         `/public/requests/${encodeURIComponent(refId)}/missing-fields`,
         { headers }
       );
-      setMissingPolicyFields(mfRes.data?.missingFields || []);
+      setMissingPolicyFields(
+        (mfRes.data?.missingFields || []).map((f) => ({
+          fieldId: f.fieldId,
+          prompt: f.prompt,
+          type: (f.fieldType || f.type || 'text').toLowerCase(),
+          constraint: f.constraintExpr ?? f.constraint ?? undefined,
+        }))
+      );
       setMissingAnswers({});
     } catch {
       setMissingPolicyFields([]);
@@ -1028,6 +1060,28 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
               <div>
                 <strong>{t.trackingTokenLabel}</strong>{' '}
                 <span className="font-mono bg-white px-2 py-0.5 rounded border border-[#BCD2C4]">{createdResult.trackingToken}</span>
+              </div>
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setTrackRefId(createdResult.referenceId);
+                    setTrackToken(createdResult.trackingToken);
+                    setSection('track');
+                    setTrackError(null);
+                    setTrackingLoading(true);
+                    try {
+                      await refreshTracked(createdResult.referenceId, createdResult.trackingToken);
+                    } catch {
+                      setTrackError('Could not load live status right now. Retry from Track tab.');
+                    } finally {
+                      setTrackingLoading(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-md bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-semibold text-xs"
+                >
+                  View Live Status &amp; SLA Timeline (No Token Needed)
+                </button>
               </div>
               <div className="text-[11px]">{createdResult.disclaimer}</div>
             </div>
@@ -1655,6 +1709,56 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
       {section === 'track' && (
         <div className="bg-white border border-[#D9E2E3] rounded-[10px] p-6 space-y-5">
           <h2 className="text-xl font-semibold text-[#102A43]">Track my complaint</h2>
+
+          {/* Auto-tracked submissions saved securely in this browser — zero manual token typing */}
+          {(() => {
+            const recent: RecentCitizenSubmission[] = getRecentSubmissions();
+            if (recent.length === 0) return null;
+            return (
+              <div className="bg-[#F7F9F8] border border-[#D9E2E3] rounded-[8px] p-4 space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#0F6E6A]">
+                  Your Submitted Complaints (Auto-Tracked — No Token Needed)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {recent.slice(0, 6).map((item) => (
+                    <button
+                      key={item.referenceId}
+                      type="button"
+                      onClick={async () => {
+                        setTrackRefId(item.referenceId);
+                        setTrackToken(item.trackingToken);
+                        setTrackError(null);
+                        setTrackingLoading(true);
+                        try {
+                          await refreshTracked(item.referenceId, item.trackingToken);
+                        } catch (err: any) {
+                          setTrackError(err?.response?.data?.message || 'Unable to load status right now.');
+                        } finally {
+                          setTrackingLoading(false);
+                        }
+                      }}
+                      className="text-left bg-white border border-[#D9E2E3] hover:border-[#0F6E6A] rounded-[6px] p-3 transition"
+                    >
+                      <div className="font-mono text-xs font-bold text-[#0755B8]">{item.referenceId}</div>
+                      <div className="text-sm font-medium text-[#102A43] truncate">{item.title || 'Submitted complaint'}</div>
+                      <div className="text-[11px] text-[#486581]">
+                        Submitted {new Date(item.submittedAt).toLocaleString()} • Click to view live status
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {trackedRequest && (
+            <SlaTimeline
+              status={trackedRequest.status}
+              createdAt={trackedRequest.createdAt}
+              deadlineAt={(trackedRequest as any).responseDeadlineAt}
+            />
+          )}
+
           <form onSubmit={handleTrack} className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
               required
@@ -1711,34 +1815,104 @@ export const JanAavashyaktaPage: React.FC<JanAavashyaktaPageProps> = ({ initialS
                       <p className="text-xs text-[#78350F]">
                         Updated policy rules require only the missing details below. You do not need to re-submit your complaint.
                       </p>
-                      {missingPolicyFields.map((f) => (
-                        <div key={f.fieldId} className="space-y-1">
-                          <label className="block text-xs font-semibold text-[#102A43]">
-                            {f.prompt} <span className="text-[#B91C1C]">*</span>
-                          </label>
-                          <input
-                            type={f.type === 'number' || f.type === 'integer' ? 'number' : 'text'}
-                            value={missingAnswers[f.fieldId] || ''}
-                            onChange={(e) =>
-                              setMissingAnswers((prev) => ({ ...prev, [f.fieldId]: e.target.value }))
-                            }
-                            placeholder={f.constraint ? `Required (${f.constraint})` : `Enter ${f.fieldId}`}
-                            className="w-full civic-input px-3 py-1.5 text-sm bg-white"
-                          />
-                        </div>
-                      ))}
+                      {missingPolicyFields.map((f) => {
+                        const ftype = (f.type || 'text').toLowerCase();
+                        const choices =
+                          ftype === 'enum' && f.constraint
+                            ? f.constraint.split('|').map((s) => s.trim()).filter(Boolean)
+                            : [];
+                        const [minRange, maxRange] =
+                          ftype === 'integer' && f.constraint?.includes('..')
+                            ? f.constraint.split('..')
+                            : [undefined, undefined];
+                        return (
+                          <div key={f.fieldId} className="space-y-1">
+                            <label className="block text-xs font-semibold text-[#102A43]">
+                              {f.prompt} <span className="text-[#B91C1C]">*</span>
+                              {ftype === 'integer' && f.constraint && (
+                                <span className="font-normal text-[#486581] ml-1">({f.constraint})</span>
+                              )}
+                            </label>
+                            {ftype === 'boolean' ? (
+                              <select
+                                value={missingAnswers[f.fieldId] || ''}
+                                onChange={(e) =>
+                                  setMissingAnswers((prev) => ({ ...prev, [f.fieldId]: e.target.value }))
+                                }
+                                className="w-full civic-input px-3 py-1.5 text-sm bg-white"
+                              >
+                                <option value="">Select Yes or No...</option>
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                              </select>
+                            ) : ftype === 'enum' ? (
+                              <select
+                                value={missingAnswers[f.fieldId] || ''}
+                                onChange={(e) =>
+                                  setMissingAnswers((prev) => ({ ...prev, [f.fieldId]: e.target.value }))
+                                }
+                                className="w-full civic-input px-3 py-1.5 text-sm bg-white"
+                              >
+                                <option value="">Select an option...</option>
+                                {choices.map((choice) => (
+                                  <option key={choice} value={choice}>
+                                    {choice}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={ftype === 'number' || ftype === 'integer' ? 'number' : 'text'}
+                                step={ftype === 'integer' ? 1 : undefined}
+                                min={minRange}
+                                max={maxRange}
+                                value={missingAnswers[f.fieldId] || ''}
+                                onChange={(e) =>
+                                  setMissingAnswers((prev) => ({ ...prev, [f.fieldId]: e.target.value }))
+                                }
+                                placeholder={f.constraint ? `Required (${f.constraint})` : `Enter ${f.prompt}`}
+                                className="w-full civic-input px-3 py-1.5 text-sm bg-white"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                       <button
                         type="button"
                         disabled={missingSubmitting}
                         onClick={async () => {
                           setMissingFieldMsg(null);
+                          const typedPayload: Record<string, string | number | boolean> = {};
+                          for (const f of missingPolicyFields) {
+                            const raw = (missingAnswers[f.fieldId] ?? '').trim();
+                            if (!raw) {
+                              setMissingFieldMsg(`Please answer: "${f.prompt}".`);
+                              return;
+                            }
+                            const ftype = (f.type || 'text').toLowerCase();
+                            if (ftype === 'boolean') {
+                              if (raw !== 'true' && raw !== 'false') {
+                                setMissingFieldMsg(`Please select Yes or No for "${f.prompt}".`);
+                                return;
+                              }
+                              typedPayload[f.fieldId] = raw === 'true';
+                            } else if (ftype === 'integer') {
+                              if (!/^-?\d+$/.test(raw)) {
+                                setMissingFieldMsg(`"${f.prompt}" must be a whole number.`);
+                                return;
+                              }
+                              typedPayload[f.fieldId] = Number(raw);
+                            } else {
+                              typedPayload[f.fieldId] = raw;
+                            }
+                          }
                           setMissingSubmitting(true);
                           try {
                             await apiClient.post(
                               `/public/requests/${encodeURIComponent(trackedRequest.referenceId)}/missing-fields`,
                               {
                                 trackingToken: trackToken.trim(),
-                                answersJson: JSON.stringify(missingAnswers),
+                                answersJson: JSON.stringify(typedPayload),
                               }
                             );
                             setMissingFieldMsg('Missing policy information saved under your original grievance.');

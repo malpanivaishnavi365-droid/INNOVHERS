@@ -10,6 +10,7 @@ export type OfflineSubmissionStatus =
 export interface PendingSubmissionRecord {
   id: string;
   clientSubmissionId: string;
+  ownerKey?: string;
   payload: CreateCitizenRequestPayload;
   status: OfflineSubmissionStatus;
   retryCount: number;
@@ -24,6 +25,7 @@ export interface PendingSubmissionRecord {
 
 export interface LocalDraftRecord {
   id: string;
+  ownerKey?: string;
   title: string;
   category: string;
   categoryId?: string;

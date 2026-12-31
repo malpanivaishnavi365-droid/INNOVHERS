@@ -166,6 +166,11 @@ const DEFAULT_AI_HOST =
     ? '127.0.0.1'
     : 'localhost';
 const AI_BASE_URL = import.meta.env.VITE_AI_SERVICE_URL || `http://${DEFAULT_AI_HOST}:8000/api/v1`;
+const canReachDirectAiService = (): boolean => {
+  if (import.meta.env.VITE_AI_SERVICE_URL) return true;
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+};
 
 export const runCitizenAiIntake = async (
   text: string,
@@ -174,6 +179,9 @@ export const runCitizenAiIntake = async (
   existingRecords: Record<string, unknown>[] = []
 ): Promise<CitizenIntakeResult> => {
   try {
+    if (!canReachDirectAiService()) {
+      throw new Error('Direct AI microservice URL not configured in production; using structured fallback.');
+    }
     const res = await axios.post(
       `${AI_BASE_URL}/ai/agents/citizen-intake`,
       { text, preferredLanguage, district, existingRecords },
@@ -345,7 +353,8 @@ export const fetchSanitizedTraceById = async (traceId: string) => {
   try {
     const res = await apiClient.get(`/public/agentic/observability/traces/${encodeURIComponent(traceId)}`);
     return res.data;
-  } catch {
+  } catch (err) {
+    if (!canReachDirectAiService()) throw err;
     const res = await axios.get(`${AI_BASE_URL}/ai/observability/traces/${encodeURIComponent(traceId)}`, {
       timeout: 4000,
     });
@@ -357,7 +366,8 @@ export const fetchSanitizedObservability = async (): Promise<SanitizedTraceItem[
   try {
     const res = await apiClient.get<{ traces: SanitizedTraceItem[] }>('/public/agentic/observability');
     return res.data.traces || [];
-  } catch {
+  } catch (err) {
+    if (!canReachDirectAiService()) throw err;
     const res = await axios.get<{ traces: SanitizedTraceItem[] }>(`${AI_BASE_URL}/ai/observability/traces`, {
       timeout: 4000,
     });

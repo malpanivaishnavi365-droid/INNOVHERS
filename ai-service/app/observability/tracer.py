@@ -12,7 +12,15 @@ from typing import Any, Deque, Dict, List, Optional
 
 _PHONE_RE = re.compile(r"\b(?:\+?\d[\d\s\-]{7,}\d)\b")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_KEY_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z]{16,})")
+_AADHAAR_RE = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b")
+_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{10,}", re.IGNORECASE)
+_SECRET_RE = re.compile(
+    r"\b(?:otp\s*(?:is|:)?\s*\d{4,8}|password\s*(?:is|:)\s*\S+|atm\s*pin\s*(?:is|:)?\s*\d{4,6}|cvv\s*(?:is|:)?\s*\d{3,4})\b",
+    re.IGNORECASE,
+)
+_KEY_RE = re.compile(r"(?:AIza[0-9A-Za-z\-_]{20,}|sk-[0-9A-Za-z\-_]{16,})")
 
 # Bounded in-memory sanitized trace ring buffer for read-only observability
 _SANITIZED_TRACES: Deque[Dict[str, Any]] = deque(maxlen=200)
@@ -26,9 +34,14 @@ _SPAM_PATTERN_IDS = {"URL_OR_DOMAIN", "PROMOTIONAL_PHRASE", "REPEATED_CHARACTER_
 def sanitize_text(text: Optional[str]) -> Optional[str]:
     if not text:
         return text
-    cleaned = _PHONE_RE.sub("[REDACTED_PHONE]", text)
-    cleaned = _EMAIL_RE.sub("[REDACTED_EMAIL]", cleaned)
+    cleaned = _BEARER_RE.sub("Bearer [REDACTED_TOKEN]", text)
+    cleaned = _JWT_RE.sub("[REDACTED_TOKEN]", cleaned)
     cleaned = _KEY_RE.sub("[REDACTED_KEY]", cleaned)
+    cleaned = _SECRET_RE.sub("[REDACTED_SECRET]", cleaned)
+    cleaned = _AADHAAR_RE.sub("[REDACTED_ID]", cleaned)
+    cleaned = _PAN_RE.sub("[REDACTED_PAN]", cleaned)
+    cleaned = _PHONE_RE.sub("[REDACTED_PHONE]", cleaned)
+    cleaned = _EMAIL_RE.sub("[REDACTED_EMAIL]", cleaned)
     return cleaned[:240]
 
 

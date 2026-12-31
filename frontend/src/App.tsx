@@ -3,6 +3,7 @@ import { Navbar } from './components/Navbar';
 import { CitizenNavbar } from './components/CitizenNavbar';
 import { GovernmentSidebar } from './components/GovernmentSidebar';
 import { useActiveUser, getTabsForRole } from './hooks/useActiveUser';
+import { isRoleSimulatorEnabled } from './api/client';
 import {
   PortalKind,
   NavigationTab,
@@ -99,8 +100,11 @@ const syncBrowserUrl = (portal: PortalKind, tab: NavigationTab, projId: string |
 
 export const App: React.FC = () => {
   const user = useActiveUser();
+  const prototypeOpenAccess = isRoleSimulatorEnabled();
   const isGovernmentAuthenticated = user.role !== 'GUEST';
-  const allowedTabs = getTabsForRole(user.role);
+  const effectiveGovAuthenticated = isGovernmentAuthenticated || prototypeOpenAccess;
+  const effectiveGovRole = isGovernmentAuthenticated ? user.role : (prototypeOpenAccess ? 'NIRIKSHAN_ADMIN' : 'GUEST');
+  const allowedTabs = getTabsForRole(effectiveGovRole);
 
   const [isCitizenAuthenticated, setIsCitizenAuthenticated] = useState<boolean>(() => {
     try {
@@ -135,9 +139,12 @@ export const App: React.FC = () => {
   })();
 
   const [portal, setPortal] = useState<PortalKind>(initialRoute.portal);
-  const [currentTab, setCurrentTab] = useState<NavigationTab>(() =>
-    enforcePortalRouteGuard(initialRoute.portal, initialRoute.tab, isGovernmentAuthenticated, allowedTabs)
-  );
+  const [currentTab, setCurrentTab] = useState<NavigationTab>(() => {
+    if (prototypeOpenAccess && initialRoute.portal === 'government' && initialRoute.tab === 'gov_login') {
+      return 'gov_login';
+    }
+    return enforcePortalRouteGuard(initialRoute.portal, initialRoute.tab, effectiveGovAuthenticated, allowedTabs);
+  });
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() => {
     try {
@@ -171,7 +178,9 @@ export const App: React.FC = () => {
         const catParam = (params.get('category') || 'ALL').toUpperCase();
         setPortal(resolved.portal);
         setCurrentTab(
-          enforcePortalRouteGuard(resolved.portal, resolved.tab, isGovernmentAuthenticated, allowedTabs)
+          prototypeOpenAccess && resolved.portal === 'government' && resolved.tab === 'gov_login'
+            ? 'gov_login'
+            : enforcePortalRouteGuard(resolved.portal, resolved.tab, effectiveGovAuthenticated, allowedTabs)
         );
         setSelectedProjectId(projParam);
         setPublicCategory(catParam);
@@ -181,11 +190,15 @@ export const App: React.FC = () => {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [isGovernmentAuthenticated, allowedTabs]);
+  }, [effectiveGovAuthenticated, allowedTabs, prototypeOpenAccess]);
 
-  // Enforce strict portal separation and fail-closed route guard
+  // Enforce strict portal separation and fail-closed route guard (in production)
   useEffect(() => {
-    const guardedTab = enforcePortalRouteGuard(portal, currentTab, isGovernmentAuthenticated, allowedTabs);
+    if (prototypeOpenAccess && portal === 'government' && currentTab === 'gov_login') {
+      syncBrowserUrl(portal, currentTab, null, publicCategory);
+      return;
+    }
+    const guardedTab = enforcePortalRouteGuard(portal, currentTab, effectiveGovAuthenticated, allowedTabs);
     if (guardedTab !== currentTab) {
       setCurrentTab(guardedTab);
       if (guardedTab === 'dashboard' || guardedTab === 'gov_login') {
@@ -195,10 +208,15 @@ export const App: React.FC = () => {
     } else {
       syncBrowserUrl(portal, currentTab, currentTab === 'detail' || currentTab === 'map' ? selectedProjectId : null, publicCategory);
     }
-  }, [portal, isGovernmentAuthenticated, currentTab, allowedTabs, selectedProjectId, publicCategory]);
+  }, [portal, effectiveGovAuthenticated, currentTab, allowedTabs, selectedProjectId, publicCategory, prototypeOpenAccess]);
 
   const handleSelectTab = (tab: NavigationTab) => {
-    const guarded = enforcePortalRouteGuard(portal, tab, isGovernmentAuthenticated, allowedTabs);
+    if (prototypeOpenAccess && portal === 'government' && tab === 'gov_login') {
+      setCurrentTab('gov_login');
+      syncBrowserUrl(portal, 'gov_login', null, publicCategory);
+      return;
+    }
+    const guarded = enforcePortalRouteGuard(portal, tab, effectiveGovAuthenticated, allowedTabs);
     setCurrentTab(guarded);
     const activeProj = guarded === 'map' || guarded === 'detail' ? selectedProjectId : null;
     syncBrowserUrl(portal, guarded, activeProj, publicCategory);
@@ -249,7 +267,7 @@ export const App: React.FC = () => {
         />
       );
     }
-    switch (user.role) {
+    switch (effectiveGovRole) {
       case 'NIRIKSHAN_ADMIN':
         return (
           <AdminDashboard
@@ -286,7 +304,7 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col font-sans selection:bg-[#0755B8] selection:text-white">
       {/* Independent Portal Header */}
       {portal === 'citizen' ? (
-        isCitizenAuthenticated ? (
+        isCitizenAuthenticated || prototypeOpenAccess ? (
           <CitizenNavbar
             currentTab={currentTab}
             onSelectTab={handleSelectTab}
@@ -305,7 +323,7 @@ export const App: React.FC = () => {
             </div>
           </header>
         )
-      ) : isGovernmentAuthenticated ? (
+      ) : effectiveGovAuthenticated ? (
         <Navbar
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
@@ -339,10 +357,10 @@ export const App: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      {portal === 'government' && isGovernmentAuthenticated ? (
+      {portal === 'government' && effectiveGovAuthenticated && currentTab !== 'gov_login' ? (
         <div className="flex-1 flex min-h-0">
           <GovernmentSidebar
-            role={user.role}
+            role={effectiveGovRole}
             allowedTabs={allowedTabs}
             currentTab={currentTab}
             collapsed={sidebarCollapsed}
@@ -399,7 +417,7 @@ export const App: React.FC = () => {
       ) : (
         <main className={`flex-1 w-full ${portal === 'citizen' && currentTab === 'dashboard' ? '' : 'max-w-7xl mx-auto p-4 md:p-6'}`}>
           {portal === 'citizen' ? (
-            !isCitizenAuthenticated ? (
+            !isCitizenAuthenticated && !prototypeOpenAccess ? (
               <CitizenLoginPage onSuccess={() => setIsCitizenAuthenticated(true)} />
             ) : (
             <>

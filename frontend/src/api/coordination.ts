@@ -10,6 +10,8 @@ export interface DepartmentDependencyItem {
   createdBy: string;
   createdAt: string;
   resolvedAt?: string | null;
+  deadlineAt?: string | null;
+  prerequisiteDepartmentCode?: string | null;
 }
 
 export interface DepartmentHandoffItem {
@@ -55,7 +57,13 @@ export const fetchCoordinationSummary = async (referenceId: string): Promise<Coo
 
 export const registerDepartmentDependencies = async (
   referenceId: string,
-  payload: { primaryDepartmentCode?: string; supportingDepartmentCodes: string[]; reason: string }
+  payload: {
+    primaryDepartmentCode?: string;
+    supportingDepartmentCodes: string[];
+    reason: string;
+    departmentDeadlines?: Record<string, string>;
+    prerequisiteDepartments?: Record<string, string>;
+  }
 ): Promise<CoordinationSummary> => {
   const res = await apiClient.post<CoordinationSummary>(
     `/routing/coordination/${encodeURIComponent(referenceId)}/dependencies`,

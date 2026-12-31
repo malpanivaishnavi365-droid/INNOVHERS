@@ -281,6 +281,14 @@ export const RecurringHotspotsSection: React.FC<Props> = ({ selectedDistrict, se
           <p className="text-xs text-[#486581]">
             <strong>Missing Info &amp; Uncertainty:</strong> {selectedHotspot.missingInfoUncertainty}
           </p>
+          {selectedHotspot.reviewedByActor && (
+            <p className="text-xs text-[#334E68] bg-white border border-[#D9E2E3] rounded px-2.5 py-1.5">
+              Reviewed by <strong>{selectedHotspot.reviewedByActor}</strong>
+              {selectedHotspot.reviewedByRole ? ` (${selectedHotspot.reviewedByRole})` : ''}
+              {selectedHotspot.reviewedAt ? ` on ${new Date(selectedHotspot.reviewedAt).toLocaleString()}` : ''}
+              {selectedHotspot.reviewerNotes ? ` — ${selectedHotspot.reviewerNotes}` : ''}
+            </p>
+          )}
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               value={reviewNotes}
@@ -336,16 +344,30 @@ export const RecurringHotspotsSection: React.FC<Props> = ({ selectedDistrict, se
             Multiple reports of the same incident within 7 days are grouped here as 1 probable incident (not counted as recurring failures).
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-            {singleIncidentGroups.slice(0, 6).map((g) => (
-              <div key={g.id} className="border border-[#D9E2E3] rounded-[6px] p-2.5 bg-[#FAF8F5]">
-                <div className="font-semibold text-[#102A43]">
-                  {g.villageLocality}, {g.district} • {g.category}
+            {singleIncidentGroups.slice(0, 6).map((g) => {
+              const isInHotspot = filteredHotspots.some(
+                (h) => h.villageLocality === g.villageLocality && h.category === g.category
+              );
+              return (
+                <div key={g.id} className="border border-[#D9E2E3] rounded-[6px] p-2.5 bg-[#FAF8F5] space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#102A43]">
+                      {g.villageLocality}, {g.district} • {g.category}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#E8EEEF] text-[#334E68]">
+                      {isInHotspot ? 'Part of recurring hotspot' : '1 incident — not recurring'}
+                    </span>
+                  </div>
+                  <div className="text-[#486581]">
+                    Reports grouped: {g.reportCount} • Refs: {g.grievanceRefs.join(', ')} • Geo: {g.geoConfidence}
+                  </div>
+                  <div className="text-[11px] text-[#627D98]">
+                    Dates: {new Date(g.firstReportedAt).toLocaleDateString()} – {new Date(g.lastReportedAt).toLocaleDateString()}
+                    {g.repairRecorded && g.latestRepairAt ? ` • Repaired: ${new Date(g.latestRepairAt).toLocaleDateString()}` : ''}
+                  </div>
                 </div>
-                <div className="text-[#486581]">
-                  Reports grouped: {g.reportCount} • Refs: {g.grievanceRefs.join(', ')} • Geo: {g.geoConfidence}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

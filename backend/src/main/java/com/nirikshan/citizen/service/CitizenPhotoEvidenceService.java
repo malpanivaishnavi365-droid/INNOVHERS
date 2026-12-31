@@ -124,6 +124,24 @@ public class CitizenPhotoEvidenceService {
         byte[] bytes = file.getBytes();
         String checksum = sha256(bytes);
 
+        // Validate that bytes decode as a real image (reject spoofed Content-Type or malformed files)
+        ImageForensicsExtractor extractor = this.forensicsExtractor != null ? this.forensicsExtractor : new ImageForensicsExtractor();
+        var forensics = extractor.extract(bytes);
+        if (forensics.width() == null || forensics.height() == null || forensics.width() <= 0 || forensics.height() <= 0) {
+            throw new IllegalArgumentException("Uploaded file is not a valid readable image.");
+        }
+
+        // Idempotent retry protection: deduplicate identical upload within the SAME evidence phase
+        // (keeps cross-phase BEFORE-reused-as-AFTER detection intact for Extension 04 anti-spoofing!)
+        String normalizedPhase = evidencePhase != null ? evidencePhase : "BEFORE";
+        List<CitizenComplaintPhoto> existingForReq = photoRepository.findByRequestIdOrderByCreatedAtDesc(req.getId());
+        for (CitizenComplaintPhoto existing : existingForReq) {
+            if (normalizedPhase.equalsIgnoreCase(existing.getEvidencePhase())
+                    && checksum.equalsIgnoreCase(existing.getSha256Checksum())) {
+                return existing;
+            }
+        }
+
         String ext = contentType.contains("png") ? ".png" : (contentType.contains("webp") ? ".webp" : ".jpg");
         UUID photoId = UUID.randomUUID();
         Path targetDir = storageRoot.resolve(req.getReferenceId()).normalize();
@@ -148,10 +166,8 @@ public class CitizenPhotoEvidenceService {
         entity.setLongitude(hasGps ? longitude : null);
         entity.setGpsAccuracyMeters(hasGps ? gpsAccuracyMeters : null);
         entity.setGpsAvailable(hasGps);
-        entity.setEvidencePhase(evidencePhase != null ? evidencePhase : "BEFORE");
+        entity.setEvidencePhase(normalizedPhase);
 
-        ImageForensicsExtractor extractor = this.forensicsExtractor != null ? this.forensicsExtractor : new ImageForensicsExtractor();
-        var forensics = extractor.extract(bytes);
         entity.setImageWidth(forensics.width());
         entity.setImageHeight(forensics.height());
         entity.setPerceptualHash(forensics.perceptualHash());

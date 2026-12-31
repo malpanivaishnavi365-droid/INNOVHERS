@@ -168,6 +168,11 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   }, []);
 
   useEffect(() => {
+    setFilterState(user.state || 'Maharashtra');
+    setFilterDistrict(user.district || 'Nanded');
+  }, [user.id, user.state, user.district]);
+
+  useEffect(() => {
     void loadDistrictWork(filterState, filterDistrict);
   }, [filterState, filterDistrict]);
 
@@ -230,23 +235,14 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
   };
 
   const submitComplaintWithOutcome = async (
-    resolutionOutcome: 'RESOLVED_CLOSE' | 'ESCALATE_TO_REVIEWER'
+    resolutionOutcome: 'FIELD_COMPLETED' | 'ESCALATE_TO_REVIEWER'
   ) => {
     if (!activeSite) return;
     setSubmittedNote(null);
     setSubmitError(null);
     try {
-      await apiClient.post(`/routing/my-assignments/${activeSite.id}/submit-verification`, {
-        observations:
-          fieldNotes ||
-          (resolutionOutcome === 'RESOLVED_CLOSE'
-            ? 'Field issue solved and closed by inspector.'
-            : 'Issue not resolved in field; escalated to District Reviewer.'),
-        latitude: gpsCoords?.lat ?? null,
-        longitude: gpsCoords?.lon ?? null,
-        photoName: inspectorPhoto?.file?.name ?? null,
-        resolutionOutcome,
-      });
+      // Upload photo evidence FIRST so backend evidence checks see the uploaded photo
+      let uploadedPhotoName: string | null = inspectorPhoto?.file?.name ?? null;
       if (inspectorPhoto?.file) {
         const fd = new FormData();
         fd.append('file', inspectorPhoto.file);
@@ -254,10 +250,28 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
         if (gpsCoords?.lon != null) fd.append('longitude', String(gpsCoords.lon));
         if (gpsCoords?.acc != null) fd.append('gpsAccuracyMeters', String(gpsCoords.acc));
         fd.append('capturedAt', inspectorPhoto.capturedAt || new Date().toISOString());
-        await apiClient.post(`/routing/my-assignments/${activeSite.id}/verification-photo`, fd, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const upRes = await apiClient.post<{ fileName?: string }>(
+          `/routing/my-assignments/${activeSite.id}/verification-photo`,
+          fd,
+          { headers: { 'Content-Type': 'multipart/form-data' } }
+        );
+        uploadedPhotoName = upRes.data?.fileName || uploadedPhotoName;
         setInspectorPhoto(null);
+      }
+
+      await apiClient.post(`/routing/my-assignments/${activeSite.id}/submit-verification`, {
+        observations:
+          fieldNotes ||
+          (resolutionOutcome === 'FIELD_COMPLETED'
+            ? 'Field work completed; submitted for District Reviewer approval and citizen confirmation.'
+            : 'Issue not resolved in field; escalated to District Reviewer.'),
+        latitude: gpsCoords?.lat ?? null,
+        longitude: gpsCoords?.lon ?? null,
+        photoName: uploadedPhotoName,
+        resolutionOutcome,
+      });
+
+      if (uploadedPhotoName) {
         try {
           const cmp = await compareAssignmentEvidence(activeSite.id);
           setEvidenceAssessment(cmp);
@@ -266,13 +280,27 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
         }
       }
       setSubmittedNote(
-        resolutionOutcome === 'RESOLVED_CLOSE'
-          ? `Complaint ${activeSite.workCodeOrRef} solved and CLOSED by Field Inspector.`
-          : `Complaint ${activeSite.workCodeOrRef} not solved — submitted to District Reviewer (UNDER_REVIEW).`
+        resolutionOutcome === 'FIELD_COMPLETED'
+          ? `Field work completed for ${activeSite.workCodeOrRef}. Sent to District Reviewer approval and citizen confirmation before final closure.`
+          : `Complaint ${activeSite.workCodeOrRef} escalated to District Reviewer (UNDER_REVIEW).`
       );
       loadAssignments();
     } catch (err: any) {
-      setSubmitError(err?.response?.data?.message || 'Failed to submit complaint outcome.');
+      const status = err?.response?.status;
+      const backendMsg = err?.response?.data?.message;
+      if (status === 403 || status === 401) {
+        setSubmitError(
+          backendMsg ||
+            'Access denied: Ensure you are signed in as the assigned Field Inspector for this complaint\'s district and department.'
+        );
+      } else if (status === 409) {
+        setSubmitError(
+          backendMsg ||
+            'Completion blocked: Upload supporting site evidence and finish all dependent department tasks first.'
+        );
+      } else {
+        setSubmitError(backendMsg || 'Failed to submit complaint verification update.');
+      }
     }
   };
 
@@ -753,23 +781,32 @@ export const InspectorDashboard: React.FC<InspectorDashboardProps> = ({ onNaviga
           )}
 
           {activeSite.targetType === 'REQUEST' || activeSite.targetType === 'CITIZEN_REQUEST' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => void submitComplaintWithOutcome('RESOLVED_CLOSE')}
-                className="w-full py-3 px-4 rounded-md bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
-              >
-                <CheckSquare className="h-4 w-4" />
-                <span>Solved — Close Case</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void submitComplaintWithOutcome('ESCALATE_TO_REVIEWER')}
-                className="w-full py-3 px-4 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
-              >
-                <UploadCloud className="h-4 w-4" />
-                <span>Not Solved — Submit to District Reviewer</span>
-              </button>
+            <div className="space-y-2">
+              <div className="text-[11px] text-[#475569] bg-[#F8FAFC] border border-[#DCE3EC] rounded px-3 py-2">
+                <strong>Workflow rule:</strong> Field Inspectors mark <strong>field work completed</strong> (requires site photo evidence &amp; completed department dependencies). Final administrative grievance closure requires <strong>District Reviewer approval</strong> and <strong>citizen confirmation</strong>.
+              </div>
+              {activeSite.status !== 'COMPLETED' &&
+                complaintDetails?.status !== 'CLOSED' &&
+                complaintDetails?.status !== 'REJECTED' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void submitComplaintWithOutcome('FIELD_COMPLETED')}
+                      className="w-full py-3 px-4 rounded-md bg-[#0F6E6A] hover:bg-[#0B5754] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                    >
+                      <CheckSquare className="h-4 w-4" />
+                      <span>Mark Field Work Completed (Send for Approval)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submitComplaintWithOutcome('ESCALATE_TO_REVIEWER')}
+                      className="w-full py-3 px-4 rounded-md bg-[#0755B8] hover:bg-[#064596] text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                    >
+                      <UploadCloud className="h-4 w-4" />
+                      <span>Not Solved — Submit to District Reviewer</span>
+                    </button>
+                  </div>
+                )}
             </div>
           ) : (
             <button

@@ -590,8 +590,7 @@ public class AgenticGovernanceService {
 
     private static String sanitizeText(String input) {
         if (input == null) return null;
-        String cleaned = PHONE_RE.matcher(input).replaceAll("[REDACTED_PHONE]");
-        cleaned = EMAIL_RE.matcher(cleaned).replaceAll("[REDACTED_EMAIL]");
+        String cleaned = com.nirikshan.security.adversarial.AdversarialInputGuard.maskPii(input);
         return cleaned.length() > 240 ? cleaned.substring(0, 240) : cleaned;
     }
 
@@ -715,19 +714,21 @@ public class AgenticGovernanceService {
                 );
             }
             secResult = adversarialInputGuard.inspect(safeDescription, "CITIZEN_VOICE_OR_TEXT_INTAKE");
-            if ("BLOCKED".equals(secResult.outcome())) {
+            var secTitle = adversarialInputGuard.inspect(safeTitle, "CITIZEN_VOICE_OR_TEXT_TITLE");
+            if ("BLOCKED".equals(secResult.outcome()) || "BLOCKED".equals(secTitle.outcome())) {
+                var blocked = "BLOCKED".equals(secResult.outcome()) ? secResult : secTitle;
                 if (securityAuditService != null) {
                     securityAuditService.recordSecurityEvent(
-                            String.join(",", secResult.attackCategories()),
-                            secResult.severity(),
+                            String.join(",", blocked.attackCategories()),
+                            blocked.severity(),
                             "AGENTIC_CONFIRM_INTAKE",
                             "BLOCKED",
                             null,
-                            String.join(",", secResult.attemptedActions()),
+                            String.join(",", blocked.attemptedActions()),
                             "DENY",
                             "CITIZEN_PUBLIC",
                             "ROLE_GUEST",
-                            secResult.sanitizedExplanation(),
+                            blocked.sanitizedExplanation(),
                             safeDescription
                     );
                 }
@@ -735,6 +736,12 @@ public class AgenticGovernanceService {
             }
             if (!"SAFE".equals(secResult.outcome()) && secResult.hasLegitimateComplaint()) {
                 safeDescription = secResult.sanitizedText();
+            }
+            if (!"SAFE".equals(secTitle.outcome()) && secTitle.hasLegitimateComplaint()) {
+                safeTitle = secTitle.sanitizedText();
+            }
+            if ("SAFE".equals(secResult.outcome()) && !"SAFE".equals(secTitle.outcome())) {
+                secResult = secTitle;
             }
         }
 

@@ -129,6 +129,24 @@ public class LocalDemoJwtDecoderConfig {
                     "aud", List.of("nirikshan-api"),
                     "iss", "https://auth.nirikshan.gov.in"
             )),
+            Map.entry("mock-jwt-inspector-water-nanded", Map.of(
+                    "sub", "usr-inspector-water-nanded",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Nanded",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
+            Map.entry("mock-jwt-inspector-roads-nanded", Map.of(
+                    "sub", "usr-inspector-roads-nanded",
+                    "roles", List.of("FIELD_INSPECTOR"),
+                    "state", "Maharashtra",
+                    "district", "Nanded",
+                    "nationwide_access", false,
+                    "aud", List.of("nirikshan-api"),
+                    "iss", "https://auth.nirikshan.gov.in"
+            )),
             Map.entry("mock-jwt-inspector-water-ahm", Map.of(
                     "sub", "usr-inspector-water-ahm",
                     "roles", List.of("FIELD_INSPECTOR"),

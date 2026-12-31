@@ -160,11 +160,13 @@ export const PolicyUpdateLabPage: React.FC = () => {
       d.departmentId,
       d.departmentName,
       d.serviceScope || '',
-      d.jurisdictionType || 'DISTRICT',
-      d.contactChannel || 'PORTAL',
+      d.jurisdictionType || 'District-wide',
+      d.jurisdictionMapping || 'All talukas',
       d.contactEmailDemo || '',
+      d.contactChannel || 'PORTAL',
       d.mockWebhookId || '',
-      'true',
+      d.isRealContact ? 'True' : 'False',
+      d.notes || 'Synthetic demo routing entry',
     ]);
 
     const catRows = cats.map((c, idx) => {
@@ -173,14 +175,14 @@ export const PolicyUpdateLabPage: React.FC = () => {
       let sensitive = c.sensitive;
       let autoClose = c.autoResolutionAllowed;
       const reqFields = (c.requiredFields || '')
-        .split(/[;,]/)
+        .split('|')
         .map((s) => s.trim())
         .filter(Boolean);
       if (opts?.extraFieldKey && idx === 0 && !reqFields.includes(opts.extraFieldKey)) {
         reqFields.push(opts.extraFieldKey);
       }
       if (opts?.invalidMode === 'unknown_department' && idx === 0) {
-        deptId = 'D999_UNKNOWN';
+        deptId = 'D999';
       }
       if (opts?.invalidMode === 'unknown_field' && idx === 0) {
         reqFields.push('nonexistent_field_xyz');
@@ -190,21 +192,23 @@ export const PolicyUpdateLabPage: React.FC = () => {
         autoClose = true;
       }
       const sla = Math.max(1, (c.slaDays || 4) + (opts?.slaDelta || 0));
+      const deptName = depts.find((d) => d.departmentId === deptId)?.departmentName || c.responsibleDepartment || deptId;
       return [
         cid,
         c.categoryName,
         c.subcategory,
         deptId,
+        deptName,
+        c.defaultAssignee || `${deptName} - Duty Officer (Demo)`,
         sla,
+        sensitive ? 'True' : 'False',
+        c.identityHiding ? 'True' : 'False',
         c.defaultPriority || 'MEDIUM',
-        String(sensitive),
-        String(c.identityHiding),
-        String(autoClose),
-        String(!autoClose),
+        autoClose ? 'True' : 'False',
+        c.policyNote || '',
+        reqFields.join('|'),
+        (c.evidenceMode || 'standard').toLowerCase(),
         c.escalationHours || '24|12',
-        c.evidenceMode || 'STANDARD',
-        reqFields.join(';'),
-        'true',
       ];
     });
 
@@ -213,28 +217,25 @@ export const PolicyUpdateLabPage: React.FC = () => {
     }
 
     const deptBlob = buildCsvBlob(
-      ['department_id', 'department_name', 'service_scope', 'jurisdiction_type', 'contact_channel', 'contact_email_demo', 'mock_webhook_id', 'active'],
+      ['department_id', 'department_name', 'service_scope', 'jurisdiction_type', 'jurisdiction_mapping', 'contact_email_demo', 'contact_channel', 'mock_webhook_id', 'is_real_contact', 'notes'],
       deptRows
     );
     const catBlob = buildCsvBlob(
-      ['category_id', 'category_name', 'subcategory', 'responsible_department_id', 'sla_days', 'priority', 'sensitive', 'identity_hiding', 'auto_close_allowed', 'human_review_required', 'escalation_hours', 'evidence_mode', 'required_field_keys', 'active'],
+      ['category_id', 'category', 'subcategory', 'responsible_department_id', 'responsible_department', 'default_assignee', 'sla_days', 'sensitive', 'identity_hiding', 'default_priority', 'auto_resolution_allowed', 'policy_note', 'required_fields', 'evidence_mode', 'escalation_hours'],
       catRows
     );
     const fieldsBlob = buildCsvBlob(
-      ['field_key', 'label', 'field_type', 'required', 'options', 'active'],
-      fields.map((f) => [f.fieldId, f.prompt, f.type || 'TEXT', 'true', '', 'true'])
+      ['field_id', 'prompt', 'type', 'constraint'],
+      fields.map((f) => [f.fieldId, f.prompt, (f.type || 'text').toLowerCase(), f.constraint || ''])
     );
     const localBlob = buildCsvBlob(
-      ['category_id', 'taluka', 'department_id', 'sla_days', 'evidence_mode', 'human_review_required', 'escalation_hours', 'active'],
+      ['category_id', 'taluka', 'department_id', 'sla_days', 'require_review'],
       (activePolicy?.snapshot?.localRules || []).map((lr) => [
         lr.categoryId,
         lr.taluka,
         lr.departmentId,
         lr.slaDays,
-        'STANDARD',
-        String(lr.requireReview),
-        '',
-        'true',
+        lr.requireReview ? 'True' : 'False',
       ])
     );
 
@@ -260,8 +261,12 @@ export const PolicyUpdateLabPage: React.FC = () => {
         const delta = ver === 'V2' ? 1 : ver === 'V3' ? -1 : 0;
         const extraField = ver === 'V3' ? 'recurring_days' : ver === 'V4' ? 'landmark_detail' : undefined;
         const res = await importPolicyCsvBundle(buildSnapshotFormData(ver, { slaDelta: delta, extraFieldKey: extraField }));
-        if (res?.validationResult && !res.validationResult.valid) {
-          throw new Error(res.validationResult.errors?.map((e: any) => e.message).join(' | ') || 'Validation failed');
+        if (res?.validationReport && !res.validationReport.valid) {
+          throw new Error(
+            res.validationReport.errors?.map((e: any) => `${e.file} row ${e.rowNumber}: ${e.cause}`).join(' | ') ||
+            res.message ||
+            'Validation failed'
+          );
         }
       }
       setBanner({ type: 'success', text: `Policy snapshot ${ver} validated and activated live at runtime.` });
@@ -299,12 +304,17 @@ export const PolicyUpdateLabPage: React.FC = () => {
         setBanner({ type: 'rejected', text: `Unexpected activation for ${filename}` });
       }
     } catch (err: any) {
-      const errText = err?.response?.data?.message || err?.message || `Rejected invalid bundle ${filename}.`;
+      const data = err?.response?.data;
+      const reportErrors: Array<{ file: string; rowNumber: number; recordKey: string; cause: string }> =
+        data?.validationReport?.errors || [];
+      const errText = reportErrors.length > 0
+        ? reportErrors.map((e) => `${e.file} row ${e.rowNumber} (${e.recordKey}): ${e.cause}`).join(' • ')
+        : data?.message || err?.message || `Rejected invalid bundle ${filename}.`;
       setBanner({
         type: 'rejected',
-        text: `${filename} REJECTED safely — active policy (${activePolicy?.summary?.versionId || 'V1'}) remains intact. Reason: ${errText}`,
+        text: `${filename} REJECTED safely — active policy (${data?.activeVersionPreserved || activePolicy?.summary?.versionId || 'V1'}) remains intact. Reason: ${errText}`,
       });
-      pushLog(`Test Invalid ${filename}`, activePolicy?.summary?.versionId || 'V1', 'REJECTED', errText);
+      pushLog(`Test Invalid ${filename}`, data?.activeVersionPreserved || activePolicy?.summary?.versionId || 'V1', 'REJECTED', errText);
     } finally {
       setBusy(null);
     }
