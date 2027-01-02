@@ -37,10 +37,13 @@ export const CitizenLoginPage: React.FC<CitizenLoginPageProps> = ({ onSuccess })
       if (!err?.response) {
         setAuthError('Backend service (port 8080) is unreachable. Start backend and retry.');
       } else {
+        const status = err.response.status;
+        const msg = err?.response?.data?.message || err?.response?.data?.detail;
         setAuthError(
-          err?.response?.data?.message ||
-            err?.response?.data?.detail ||
-            'Failed to request OTP.'
+          msg ||
+            (status >= 500
+              ? `OTP service error (HTTP ${status}). Verify Spring Boot backend (port 8080) and PostgreSQL are running.`
+              : `Failed to request OTP (HTTP ${status}).`)
         );
       }
     } finally {

@@ -87,7 +87,7 @@ class LlmProviderClient:
         if preferred == "openai" and openai_key:
             return {"provider": "openai", "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"), "api_key": openai_key}
         if gemini_key:
-            return {"provider": "gemini", "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite"), "api_key": gemini_key}
+            return {"provider": "gemini", "model": os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"), "api_key": gemini_key}
         if openai_key:
             return {"provider": "openai", "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"), "api_key": openai_key}
         return {"provider": "deterministic-fallback", "model": "nirikshan-rule-fallback-v2", "api_key": ""}
@@ -279,6 +279,8 @@ class LlmProviderClient:
                 "If the speech is Hindi ('hi'), write the transcript strictly in Hindi Devanagari script "
                 "(e.g. 'हमारे गांव में पानी की समस्या है'), NEVER in Roman/Hinglish transliteration. "
                 "If the speech is English ('en'), write the transcript in standard English. "
+                "If no human speech is audible, or audio is silent/noise/unintelligible, DO NOT invent or guess a complaint — "
+                f'return {{"transcript": "", "detectedLanguage": "{preferred_language or "en"}"}}. '
                 f"Language hint from UI selector: {preferred_language or 'auto'}. "
                 'Return strictly JSON: {"transcript": "...", "detectedLanguage": "mr|hi|en"}.'
             )

@@ -1,8 +1,9 @@
 # Local demonstration profile only (requires --spring.profiles.active=local-demo)
-# Enables Ministry Admin nationwide access for local RBAC testing while keeping default application.yml fail-closed.
+# Enables Ministry Admin nationwide access and Demo OTP / Mock JWT for local evaluation while keeping default application.yml fail-closed.
 nirikshan:
   hackfusion:
     auto-ingest-on-startup: true
   security:
+    mock-jwt-enabled: ${NIRIKSHAN_SECURITY_MOCK_JWT_ENABLED:true}
     authorization:
       admin-nationwide-access-enabled: ${NIRIKSHAN_ADMIN_NATIONWIDE_ACCESS:true}

@@ -195,7 +195,7 @@ def _try_gemini_cleanup(text: str) -> Tuple[str, str]:
     if not api_key:
         return clean_multilingual_text(text), "DETERMINISTIC_MULTILINGUAL"
     try:
-        model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite")
+        model = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = json.dumps({
             "contents": [{

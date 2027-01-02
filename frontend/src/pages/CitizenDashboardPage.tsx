@@ -64,6 +64,7 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
   const [authError, setAuthError] = useState<string | null>(null);
   const [verifyRemarks, setVerifyRemarks] = useState<Record<string, string>>({});
   const [complaintFilter, setComplaintFilter] = useState<'ALL' | 'PENDING' | 'RESOLVED' | 'REOPENED'>('ALL');
+  const [otpLoading, setOtpLoading] = useState(false);
   const [followupsByRef, setFollowupsByRef] = useState<Record<string, CitizenFollowupItem[]>>({});
   const [replyTextByRef, setReplyTextByRef] = useState<Record<string, string>>({});
   const [replyBusyRef, setReplyBusyRef] = useState<string | null>(null);
@@ -112,19 +113,38 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (otpLoading) return;
     setAuthError(null);
     setAuthMsg(null);
+    setOtpLoading(true);
     try {
-      const res = await apiClient.post('/public/citizen/auth/otp/request', { mobileNumber: mobile });
+      const res = await apiClient.post('/public/citizen/auth/otp/request', { mobileNumber: mobile.trim() });
       setOtpRequested(true);
-      setDevOtpPreview(res.data.devOtpPreview || null);
-      setAuthMsg(res.data.message);
+      const preview = res.data.devOtpPreview || null;
+      setDevOtpPreview(preview);
+      if (preview) {
+        setOtp(String(preview));
+      }
+      setAuthMsg(
+        preview
+          ? res.data.message
+          : `${res.data.message || 'OTP generated.'} (Note: No SMS gateway is connected on this server; start backend with local-demo + mock-jwt-enabled=true for preview OTP.)`
+      );
     } catch (err: any) {
       if (!err?.response) {
         setAuthError('Backend service (port 8080) is unreachable. Start Spring Boot backend and retry.');
       } else {
-        setAuthError(err?.response?.data?.message || err?.response?.data?.detail || 'Failed to request OTP.');
+        const status = err.response.status;
+        const msg = err?.response?.data?.message || err?.response?.data?.detail;
+        setAuthError(
+          msg ||
+            (status >= 500
+              ? `OTP service error (HTTP ${status}). Verify Spring Boot backend (port 8080) and PostgreSQL are running.`
+              : `Failed to request OTP (HTTP ${status}).`)
+        );
       }
+    } finally {
+      setOtpLoading(false);
     }
   };
 
@@ -221,9 +241,10 @@ export const CitizenDashboardPanel: React.FC<{ onSubmitNew?: () => void }> = ({ 
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] text-white text-base font-semibold transition-colors"
+              disabled={otpLoading}
+              className="w-full py-3 rounded-[6px] bg-[#0F6E6A] hover:bg-[#0B5754] disabled:opacity-60 text-white text-base font-semibold transition-colors"
             >
-              Send OTP
+              {otpLoading ? 'Sending OTP...' : 'Send OTP'}
             </button>
           </form>
         ) : (

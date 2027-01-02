@@ -40,6 +40,15 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
 
   const [trackRef, setTrackRef] = useState('');
   const [tracked, setTracked] = useState<ObservationTrackingItem | null>(null);
+  const [trackedGrievance, setTrackedGrievance] = useState<{
+    referenceId: string;
+    status: string;
+    priorityLevel?: string;
+    assignedDepartmentCode?: string;
+    submittedAt?: string;
+    remainingHours?: number;
+    overdue?: boolean;
+  } | null>(null);
   const [trackError, setTrackError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -93,8 +102,21 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
     e.preventDefault();
     setTrackError(null);
     setTracked(null);
+    setTrackedGrievance(null);
+    const ref = trackRef.trim();
+    if (!ref) return;
+    if (/^(GRV|JA)-/i.test(ref)) {
+      try {
+        const res = await apiClient.get(`/public/citizen/requests/${encodeURIComponent(ref)}/sla`);
+        setTrackedGrievance(res.data);
+        return;
+      } catch {
+        setTrackError(`Grievance reference '${ref}' not found or backend offline.`);
+        return;
+      }
+    }
     try {
-      const res = await trackCitizenObservation(trackRef.trim());
+      const res = await trackCitizenObservation(ref);
       setTracked(res);
     } catch {
       setTrackError('Observation reference not found or backend offline.');
@@ -221,7 +243,7 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
                 required
                 value={trackRef}
                 onChange={(e) => setTrackRef(e.target.value)}
-                placeholder="OBS-2026-..."
+                placeholder="OBS-... or GRV-... / JA-..."
                 className="flex-1 bg-[#FAF8F5] border border-[#E5E1D7] rounded-lg px-3 py-2 font-mono"
               />
               <button type="submit" className="px-4 py-2 bg-[#315B48] text-white rounded-lg font-bold">
@@ -229,6 +251,34 @@ export const CitizenObservationsPage: React.FC<CitizenObservationsPageProps> = (
               </button>
             </form>
             {trackError && <div className="text-[#874532]">{trackError}</div>}
+            {trackedGrievance && (
+              <div className="bg-[#FAF8F5] border border-[#0F6E6A]/40 rounded-xl p-3 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#0F6E6A]">
+                  Jan Aavashyakta Grievance Status (separate from Ground Observations)
+                </div>
+                <div className="font-mono font-bold text-[#102A43]">{trackedGrievance.referenceId}</div>
+                <div>Status: <strong>{trackedGrievance.status}</strong></div>
+                {trackedGrievance.priorityLevel && (
+                  <div>Priority: <strong>{trackedGrievance.priorityLevel}</strong></div>
+                )}
+                {trackedGrievance.assignedDepartmentCode && (
+                  <div>Department: <strong>{trackedGrievance.assignedDepartmentCode}</strong></div>
+                )}
+                {trackedGrievance.submittedAt && (
+                  <div className="text-[11px] text-[#5B635D]">
+                    Submitted: {new Date(trackedGrievance.submittedAt).toLocaleString()}
+                  </div>
+                )}
+                {typeof trackedGrievance.remainingHours === 'number' && (
+                  <div className="text-[11px] text-[#5B635D]">
+                    SLA: {trackedGrievance.overdue ? 'Overdue' : `${trackedGrievance.remainingHours}h remaining`}
+                  </div>
+                )}
+                <div className="text-[11px] text-[#486581] pt-1">
+                  For full timeline, citizen verification, or dispute reopening, open <strong>Citizen sign in</strong> (OTP Dashboard).
+                </div>
+              </div>
+            )}
             {tracked && (
               <div className="bg-[#FAF8F5] border border-[#E5E1D7] rounded-xl p-3 space-y-1">
                 <div className="font-mono font-bold text-[#315B48]">{tracked.referenceId}</div>

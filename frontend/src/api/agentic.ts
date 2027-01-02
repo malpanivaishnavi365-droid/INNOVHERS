@@ -466,9 +466,10 @@ export const transcribeCitizenAudio = async (
   durationSeconds?: number
 ): Promise<AudioTranscriptionResult> => {
   const audioBase64 = await blobToBase64(blob);
+  const normalizedMime = (blob.type || 'audio/webm').split(';')[0].trim().toLowerCase() || 'audio/webm';
   const payload = {
     audioBase64,
-    mimeType: blob.type || 'audio/webm',
+    mimeType: normalizedMime,
     preferredLanguage,
     durationSeconds,
   };
@@ -477,6 +478,7 @@ export const transcribeCitizenAudio = async (
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
   const hasConfiguredAiUrl = Boolean(import.meta.env.VITE_AI_SERVICE_URL);
 
+  let aiFallbackResult: AudioTranscriptionResult | null = null;
   if (isLocalHost || hasConfiguredAiUrl) {
     try {
       const res = await axios.post<AudioTranscriptionResult>(
@@ -484,20 +486,30 @@ export const transcribeCitizenAudio = async (
         payload,
         { timeout: 35000 }
       );
-      if (res.data?.status === 'TRANSCRIBED') {
+      if (res.data?.status === 'TRANSCRIBED' && res.data?.transcript) {
         return res.data;
+      }
+      if (res.data?.status) {
+        aiFallbackResult = res.data;
       }
     } catch {
       // Fall through to authoritative backend /public/agentic/transcribe
     }
   }
 
-  const backendRes = await apiClient.post<AudioTranscriptionResult>(
-    '/public/agentic/transcribe',
-    payload,
-    { timeout: 35000 }
-  );
-  return backendRes.data;
+  try {
+    const backendRes = await apiClient.post<AudioTranscriptionResult>(
+      '/public/agentic/transcribe',
+      payload,
+      { timeout: 35000 }
+    );
+    return backendRes.data;
+  } catch (err) {
+    if (aiFallbackResult) {
+      return aiFallbackResult;
+    }
+    throw err;
+  }
 };
 
 export type VoiceConversationStage =

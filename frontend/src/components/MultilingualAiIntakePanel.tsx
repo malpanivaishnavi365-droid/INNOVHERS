@@ -600,6 +600,8 @@ export const MultilingualAiIntakePanel: React.FC<MultilingualAiIntakePanelProps>
         ? 'Network error while uploading audio for transcription. Check your connection and click Retry Transcription.'
         : status === 503
         ? 'Transcription service is temporarily unavailable (503). Click Retry Transcription or type below.'
+        : status
+        ? `Audio was recorded, but transcription service returned HTTP ${status}. Click Retry Transcription or type your complaint below.`
         : 'Audio was recorded, but automatic transcription failed. Click Retry Transcription or type your complaint below.';
       setIntakeState((prev) => applyTranscriptionError(prev, targetSessionId, errorMsg));
     } finally {

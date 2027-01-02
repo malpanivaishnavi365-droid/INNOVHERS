@@ -42,6 +42,7 @@ public class VoiceTranscriptionService {
         this.objectMapper = objectMapper;
         this.adversarialInputGuard = adversarialInputGuard;
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
     }
@@ -109,28 +110,37 @@ public class VoiceTranscriptionService {
             apiKey = Optional.ofNullable(System.getenv("GEMINI_API_KEY")).orElse("").trim();
         }
         if (apiKey.isEmpty()) {
+            String aiError = null;
             try {
                 String base = (aiServiceBaseUrl == null || aiServiceBaseUrl.isBlank())
                         ? "http://localhost:8000"
                         : aiServiceBaseUrl.replaceAll("/+$", "");
+                Map<String, Object> forwardPayload = new LinkedHashMap<>();
+                forwardPayload.put("audioBase64", b64);
+                forwardPayload.put("mimeType", baseMime);
+                forwardPayload.put("preferredLanguage", langHint);
+                if (req.durationSeconds() != null) {
+                    forwardPayload.put("durationSeconds", req.durationSeconds());
+                }
                 HttpRequest aiReq = HttpRequest.newBuilder()
                         .uri(URI.create(base + "/api/v1/ai/agents/transcribe"))
                         .timeout(Duration.ofSeconds(30))
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(req)))
+                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(forwardPayload)))
                         .build();
                 HttpResponse<String> aiResp = httpClient.send(aiReq, HttpResponse.BodyHandlers.ofString());
                 if (aiResp.statusCode() >= 200 && aiResp.statusCode() < 300) {
                     return objectMapper.readValue(aiResp.body(), TranscribeResponse.class);
                 }
-            } catch (Exception ignored) {
-                // Fall through to PROVIDER_UNAVAILABLE
+                aiError = "AI service returned HTTP " + aiResp.statusCode();
+            } catch (Exception ex) {
+                aiError = "AI service unreachable: " + ex.getClass().getSimpleName();
             }
             return new TranscribeResponse(
                     traceId, "PROVIDER_UNAVAILABLE", null, langHint, audioRef, baseMime, audioBytes.length,
                     "backend-gemini", geminiModel, System.currentTimeMillis() - start, true,
-                    "Speech-to-text provider is not configured on the server (missing GEMINI_API_KEY).",
-                    "Missing GEMINI_API_KEY"
+                    "Speech-to-text provider is not configured on the server (missing GEMINI_API_KEY). Play back your clip or type your complaint below.",
+                    aiError != null ? "Missing GEMINI_API_KEY (" + aiError + ")" : "Missing GEMINI_API_KEY"
             );
         }
 
@@ -142,7 +152,8 @@ public class VoiceTranscriptionService {
                     + "If the speech is Marathi ('mr'), write the transcript strictly in Marathi Devanagari script, NEVER in Roman transliteration. "
                     + "If the speech is Hindi ('hi'), write the transcript strictly in Hindi Devanagari script, NEVER in Roman/Hinglish. "
                     + "If the speech is English ('en'), write the transcript in standard English. "
-                    + "If no human speech is audible, return {\"transcript\": \"\", \"detectedLanguage\": \"" + langHint + "\"}. "
+                    + "If no human speech is audible, or audio is silent/noise/unintelligible, DO NOT invent or guess a complaint — "
+                    + "return {\"transcript\": \"\", \"detectedLanguage\": \"" + langHint + "\"}. "
                     + "Language hint from UI selector: " + langHint + ". "
                     + "Return strictly JSON: {\"transcript\": \"...\", \"detectedLanguage\": \"mr|hi|en\"}.";
 
